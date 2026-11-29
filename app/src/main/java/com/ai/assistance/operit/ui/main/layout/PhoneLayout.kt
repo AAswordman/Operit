@@ -144,7 +144,7 @@ fun PhoneLayout(
         var verticalDrag by remember { mutableStateOf(0f) }
         // 阈值改用 dp：40f 是原始像素，高密度屏上比一个汉字还窄，轻微横划就会误触
         val dragThreshold = with(LocalDensity.current) { 64.dp.toPx() }
-        // 只有从屏幕左边缘起手的手势才允许打开抽屉；48dp 覆盖全面屏返回手势区之外
+        // 只有从屏幕左边缘起手的手势才允许打开抽屉；48dp 起手区延伸至系统返回手势区（约 24dp）之外，可用窗口约 24~48dp
         val edgeOpenWidth = with(LocalDensity.current) { 48.dp.toPx() }
         var dragStartedFromEdge by remember { mutableStateOf(false) }
 
