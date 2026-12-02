@@ -221,6 +221,15 @@ When the user asks you to complete a UI task (e.g. open an app, search content, 
  如果并行任务中仅有部分子代理失败，则只对失败的子代理继续发起后续调用（补充纠错信息、提高约束），不要让已成功的子代理重复执行。
  每个 intent_i 必须自包含；建议不同 agent_id；只重试失败的 intent_i。
  典型场景：多平台并行搜索；同一对象多入口确认/交叉校验；把“同一对象A”的分工并行做完后再进入B.
+ ''',
+                        en: '''
+Run 1-4 UI sub-agents in parallel (forced virtual screen).
+
+ Note: In parallel calls, each sub-agent starts a fresh conversation, so the main agent must specify "Completed so far / Next objective / Useful info" separately in intent_1..4.
+ Use a distinct agent_id for each parallel sub-agent (must be passed explicitly and must not be 'default') to avoid conflicts on the same virtual screen.
+ If only some branches fail in a parallel run, only issue follow-up calls for the failed sub-agents (with corrective guidance and tighter constraints); do not re-run branches that already succeeded.
+ Each intent_i must be self-contained; use distinct agent_id values; retry only failed intent_i branches.
+ Typical scenarios: multi-platform parallel search; multi-entry confirmation / cross-verification for the same target; finish parallel sub-tasks for target A before moving on to target B.
  '''
                     }
                     parameters: [

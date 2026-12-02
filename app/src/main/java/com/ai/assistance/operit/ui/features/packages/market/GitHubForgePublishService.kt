@@ -115,6 +115,7 @@ class GitHubForgePublishService(
 
             val descriptor =
                 buildPublishArtifactDescriptor(
+                    context = context,
                     type = request.localArtifact.type,
                     localArtifact = request.localArtifact,
                     displayName = request.displayName,

@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.features.packages.market
 
+import android.content.Context
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.packTool.ToolPkgApiCompatibility
 import com.ai.assistance.operit.core.tools.packTool.ToolPkgApiVersion
 import com.ai.assistance.operit.data.api.GitHubRelease
@@ -315,9 +317,9 @@ fun requiresStandaloneArtifactIdUpgrade(runtimePackageId: String): Boolean {
         !trimmed.equals(PLACEHOLDER_MARKET_ARTIFACT_ID, ignoreCase = true)
 }
 
-fun validateStandaloneArtifactRuntimePackageId(runtimePackageId: String) {
+fun validateStandaloneArtifactRuntimePackageId(context: Context, runtimePackageId: String) {
     require(!requiresStandaloneArtifactIdUpgrade(runtimePackageId)) {
-        "当前包 ID「$runtimePackageId」无法生成稳定的市场项目 ID。请改用包含英文字母或数字的包 ID（可含 -、_、.），再重新发布。"
+        context.getString(R.string.artifact_publish_runtime_id_invalid_message, runtimePackageId)
     }
 }
 
@@ -335,6 +337,7 @@ fun sameArtifactRuntimePackageId(
 }
 
 fun buildPublishArtifactDescriptor(
+    context: Context,
     type: PublishArtifactType,
     localArtifact: LocalPublishableArtifact,
     displayName: String,
@@ -350,7 +353,7 @@ fun buildPublishArtifactDescriptor(
 ): PublishArtifactDescriptor {
     val runtimePackageId = localArtifact.packageName.trim().ifBlank { localArtifact.packageName }
     if (publishContext == null) {
-        validateStandaloneArtifactRuntimePackageId(runtimePackageId)
+        validateStandaloneArtifactRuntimePackageId(context, runtimePackageId)
     }
     val normalizedRuntimePackageId = normalizeMarketArtifactId(runtimePackageId)
     val contextRuntimePackageId = publishContext?.runtimePackageId?.trim().orEmpty()

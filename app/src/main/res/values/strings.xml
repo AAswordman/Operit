@@ -4994,6 +4994,11 @@
     <string name="continue_download_anyway">仍然继续下载</string>
     <string name="market_toolpkg_api_incompatible_title">无法安装：API 不受支持</string>
     <string name="market_toolpkg_api_incompatible_message">该插件声明的 API 版本为 %1$s，本机支持的版本为 %2$s，无法安装此插件。</string>
+    <string name="market_install_builtin_conflict_message">本地已安装同名内置插件 `%1$s`，不能直接覆盖。</string>
+    <string name="market_install_replace_failed_message">替换已安装插件 `%1$s` 失败。</string>
+    <string name="artifact_publish_runtime_id_invalid_message">当前包 ID「%1$s」无法生成稳定的市场项目 ID。请改用包含英文字母或数字的包 ID（可含 -、_、.），再重新发布。</string>
+    <string name="market_updated_date_earlier">更早</string>
+    <string name="package_details_author">作者：%1$s</string>
     <string name="publisher_colon">发布者: %1$s</string>
     <string name="market_registrar_colon">登记者 %1$s</string>
     <string name="downloaded_already">已下载</string>
@@ -5092,6 +5097,7 @@
     <string name="skill_publish_success_message">您的 Skill 已成功发布到市场，等待审核通过后即可被其他用户发现和使用。</string>
     <string name="skill_update_success_message">您的 Skill 信息已成功更新。</string>
     <string name="skill_publish_login_required">GitHub 登录后才能发布 Skill。</string>
+    <string name="mcp_publish_login_required">GitHub 登录后才能发布 MCP。</string>
     <string name="skill_publish_failed_title">Skill 发布失败</string>
     <string name="skill_update_login_required">GitHub 登录后才能更新 Skill。</string>
     <string name="skill_publish_name_empty">Skill 名称不能为空。</string>
@@ -5515,6 +5521,8 @@
     <string name="time_minutes_ago">%1$d 分钟前</string>
     <string name="time_hours_ago">%1$d 小时前</string>
     <string name="time_days_ago">%1$d 天前</string>
+    <string name="time_months_ago">%1$d 个月前</string>
+    <string name="time_years_ago">%1$d 年前</string>
 
     <!-- 默认助手设置引导 -->
     <string name="default_assistant_guide_title">设置默认语音助手</string>
