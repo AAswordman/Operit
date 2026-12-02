@@ -66,6 +66,7 @@ import com.ai.assistance.operit.ui.features.packages.market.ArtifactPublishClust
 import com.ai.assistance.operit.ui.features.packages.market.GitHubForgePublishService
 import com.ai.assistance.operit.ui.features.packages.market.PublishArtifactSource
 import com.ai.assistance.operit.ui.features.packages.market.PublishArtifactType
+import com.ai.assistance.operit.ui.features.packages.market.PublishMetadataLocalizationSection
 import com.ai.assistance.operit.ui.features.packages.market.ToolPkgLogoAsset
 import com.ai.assistance.operit.ui.features.packages.market.PublishProgressStage
 import com.ai.assistance.operit.ui.features.packages.market.effectiveToolPkgApiVersion
@@ -160,6 +161,7 @@ fun ArtifactPublishScreen(
     val githubReleaseCatalog by viewModel.githubReleaseCatalog.collectAsState()
     val githubReleaseCatalogError by viewModel.githubReleaseCatalogError.collectAsState()
     val isLoadingGitHubReleaseCatalog by viewModel.isLoadingGitHubReleaseCatalog.collectAsState()
+    val isTranslatingMetadata by viewModel.isTranslatingMetadata.collectAsState()
 
     val initialInfo = remember(editingEntry) { editingEntry?.toArtifactPublishEditInfo() }
     var mutablePublishContext by remember(isEditMode, publishContext) {
@@ -914,6 +916,25 @@ fun ArtifactPublishScreen(
             }
         }
 
+        PublishMetadataLocalizationSection(
+            title = displayName,
+            description = description,
+            detail = detail,
+            isTranslating = isTranslatingMetadata,
+            enabled = !isPublishing,
+            isTitleLocked = isEditMode || isDisplayNameLocked,
+            onTranslate = viewModel::translatePublishMetadata,
+            onApply = { localized ->
+                viewModel.clearPendingMarketRegistrationRetry()
+                if (!isEditMode && !isDisplayNameLocked) {
+                    displayName = localized.title
+                }
+                description = localized.description
+                detail = localized.detail
+            },
+            resetKey = draftScopeKey
+        )
+
         OutlinedTextField(
             value = displayName,
             onValueChange = {
@@ -1179,6 +1200,7 @@ fun ArtifactPublishScreen(
                     description.isNotBlank() &&
                     categoryId.isNotBlank() &&
                     !isPublishing &&
+                    !isTranslatingMetadata &&
                     (
                         if (isEditMode) {
                             initialInfo?.type != null

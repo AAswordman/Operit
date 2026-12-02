@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +52,7 @@ import com.ai.assistance.operit.data.api.MarketStatsApiService
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.api.MarketV2ManifestCategory
 import com.ai.assistance.operit.ui.features.packages.market.MarketStatsType
+import com.ai.assistance.operit.ui.features.packages.market.PublishMetadataLocalizationSection
 import com.ai.assistance.operit.ui.features.packages.screens.market.viewmodel.RepoMarketPublishViewModel
 import kotlinx.coroutines.launch
 
@@ -95,6 +97,7 @@ fun RepoMarketPublishScreen(
     }
 
     var isPublishing by remember { mutableStateOf(false) }
+    val isTranslatingMetadata by viewModel.isTranslatingMetadata.collectAsState()
     var successAction by remember { mutableStateOf<RepoPublishSuccessAction?>(null) }
     var showConfirmationDialog by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -134,6 +137,25 @@ fun RepoMarketPublishScreen(
                 .verticalScroll(scrollState)
     ) {
         RepoPublishInfoCard(type = type, isEditMode = isEditMode, isVersionMode = isVersionMode)
+
+        PublishMetadataLocalizationSection(
+            title = title,
+            description = description,
+            detail = detail,
+            isTranslating = isTranslatingMetadata,
+            enabled = !isPublishing,
+            isTitleLocked = isOwnerOnlyEntryMetadataLocked,
+            onTranslate = viewModel::translatePublishMetadata,
+            onApply = { localized ->
+                if (!isOwnerOnlyEntryMetadataLocked) {
+                    title = localized.title
+                }
+                description = localized.description
+                detail = localized.detail
+            },
+            modifier = Modifier.padding(bottom = 12.dp),
+            resetKey = editingEntry?.id ?: type.wireValue
+        )
 
         OutlinedTextField(
             value = title,
@@ -292,7 +314,7 @@ fun RepoMarketPublishScreen(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp).padding(bottom = 8.dp),
-                enabled = !isPublishing && title.isNotBlank() && description.isNotBlank() && repositoryUrl.isNotBlank() && category.isNotBlank()
+                enabled = !isPublishing && !isTranslatingMetadata && title.isNotBlank() && description.isNotBlank() && repositoryUrl.isNotBlank() && category.isNotBlank()
             ) {
                 if (isPublishing) {
                     CircularProgressIndicator(
@@ -318,7 +340,7 @@ fun RepoMarketPublishScreen(
                     showConfirmationDialog = true
                 },
                 modifier = Modifier.fillMaxWidth().height(48.dp),
-                enabled = !isPublishing && title.isNotBlank() && description.isNotBlank() && repositoryUrl.isNotBlank() && version.isNotBlank() && category.isNotBlank()
+                enabled = !isPublishing && !isTranslatingMetadata && title.isNotBlank() && description.isNotBlank() && repositoryUrl.isNotBlank() && version.isNotBlank() && category.isNotBlank()
             ) {
                 if (isPublishing) {
                     CircularProgressIndicator(

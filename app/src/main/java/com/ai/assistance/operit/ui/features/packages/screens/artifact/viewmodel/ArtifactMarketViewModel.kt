@@ -24,7 +24,9 @@ import com.ai.assistance.operit.ui.features.packages.market.PublishArtifactReque
 import com.ai.assistance.operit.ui.features.packages.market.PublishArtifactSource
 import com.ai.assistance.operit.ui.features.packages.market.PublishArtifactType
 import com.ai.assistance.operit.ui.features.packages.market.PublishAttemptResult
+import com.ai.assistance.operit.ui.features.packages.market.PublishMetadataLocalizationService
 import com.ai.assistance.operit.ui.features.packages.market.PublishProgressStage
+import com.ai.assistance.operit.ui.features.packages.market.TranslatedPublishMetadata
 import com.ai.assistance.operit.ui.features.packages.market.effectiveToolPkgApiVersion
 import com.ai.assistance.operit.ui.features.packages.market.formatSupportedAppVersions
 import com.ai.assistance.operit.ui.features.packages.market.normalizeMarketArtifactId
@@ -35,6 +37,7 @@ import com.ai.assistance.operit.ui.features.packages.market.toRankMetric
 import com.ai.assistance.operit.ui.features.packages.market.validateStandaloneArtifactRuntimePackageId
 import com.ai.assistance.operit.ui.features.packages.market.validateSupportedAppVersions
 import com.ai.assistance.operit.util.AppLogger
+import com.ai.assistance.operit.util.LocaleUtils
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -106,6 +109,9 @@ class ArtifactMarketViewModel(
     private val _isLoadingGitHubReleaseCatalog = MutableStateFlow(false)
     val isLoadingGitHubReleaseCatalog: StateFlow<Boolean> = _isLoadingGitHubReleaseCatalog.asStateFlow()
 
+    private val _isTranslatingMetadata = MutableStateFlow(false)
+    val isTranslatingMetadata: StateFlow<Boolean> = _isTranslatingMetadata.asStateFlow()
+
     val isLoggedIn: StateFlow<Boolean> =
         githubAuth.isLoggedInFlow.stateIn(
             scope = viewModelScope,
@@ -118,6 +124,31 @@ class ArtifactMarketViewModel(
 
     init {
         refreshPublishableArtifacts()
+    }
+
+    suspend fun translatePublishMetadata(
+        title: String,
+        description: String,
+        detail: String,
+        targetLanguage: String
+    ): Result<TranslatedPublishMetadata> {
+        if (!_isTranslatingMetadata.compareAndSet(false, true)) {
+            val localizedContext = LocaleUtils.getLocalizedContext(context)
+            return Result.failure(
+                IllegalStateException(localizedContext.getString(R.string.publish_localize_already_in_progress))
+            )
+        }
+        return try {
+            PublishMetadataLocalizationService.translate(
+                context = context,
+                title = title,
+                description = description,
+                detail = detail,
+                targetLanguage = targetLanguage
+            )
+        } finally {
+            _isTranslatingMetadata.value = false
+        }
     }
 
     fun loadPublishDraft(publishContext: ArtifactPublishClusterContext?): ArtifactPublishDraft? {

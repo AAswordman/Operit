@@ -1093,6 +1093,7 @@ class ConversationService(
         recordTokenUsage: Boolean = true,
     ): String {
         val currentLanguage = LocaleUtils.getCurrentLanguage(context)
+        val useEnglish = !LocaleUtils.usesChineseContent(context)
         
         // 根据当前语言确定目标语言
         val targetLanguage = when (currentLanguage) {
@@ -1108,14 +1109,17 @@ class ConversationService(
             else -> context.getString(R.string.conversation_language_chinese) // 默认翻译为中文
         }
         
-        val translationPrompt = """
-${FunctionalPrompts.translationUserPrompt(targetLanguage, text)}
-        """.trim()
+        val translationPrompt =
+            FunctionalPrompts.translationUserPrompt(
+                targetLanguage = targetLanguage,
+                text = text,
+                useEnglish = useEnglish
+            )
         
         val chatHistory = listOf(
             PromptTurn(
                 kind = PromptTurnKind.SYSTEM,
-                content = FunctionalPrompts.translationSystemPrompt()
+                content = FunctionalPrompts.translationSystemPrompt(useEnglish = useEnglish)
             )
         )
         

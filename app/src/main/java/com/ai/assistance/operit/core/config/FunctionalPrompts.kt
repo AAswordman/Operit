@@ -5,6 +5,8 @@ import com.ai.assistance.operit.core.avatar.common.state.AvatarMoodTypes
 import com.ai.assistance.operit.data.model.ConversationSummaryConfig
 import com.ai.assistance.operit.data.model.SummarySectionConfig
 import com.ai.assistance.operit.data.model.SummarySectionOverride
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 /**
  * A centralized repository for system prompts used across various functional services.
@@ -560,18 +562,76 @@ Output rules:
         }
     }
 
-    fun translationSystemPrompt(): String {
-        return "你是一个专业的翻译助手，能够准确翻译各种语言，并保持原文的语气和风格。"
+    fun translationSystemPrompt(useEnglish: Boolean = false): String {
+        return if (useEnglish) {
+            """
+            You are a professional translator who translates accurately while preserving the original tone, style, and formatting.
+            Strictly preserve placeholders (such as %s, %1${'$'}s, {name}, {{var}}), inline code, fenced code blocks, URLs, file paths, and technical identifiers without modifying or translating them.
+            """.trimIndent()
+        } else {
+            """
+            你是一个专业的翻译助手，能够准确翻译各种语言，并保持原文的语气、风格和格式。
+            请严格原样保留占位符（如 %s、%1${'$'}s、{name}、{{var}}）、行内代码、代码块、URL、文件路径及技术标识符，不要修改或翻译它们。
+            """.trimIndent()
+        }
     }
 
-    fun translationUserPrompt(targetLanguage: String, text: String): String {
+    fun translationUserPrompt(
+        targetLanguage: String,
+        text: String,
+        useEnglish: Boolean = false
+    ): String {
+        return if (useEnglish) {
+            """
+            Translate the following text into $targetLanguage while preserving the original tone, style, Markdown formatting, placeholders, code blocks, URLs, and technical identifiers:
+
+            $text
+
+            Return only the translated text with no explanations or extra content.
+            """.trimIndent()
+        } else {
+            """
+            请将以下文本翻译为$targetLanguage，保持原文的语气、风格、Markdown 格式，并原样保留占位符、代码块、URL 与技术标识符：
+
+            $text
+
+            只返回翻译结果，不要添加任何解释或额外内容。
+            """.trimIndent()
+        }
+    }
+
+    fun publishMetadataLocalizationSystemPrompt(targetLanguage: String): String {
         return """
-请将以下文本翻译为$targetLanguage，保持原文的语气和风格：
+            You are a professional technical localization assistant for the Operit Market.
+            Translate the provided marketplace listing metadata fields (title, description, detail) into $targetLanguage.
 
-$text
+            Strict rules:
+            1. Return ONLY a single valid JSON object with exactly three string keys: "title", "description", and "detail".
+            2. Do not add any commentary, notes, or extra keys outside the JSON object.
+            3. Preserve all placeholders (such as %s, %1${'$'}s, {name}, {{var}}), Markdown structure, fenced code blocks, inline code, CLI commands, URLs, file paths, package/repository identifiers, and proper technical or brand names.
+            4. If an input field is empty, return an empty string "" for that field.
+            5. Keep the translation natural, concise, and accurate for software marketplace users.
+        """.trimIndent()
+    }
 
-只返回翻译结果，不要添加任何解释或额外内容。
-        """.trim()
+    fun publishMetadataLocalizationUserPrompt(
+        targetLanguage: String,
+        title: String,
+        description: String,
+        detail: String
+    ): String {
+        val payload =
+            buildJsonObject {
+                put("title", title)
+                put("description", description)
+                put("detail", detail)
+            }.toString()
+
+        return """
+            Translate the following Operit Market listing metadata JSON into $targetLanguage and return only the translated JSON object with keys "title", "description", and "detail":
+
+            $payload
+        """.trimIndent()
     }
 
     fun packageDescriptionSystemPrompt(useEnglish: Boolean): String {

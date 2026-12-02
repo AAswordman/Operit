@@ -18,7 +18,10 @@ import com.ai.assistance.operit.data.api.MarketV2PublishSource
 import com.ai.assistance.operit.data.api.MarketV2PublishVersion
 import com.ai.assistance.operit.data.preferences.GitHubAuthPreferences
 import com.ai.assistance.operit.ui.features.packages.market.MarketStatsType
+import com.ai.assistance.operit.ui.features.packages.market.PublishMetadataLocalizationService
+import com.ai.assistance.operit.ui.features.packages.market.TranslatedPublishMetadata
 import com.ai.assistance.operit.util.AppLogger
+import com.ai.assistance.operit.util.LocaleUtils
 import java.net.URI
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +48,9 @@ class RepoMarketPublishViewModel(
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
+
+    private val _isTranslatingMetadata = MutableStateFlow(false)
+    val isTranslatingMetadata: StateFlow<Boolean> = _isTranslatingMetadata.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
@@ -102,6 +108,31 @@ class RepoMarketPublishViewModel(
 
     fun clearError() {
         _errorMessage.value = null
+    }
+
+    suspend fun translatePublishMetadata(
+        title: String,
+        description: String,
+        detail: String,
+        targetLanguage: String
+    ): Result<TranslatedPublishMetadata> {
+        if (!_isTranslatingMetadata.compareAndSet(false, true)) {
+            val localizedContext = LocaleUtils.getLocalizedContext(context)
+            return Result.failure(
+                IllegalStateException(localizedContext.getString(R.string.publish_localize_already_in_progress))
+            )
+        }
+        return try {
+            PublishMetadataLocalizationService.translate(
+                context = context,
+                title = title,
+                description = description,
+                detail = detail,
+                targetLanguage = targetLanguage
+            )
+        } finally {
+            _isTranslatingMetadata.value = false
+        }
     }
 
     fun logoutFromGitHub() {
