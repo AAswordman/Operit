@@ -211,7 +211,7 @@ Contributions to Operit's scripts, extensions, documentation, and core features 
 - [Script Development Guide (Chinese)](docs/SCRIPT_DEV_GUIDE.md)
 - [ToolPkg Format Guide (Chinese)](docs/TOOLPKG_FORMAT_GUIDE.md)
 - Building requires the external `subpack.zip`, `jniLibs.zip`, and `libs.zip` archives and an initialized `terminal` submodule; the default local STT model is fetched and verified according to `app/config/stt-model-assets.properties`
-- Community: [QQ Group](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/YnV9MWurRF)
+- Community: [QQ Group](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/sWWErVxpD7)
 
 ### Contributors
 
