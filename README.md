@@ -12,6 +12,7 @@
   <br>
   <a href="https://operit.app/"><img src="https://img.shields.io/badge/📖-User_Guide-blue.svg" alt="User Guide"></a>
   <a href="docs/doc-src/dev-core/CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-brightgreen.svg" alt="Contributions Welcome"></a>
+  <a href="https://x.com/OperitAI"><img src="https://img.shields.io/badge/X-%40OperitAI-black?logo=x" alt="X"></a>
 </div>
 
 <div align="center">
@@ -210,7 +211,7 @@ Contributions to Operit's scripts, extensions, documentation, and core features 
 - [Script Development Guide (Chinese)](docs/SCRIPT_DEV_GUIDE.md)
 - [ToolPkg Format Guide (Chinese)](docs/TOOLPKG_FORMAT_GUIDE.md)
 - Building requires the external `subpack.zip`, `jniLibs.zip`, and `libs.zip` archives and an initialized `terminal` submodule; the default local STT model is fetched and verified according to `app/config/stt-model-assets.properties`
-- Community: [QQ Group](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/YnV9MWurRF)
+- Community: [QQ Group](https://qm.qq.com/q/Sa4fKEH7sO) | [Discord](https://discord.gg/sWWErVxpD7)
 
 ### Contributors
 
