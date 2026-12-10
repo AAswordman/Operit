@@ -218,6 +218,10 @@
   <img src="https://contrib.rocks/image?repo=AAswordman/Operit" alt="Operit 贡献者">
 </a>
 
+## 致谢
+
+感谢 [ChainReactors](https://chainreactors.ai) 通过其开源守护者计划，为 Operit 提供免费的 CYBER 平台安全测试支持，帮助我们排查插件市场与官网的安全问题。
+
 ## 支持开发
 
 如果 Operit 对您有帮助，可以自愿支持项目持续开发与基础运营：
