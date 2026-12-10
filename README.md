@@ -219,6 +219,10 @@ Contributions to Operit's scripts, extensions, documentation, and core features 
   <img src="https://contrib.rocks/image?repo=AAswordman/Operit" alt="Operit Contributors">
 </a>
 
+## Acknowledgements
+
+Thanks to [ChainReactors](https://chainreactors.ai) for providing free security testing support through its Open Source Guardian program and CYBER platform, which helped us review the security of the Operit marketplace and website.
+
 ## Support Development
 
 If Operit is useful to you, you can voluntarily support ongoing development and basic project operations:
