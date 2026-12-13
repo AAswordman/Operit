@@ -50,6 +50,9 @@ class MCPStarter(private val context: Context) {
 
         internal fun shouldAttemptPlugin(pluginType: String?, localBridgeReady: Boolean): Boolean =
             pluginType != "local" || localBridgeReady
+
+        internal fun isMcpServiceAlreadyStopped(errorMessage: String?): Boolean =
+            errorMessage?.contains("not registered", ignoreCase = true) == true
     }
 
     // Coroutine scope for async operations
@@ -258,7 +261,7 @@ class MCPStarter(private val context: Context) {
                             ?.optJSONObject("error")
                             ?.optString("message")
                             ?.takeIf { it.isNotBlank() }
-                        if (errorMessage?.contains("not registered", ignoreCase = true) != true) {
+                        if (!isMcpServiceAlreadyStopped(errorMessage)) {
                             stopConfirmed = false
                             failureDetail = errorMessage ?: "Failed to stop local MCP service: $serviceName"
                         }
