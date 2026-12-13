@@ -54,4 +54,15 @@ class MCPStarterBatchStatusTest {
     fun `unknown plugin metadata still reaches registration validation`() {
         assertTrue(MCPStarter.shouldAttemptPlugin(null, localBridgeReady = false))
     }
+
+    @Test
+    fun `missing bridge registration is already stopped`() {
+        assertTrue(MCPStarter.isMcpServiceAlreadyStopped("Service 'demo' not registered"))
+    }
+
+    @Test
+    fun `other bridge errors do not count as a confirmed stop`() {
+        assertFalse(MCPStarter.isMcpServiceAlreadyStopped("Bridge connection refused"))
+        assertFalse(MCPStarter.isMcpServiceAlreadyStopped(null))
+    }
 }
