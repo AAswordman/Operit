@@ -24,6 +24,14 @@ class MCPStarterBatchStatusTest {
     }
 
     @Test
+    fun `all failed plugins still report completed failures`() {
+        assertEquals(
+            MCPStarter.PluginInitStatus.PARTIAL_SUCCESS,
+            MCPStarter.resolveBatchInitStatus(successCount = 0, totalCount = 5)
+        )
+    }
+
+    @Test
     fun `empty enabled plugin batch is successful`() {
         assertEquals(
             MCPStarter.PluginInitStatus.SUCCESS,
