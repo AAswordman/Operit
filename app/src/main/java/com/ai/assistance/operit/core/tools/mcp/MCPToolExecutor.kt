@@ -10,6 +10,7 @@ import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
 import com.ai.assistance.operit.util.ImagePoolManager
 import com.ai.assistance.operit.util.OperitPaths
+import com.ai.assistance.operit.util.toStableNameOrderedMap
 import com.google.gson.JsonElement
 import com.google.gson.JsonParseException
 import com.google.gson.JsonParser
@@ -502,7 +503,7 @@ class MCPManager(private val context: Context) {
      * @return 服务器名称到服务器配置的映射
      */
     fun getRegisteredServers(): Map<String, MCPServerConfig> {
-        return serverConfigCache.toMap()
+        return serverConfigCache.toStableNameOrderedMap()
     }
 
     fun getLastConnectionFailureReason(serverName: String): String? {
