@@ -937,6 +937,20 @@ class PluginLoadingState {
                     MCPStarter.PluginInitStatus.BRIDGE_FAILED -> {
                         updateMessage(context.getString(R.string.plugin_bridge_failed))
                     }
+                    MCPStarter.PluginInitStatus.PARTIAL_SUCCESS -> {
+                        val successRate =
+                            if (totalCount > 0) {
+                                (successCount * 100) / totalCount
+                            } else {
+                                0
+                            }
+                        updateMessage(
+                            context.getString(
+                                R.string.plugin_complete_with_failures,
+                                successRate
+                            )
+                        )
+                    }
                     MCPStarter.PluginInitStatus.OTHER_ERROR -> {
                         updateMessage(context.getString(R.string.plugin_other_error))
                     }
