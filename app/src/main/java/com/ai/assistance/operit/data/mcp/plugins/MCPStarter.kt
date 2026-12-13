@@ -43,7 +43,7 @@ class MCPStarter(private val context: Context) {
             if (successCount == totalCount) {
                 PluginInitStatus.SUCCESS
             } else {
-                PluginInitStatus.OTHER_ERROR
+                PluginInitStatus.PARTIAL_SUCCESS
             }
     }
 
@@ -57,6 +57,7 @@ class MCPStarter(private val context: Context) {
     /** Plugin initialization status enum */
     enum class PluginInitStatus {
         SUCCESS,
+        PARTIAL_SUCCESS,
         TERMINAL_SERVICE_UNAVAILABLE,
         NODEJS_MISSING,
         BRIDGE_FAILED,
