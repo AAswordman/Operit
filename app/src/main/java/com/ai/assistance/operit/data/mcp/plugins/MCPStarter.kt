@@ -271,7 +271,7 @@ class MCPStarter(private val context: Context) {
                         .optJSONObject("error")
                         ?.optString("message")
                         ?.takeIf { it.isNotBlank() }
-                    if (errorMessage?.contains("not registered", ignoreCase = true) != true) {
+                    if (!isMcpServiceAlreadyStopped(errorMessage)) {
                         stopConfirmed = false
                         failureDetail = errorMessage ?: "Failed to inspect local MCP service: $serviceName"
                     }
