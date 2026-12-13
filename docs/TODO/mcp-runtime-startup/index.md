@@ -36,6 +36,7 @@ Repair the existing startup path without replacing the MCP architecture or chang
 - McpArgumentTypePreservationTest.kt: cover scalar conversion and nested JSON type preservation.
 - StableNameOrderingTest.kt and McpServerRegistrationTest.kt: cover insertion-order-independent prompt source ordering.
 - MCPStarter.kt and PluginLoadingScreen.kt: isolate per-plugin failures, keep remote startup independent of local bridge availability, preserve cancellation, and display partial batch success accurately.
+- MCPStarter.kt and MCPConfigScreen.kt: make the management switch start/stop live local and remote runtimes, detach disabled tools, and surface operation failures.
 - MCPStarterBatchStatusTest.kt: cover complete, partial, and empty startup batches.
 - Regression notes and validation expectations in the step documents.
 
