@@ -127,17 +127,17 @@ class Terminal private constructor(private val context: Context) {
                 }
         }
 
-        // 等待收集器准备就绪
-        collectorReady.await()
-        
-        // 直接向指定会话发送命令，不切换当前会话
-        terminalManager.sendCommandToSession(sessionId, command, commandId)
+        try {
+            // 等待收集器准备就绪
+            collectorReady.await()
 
-        val result = deferred.await()
-        
-        job.cancel()
-        
-        return result
+            // 直接向指定会话发送命令，不切换当前会话
+            terminalManager.sendCommandToSession(sessionId, command, commandId)
+
+            return deferred.await()
+        } finally {
+            job.cancel()
+        }
     }
 
     suspend fun executeHiddenCommand(

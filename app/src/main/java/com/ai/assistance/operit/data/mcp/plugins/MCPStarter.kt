@@ -11,6 +11,7 @@ import com.ai.assistance.operit.data.mcp.McpStdioConfigResolver
 import com.ai.assistance.operit.core.tools.system.Terminal
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,8 +20,11 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * MCP Plugin Starter
@@ -30,12 +34,14 @@ import kotlinx.coroutines.sync.withPermit
 class MCPStarter(private val context: Context) {
     companion object {
         private const val TAG = "MCPStarter"
+        private const val PNPM_CHECK_TIMEOUT_MS = 30_000L
     }
 
     // Coroutine scope for async operations
     private val starterDispatcher = Dispatchers.IO.limitedParallelism(6)
     private val starterScope = CoroutineScope(starterDispatcher + SupervisorJob())
     private val terminal = Terminal.getInstance(context)
+    private val pnpmCheckMutex = Mutex()
     private var pnpmInstalled: Boolean? = null
 
     /** Plugin initialization status enum */
@@ -78,27 +84,31 @@ class MCPStarter(private val context: Context) {
         return MCPSharedSession.getOrCreateSharedSession(context)
     }
 
-    /** Check if pnpm is installed in terminal */
-    private suspend fun isPnpmInstalled(): Boolean {
-        if (pnpmInstalled != null) return pnpmInstalled == true
+    /** Check if pnpm is installed in terminal. Only a successful probe is cached. */
+    private suspend fun isPnpmInstalled(): Boolean =
+        withTimeoutOrNull(PNPM_CHECK_TIMEOUT_MS) {
+            pnpmCheckMutex.withLock {
+                if (pnpmInstalled == true) return@withLock true
 
-        val sessionId = getOrCreateSharedSession()
-        if (sessionId == null) {
-            pnpmInstalled = false
-            return false
-        }
-
-        try {
-            val result = terminal.executeCommand(sessionId, "command -v pnpm")
-            val installed = result != null && result.contains("pnpm")
-            pnpmInstalled = installed
-            return installed
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error checking pnpm installation: ${e.message}")
-            pnpmInstalled = false
-            return false
-        }
-    }
+                try {
+                    val sessionId = getOrCreateSharedSession() ?: return@withLock false
+                    val result = terminal.executeCommand(
+                        sessionId,
+                        "command -v pnpm >/dev/null 2>&1 && printf 'OPERIT_PNPM_FOUND'"
+                    )
+                    val installed = result?.contains("OPERIT_PNPM_FOUND") == true
+                    if (installed) {
+                        pnpmInstalled = true
+                    }
+                    installed
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.e(TAG, "Error checking pnpm installation: ${e.message}", e)
+                    false
+                }
+            }
+        } ?: false
 
     /** Check if terminal service is connected and initialized */
     private suspend fun isTerminalServiceConnected(): Boolean {

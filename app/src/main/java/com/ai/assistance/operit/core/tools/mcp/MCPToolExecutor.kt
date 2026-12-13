@@ -10,6 +10,9 @@ import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
 import com.ai.assistance.operit.util.ImagePoolManager
 import com.ai.assistance.operit.util.OperitPaths
+import com.google.gson.JsonElement
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -374,32 +377,32 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
     }
 
     /**
-     * 自动转换参数类型
+     * Convert MCP arguments using declared schema types while preserving untyped scalar strings.
      *
-     * 将字符串参数转换为适当的类型（包括 number、boolean、array 等）
-     * 支持递归处理数组内的元素
+     * JSON arrays and objects are decoded without guessing the types of quoted string values.
      */
     private fun convertParameterTypes(
             parameters: Map<String, Any>,
             toolInfo: McpRuntimeTool?
-    ): Map<String, Any> {
-        val result = mutableMapOf<String, Any>()
+    ): Map<String, Any?> {
+        val result = mutableMapOf<String, Any?>()
 
         parameters.forEach { (name, value) ->
-            // 尝试从工具定义中获取参数类型（从 inputSchema.properties 中获取）
+            // Read the declared top-level type from the server schema. An absent schema must not
+            // turn numeric-looking strings such as longitude/latitude into JSON numbers.
             val expectedType =
                     toolInfo?.inputSchemaObject()?.optJSONObject("properties")?.let {
                                 properties ->
                         properties.optJSONObject(name)?.optString("type")
                     }
 
-            // 使用 MCPToolParameter.smartConvert 进行智能类型转换
-            val convertedValue = MCPToolParameter.smartConvert(value, expectedType)
+            val convertedValue = convertMcpArgumentValue(value, expectedType)
 
             if (convertedValue != value) {
                 AppLogger.d(
                         TAG,
-                        "参数 $name 从 ${value::class.java.simpleName} 转换为 ${convertedValue::class.java.simpleName}: $value -> $convertedValue"
+                        "MCP parameter $name converted from ${value::class.java.simpleName} " +
+                                "to ${convertedValue?.let { it::class.java.simpleName } ?: "null"}"
                 )
             }
 
@@ -613,3 +616,66 @@ class MCPManager(private val context: Context) {
         serverConfigCache.clear()
     }
 }
+
+
+/**
+ * Preserve scalar strings unless the MCP input schema explicitly declares a scalar type.
+ * JSON arrays and objects are still decoded, but their string leaves remain strings rather than
+ * being guessed into numbers or booleans.
+ */
+internal fun convertMcpArgumentValue(value: Any, expectedType: String?): Any? {
+    if (value !is String) return value
+
+    return when (expectedType?.lowercase()) {
+        "number", "integer", "boolean", "float", "double" ->
+                MCPToolParameter.smartConvert(value, expectedType)
+        "string" -> value
+        else -> parseMcpJsonContainer(value) ?: value
+    }
+}
+
+private fun parseMcpJsonContainer(value: String): Any? {
+    val trimmed = value.trim()
+    if (!trimmed.startsWith("[") && !trimmed.startsWith("{")) return null
+
+    return try {
+        val element = JsonParser.parseString(trimmed)
+        when {
+            element.isJsonArray -> element.asJsonArray.map { it.toMcpArgumentValue() }
+            element.isJsonObject ->
+                    element.asJsonObject.entrySet().associate { (key, item) ->
+                        key to item.toMcpArgumentValue()
+                    }
+            else -> null
+        }
+    } catch (_: JsonParseException) {
+        null
+    }
+}
+
+private fun JsonElement.toMcpArgumentValue(): Any? =
+        when {
+            isJsonNull -> null
+            isJsonArray -> asJsonArray.map { it.toMcpArgumentValue() }
+            isJsonObject ->
+                    asJsonObject.entrySet().associate { (key, item) ->
+                        key to item.toMcpArgumentValue()
+                    }
+            isJsonPrimitive -> {
+                val primitive = asJsonPrimitive
+                when {
+                    primitive.isString -> primitive.asString
+                    primitive.isBoolean -> primitive.asBoolean
+                    primitive.isNumber -> {
+                        val numberText = primitive.asString
+                        if (numberText.contains('.') || numberText.contains('e', ignoreCase = true)) {
+                            numberText.toDouble()
+                        } else {
+                            numberText.toLongOrNull() ?: numberText.toDouble()
+                        }
+                    }
+                    else -> primitive.asString
+                }
+            }
+            else -> null
+        }
