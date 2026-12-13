@@ -18,6 +18,7 @@ import java.util.UUID
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -91,6 +92,7 @@ class MCPBridge private constructor(private val context: Context) {
 
         @Volatile
         private var lastStartCommandAtMs: Long = 0L
+
         
         @Volatile
         private var INSTANCE: MCPBridge? = null
@@ -287,6 +289,8 @@ class MCPBridge private constructor(private val context: Context) {
 
                     AppLogger.d(TAG, "桥接器成功部署到终端")
                     return@withContext true
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "部署桥接器异常", e)
                     return@withContext false
@@ -410,6 +414,9 @@ class MCPBridge private constructor(private val context: Context) {
 
                         deferred.complete(isRunning)
                         return@withContext isRunning
+                    } catch (e: CancellationException) {
+                        deferred.cancel(e)
+                        throw e
                     } catch (e: Exception) {
                         AppLogger.e(TAG, "启动桥接器异常", e)
                         deferred.complete(false)

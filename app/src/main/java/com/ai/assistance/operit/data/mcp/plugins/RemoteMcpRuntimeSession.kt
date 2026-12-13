@@ -21,6 +21,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
 import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -81,6 +82,10 @@ class RemoteMcpRuntimeSession(
             connected = true
             lastFailureDetail = null
             true
+        } catch (e: CancellationException) {
+            connected = false
+            client = null
+            throw e
         } catch (e: Exception) {
             connected = false
             client = null
@@ -119,6 +124,11 @@ class RemoteMcpRuntimeSession(
         arguments: Map<String, Any?>
     ): McpRuntimeCallResult {
         return try {
+            val argumentTypes = arguments.entries.joinToString { (key, value) ->
+                "$key:${value.mcpJsonType()}"
+            }
+            Log.d(TAG, "Calling MCP tool $pluginId:$name with argument types: {$argumentTypes}")
+
             val response = requireClient().callTool(name = name, arguments = arguments)
             val responseJson = JSONObject(McpJson.encodeToString(CallToolResult.serializer(), response))
             McpRuntimeCallResult(
@@ -150,6 +160,17 @@ class RemoteMcpRuntimeSession(
     private fun requireClient(): Client = checkNotNull(client) {
         "Remote MCP plugin $pluginId is not connected"
     }
+}
+
+
+private fun Any?.mcpJsonType(): String = when (this) {
+    null -> "null"
+    is String -> "string"
+    is Number -> "number"
+    is Boolean -> "boolean"
+    is Map<*, *> -> "object"
+    is Iterable<*> -> "array"
+    else -> this::class.java.simpleName
 }
 
 private fun McpRuntimeDescriptor.Remote.applyHeaders(builder: HttpRequestBuilder) {

@@ -11,16 +11,22 @@ import com.ai.assistance.operit.data.mcp.McpStdioConfigResolver
 import com.ai.assistance.operit.core.tools.system.Terminal
 import com.google.gson.Gson
 import com.google.gson.JsonParser
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * MCP Plugin Starter
@@ -30,17 +36,36 @@ import kotlinx.coroutines.sync.withPermit
 class MCPStarter(private val context: Context) {
     companion object {
         private const val TAG = "MCPStarter"
+        private const val PNPM_CHECK_TIMEOUT_MS = 30_000L
+
+        internal fun resolveBatchInitStatus(
+            successCount: Int,
+            totalCount: Int
+        ): PluginInitStatus =
+            if (successCount == totalCount) {
+                PluginInitStatus.SUCCESS
+            } else {
+                PluginInitStatus.PARTIAL_SUCCESS
+            }
+
+        internal fun shouldAttemptPlugin(pluginType: String?, localBridgeReady: Boolean): Boolean =
+            pluginType != "local" || localBridgeReady
+
+        internal fun isMcpServiceAlreadyStopped(errorMessage: String?): Boolean =
+            errorMessage?.contains("not registered", ignoreCase = true) == true
     }
 
     // Coroutine scope for async operations
     private val starterDispatcher = Dispatchers.IO.limitedParallelism(6)
     private val starterScope = CoroutineScope(starterDispatcher + SupervisorJob())
     private val terminal = Terminal.getInstance(context)
+    private val pnpmCheckMutex = Mutex()
     private var pnpmInstalled: Boolean? = null
 
     /** Plugin initialization status enum */
     enum class PluginInitStatus {
         SUCCESS,
+        PARTIAL_SUCCESS,
         TERMINAL_SERVICE_UNAVAILABLE,
         NODEJS_MISSING,
         BRIDGE_FAILED,
@@ -78,27 +103,31 @@ class MCPStarter(private val context: Context) {
         return MCPSharedSession.getOrCreateSharedSession(context)
     }
 
-    /** Check if pnpm is installed in terminal */
-    private suspend fun isPnpmInstalled(): Boolean {
-        if (pnpmInstalled != null) return pnpmInstalled == true
+    /** Check if pnpm is installed in terminal. Only a successful probe is cached. */
+    private suspend fun isPnpmInstalled(): Boolean =
+        withTimeoutOrNull(PNPM_CHECK_TIMEOUT_MS) {
+            pnpmCheckMutex.withLock {
+                if (pnpmInstalled == true) return@withLock true
 
-        val sessionId = getOrCreateSharedSession()
-        if (sessionId == null) {
-            pnpmInstalled = false
-            return false
-        }
-
-        try {
-            val result = terminal.executeCommand(sessionId, "command -v pnpm")
-            val installed = result != null && result.contains("pnpm")
-            pnpmInstalled = installed
-            return installed
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Error checking pnpm installation: ${e.message}")
-            pnpmInstalled = false
-            return false
-        }
-    }
+                try {
+                    val sessionId = getOrCreateSharedSession() ?: return@withLock false
+                    val result = terminal.executeCommand(
+                        sessionId,
+                        "command -v pnpm >/dev/null 2>&1 && printf 'OPERIT_PNPM_FOUND'"
+                    )
+                    val installed = result?.contains("OPERIT_PNPM_FOUND") == true
+                    if (installed) {
+                        pnpmInstalled = true
+                    }
+                    installed
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.e(TAG, "Error checking pnpm installation: ${e.message}", e)
+                    false
+                }
+            }
+        } ?: false
 
     /** Check if terminal service is connected and initialized */
     private suspend fun isTerminalServiceConnected(): Boolean {
@@ -194,6 +223,85 @@ class MCPStarter(private val context: Context) {
     /** Start a plugin using the bridge */
     suspend fun startPlugin(pluginId: String, statusCallback: (StartStatus) -> Unit): Boolean {
         return startPluginInternal(pluginId, statusCallback, initBridgeFirst = true)
+    }
+
+    /**
+     * Stop one plugin immediately and remove its tools from the AI runtime.
+     * Local services are unregistered through the bridge, which terminates their child process.
+     * Remote services only need their Kotlin SDK session and registered tools removed.
+     */
+    suspend fun stopPlugin(pluginId: String): Boolean {
+        val mcpLocalServer = MCPLocalServer.getInstance(context)
+        val mcpRepository = MCPRepository(context)
+        mcpRepository.refreshPluginList()
+
+        val pluginInfo = mcpRepository.getInstalledPluginInfo(pluginId) ?: run {
+            AppLogger.w(TAG, "Cannot stop MCP plugin without metadata: $pluginId")
+            return false
+        }
+
+        var stopConfirmed = true
+        var failureDetail: String? = null
+
+        try {
+            if (pluginInfo.type == "local") {
+                val serviceName = extractServerNameFromConfig(mcpLocalServer.getPluginConfig(pluginId))
+                    ?: pluginInfo.name.replace(" ", "_").lowercase()
+                        .ifEmpty { pluginId.split("/").last().lowercase() }
+                val bridge = MCPBridge.getInstance(context)
+                val serviceStatus = bridge.listMcpServices(serviceName)
+
+                if (serviceStatus == null) {
+                    stopConfirmed = false
+                    failureDetail = "MCP bridge is unavailable; stop could not be confirmed for $pluginId"
+                } else if (serviceStatus.optBoolean("success", false)) {
+                    val unregisterResult = bridge.unregisterMcpService(serviceName)
+                    if (unregisterResult?.optBoolean("success", false) != true) {
+                        val errorMessage = unregisterResult
+                            ?.optJSONObject("error")
+                            ?.optString("message")
+                            ?.takeIf { it.isNotBlank() }
+                        if (!isMcpServiceAlreadyStopped(errorMessage)) {
+                            stopConfirmed = false
+                            failureDetail = errorMessage ?: "Failed to stop local MCP service: $serviceName"
+                        }
+                    }
+                } else {
+                    val errorMessage = serviceStatus
+                        .optJSONObject("error")
+                        ?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
+                    if (!isMcpServiceAlreadyStopped(errorMessage)) {
+                        stopConfirmed = false
+                        failureDetail = errorMessage ?: "Failed to inspect local MCP service: $serviceName"
+                    }
+                }
+            } else if (pluginInfo.type != "remote") {
+                stopConfirmed = false
+                failureDetail = "Unsupported MCP plugin type: ${pluginInfo.type}"
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            stopConfirmed = false
+            failureDetail = e.message?.takeIf { it.isNotBlank() }
+                ?: "Failed to stop MCP plugin: $pluginId"
+            AppLogger.e(TAG, "Failed to stop MCP plugin '$pluginId'", e)
+        }
+
+        // Always detach the plugin from the AI runtime, even when the local bridge is
+        // unreachable. The return value still reports whether process termination was confirmed.
+        mcpRepository.unregisterToolsForPlugins(listOf(pluginId))
+        mcpLocalServer.updateServerStatus(
+            serverId = pluginId,
+            errorMessage = if (stopConfirmed) "" else failureDetail,
+            lastStopTime = if (stopConfirmed) System.currentTimeMillis() else null
+        )
+
+        if (!stopConfirmed) {
+            AppLogger.w(TAG, "MCP plugin '$pluginId' runtime detached but stop was not confirmed: $failureDetail")
+        }
+        return stopConfirmed
     }
 
     private fun summarizeEnvKeys(env: Map<String, String>?): String {
@@ -326,10 +434,23 @@ class MCPStarter(private val context: Context) {
 
                 val session = mcpManager.getOrCreateSession(pluginId)
                 if (session == null) {
-                    statusCallback(StartStatus.Error("Failed to connect to remote MCP service: $pluginId"))
+                    val failureDetail = mcpManager.getLastConnectionFailureReason(pluginId)
+                        ?: "Failed to connect to remote MCP service: $pluginId"
+                    mcpLocalServer.updateServerStatus(
+                        serverId = pluginId,
+                        errorMessage = failureDetail,
+                        lastStopTime = System.currentTimeMillis()
+                    )
+                    statusCallback(StartStatus.Error(failureDetail))
                     return false
                 }
 
+                mcpRepository.registerToolsForPlugin(pluginId)
+                mcpLocalServer.updateServerStatus(
+                    serverId = pluginId,
+                    errorMessage = "",
+                    lastStartTime = System.currentTimeMillis()
+                )
                 statusCallback(StartStatus.Success("Remote service $pluginId connected successfully"))
                 return true
             }
@@ -358,6 +479,23 @@ class MCPStarter(private val context: Context) {
                 mcpManager.registerRuntime(
                     pluginId,
                     McpRuntimeDescriptor.Local(extractedServerName)
+                )
+                if (mcpManager.getOrCreateSession(pluginId) == null) {
+                    val failureDetail = mcpManager.getLastConnectionFailureReason(pluginId)
+                        ?: "Local MCP service is active but its session is unavailable: $pluginId"
+                    mcpLocalServer.updateServerStatus(
+                        serverId = pluginId,
+                        errorMessage = failureDetail,
+                        lastStopTime = System.currentTimeMillis()
+                    )
+                    statusCallback(StartStatus.Error(failureDetail))
+                    return false
+                }
+                mcpRepository.registerToolsForPlugin(pluginId)
+                mcpLocalServer.updateServerStatus(
+                    serverId = pluginId,
+                    errorMessage = "",
+                    lastStartTime = System.currentTimeMillis()
                 )
                 statusCallback(StartStatus.Success("Plugin $pluginId is already running"))
                 return true
@@ -414,6 +552,7 @@ class MCPStarter(private val context: Context) {
 
             mcpManager.registerRuntime(pluginId, McpRuntimeDescriptor.Local(extractedServerName))
             if (mcpManager.getOrCreateSession(pluginId) != null) {
+                mcpRepository.registerToolsForPlugin(pluginId)
                 mcpLocalServer.updateServerStatus(
                     serverId = pluginId,
                     errorMessage = "",
@@ -432,6 +571,8 @@ class MCPStarter(private val context: Context) {
             )
             statusCallback(StartStatus.Error(failureDetail))
             return false
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error starting plugin", e)
             statusCallback(StartStatus.Error("Start error: ${e.message}"))
@@ -478,20 +619,34 @@ class MCPStarter(private val context: Context) {
                     return@launch
                 }
 
-                val hasLocalPlugin = pluginsToStart.any { pluginId ->
+                val localPluginIds = pluginsToStart.filter { pluginId ->
                     mcpRepository.getInstalledPluginInfo(pluginId)?.type == "local"
                 }
-                if (hasLocalPlugin && !initBridge(requiresPnpmForPlugins(pluginsToStart))) {
-                    // Surface the stage that actually failed; the per-plugin callbacks cannot see
-                    // why the bridge never came up, and a bare "verification failed" tells the
-                    // user nothing actionable.
-                    val failureStatus = bridgeFailureStatus(pluginsToStart)
+                // The bridge itself runs on node and does not require pnpm. Keep pnpm checks
+                // inside each plugin's deployment/start path so one npx plugin cannot block
+                // unrelated local node/sh plugins or remote MCP services.
+                val localBridgeFailureDetail = if (localPluginIds.isEmpty()) {
+                    null
+                } else {
+                    try {
+                        if (initBridge(requirePnpm = false)) {
+                            null
+                        } else {
+                            context.getString(R.string.plugin_bridge_failed)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLogger.e(TAG, "Failed to initialize the MCP bridge for local plugins", e)
+                        e.message?.takeIf { it.isNotBlank() }
+                            ?: context.getString(R.string.plugin_bridge_failed)
+                    }
+                }
+                if (localBridgeFailureDetail != null) {
                     AppLogger.e(
                         TAG,
-                        "Local MCP plugins cannot start because the bridge is unavailable: $failureStatus"
+                        "Local MCP plugins will be marked failed while remote plugins continue: $localBridgeFailureDetail"
                     )
-                    progressListener.onAllPluginsStarted(0, pluginsToStart.size, failureStatus)
-                    return@launch
                 }
 
                 // 将注册与处理串联到同一个插件任务中，避免“全部先转 loading，再同时完成”的体验
@@ -505,10 +660,89 @@ class MCPStarter(private val context: Context) {
                 val jobs =
                     pluginsToStart.map { pluginId ->
                         async {
-                            val registration = registerPlugin(pluginId, progressListener)
-                            val serviceName = registration.serviceName
-                            if (serviceName == null) {
-                                progressListener.onPluginRegistered(pluginId, "", false)
+                            var serviceNameForFailure = pluginId
+
+                            suspend fun reportPluginFailure(detail: String) {
+                                val failureDetail = detail.takeIf { it.isNotBlank() }
+                                    ?: "Plugin startup failed: $pluginId"
+                                AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId': $failureDetail")
+
+                                synchronized(allVerificationResults) {
+                                    allVerificationResults.add(
+                                        VerificationResult(
+                                            pluginId = pluginId,
+                                            serviceName = serviceNameForFailure,
+                                            isResponding = false,
+                                            responseTime = 0,
+                                            details = failureDetail
+                                        )
+                                    )
+                                }
+                                mcpLocalServer.updateServerStatus(
+                                    serverId = pluginId,
+                                    errorMessage = failureDetail,
+                                    lastStopTime = System.currentTimeMillis()
+                                )
+
+                                val currentIndex = synchronized(this@MCPStarter) {
+                                    pluginsProcessedCount++
+                                    pluginsProcessedCount
+                                }
+                                progressListener.onPluginLog(pluginId, failureDetail)
+                                progressListener.onPluginStarted(
+                                    pluginId,
+                                    false,
+                                    currentIndex,
+                                    totalPluginsToProcess,
+                                    failureDetail
+                                )
+                            }
+
+                            try {
+                                val pluginType = mcpRepository.getInstalledPluginInfo(pluginId)?.type
+                                val localBridgeReady = localBridgeFailureDetail == null
+                                if (!shouldAttemptPlugin(pluginType, localBridgeReady)) {
+                                    reportPluginFailure(requireNotNull(localBridgeFailureDetail))
+                                    return@async
+                                }
+
+                                val registration = registerPlugin(pluginId, progressListener)
+                                val serviceName = registration.serviceName
+                                if (serviceName == null) {
+                                    progressListener.onPluginRegistered(pluginId, "", false)
+                                    reportPluginFailure(
+                                        registration.failureDetail
+                                            ?: "Failed to register MCP plugin: $pluginId"
+                                    )
+                                    return@async
+                                }
+
+                                serviceNameForFailure = serviceName
+                                progressListener.onPluginRegistered(pluginId, serviceName, true)
+
+                                val result = semaphore.withPermit {
+                                    val startIndex = synchronized(this@MCPStarter) {
+                                        pluginsProcessingStartedCount++
+                                        pluginsProcessingStartedCount
+                                    }
+
+                                    progressListener.onPluginStarting(
+                                        pluginId,
+                                        startIndex,
+                                        totalPluginsToProcess
+                                    )
+
+                                    processPlugin(
+                                        pluginId,
+                                        serviceName,
+                                        mcpRepository,
+                                        progressListener
+                                    )
+                                }
+
+                                synchronized(allVerificationResults) {
+                                    allVerificationResults.add(result)
+                                }
 
                                 val currentIndex = synchronized(this@MCPStarter) {
                                     pluginsProcessedCount++
@@ -516,54 +750,26 @@ class MCPStarter(private val context: Context) {
                                 }
 
                                 progressListener.onPluginStarted(
-                                    pluginId,
-                                    false,
+                                    result.pluginId,
+                                    result.isResponding,
                                     currentIndex,
                                     totalPluginsToProcess,
-                                    registration.failureDetail
+                                    result.details.takeIf { !result.isResponding }
                                 )
-                                return@async
-                            }
-
-                            progressListener.onPluginRegistered(pluginId, serviceName, true)
-
-                            val result = semaphore.withPermit {
-                                val startIndex = synchronized(this@MCPStarter) {
-                                    pluginsProcessingStartedCount++
-                                    pluginsProcessingStartedCount
-                                }
-
-                                progressListener.onPluginStarting(
-                                    pluginId,
-                                    startIndex,
-                                    totalPluginsToProcess
+                                delay(150)
+                            } catch (e: CancellationException) {
+                                // A plugin-local timeout is a failed plugin, not a reason to cancel
+                                // the other services. External batch cancellation still propagates.
+                                currentCoroutineContext().ensureActive()
+                                reportPluginFailure(
+                                    e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                                 )
-
-                                processPlugin(
-                                    pluginId,
-                                    serviceName,
-                                    mcpRepository,
-                                    progressListener
+                            } catch (e: Exception) {
+                                AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId'", e)
+                                reportPluginFailure(
+                                    e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                                 )
                             }
-
-                            synchronized(allVerificationResults) {
-                                allVerificationResults.add(result)
-                            }
-
-                            val currentIndex = synchronized(this@MCPStarter) {
-                                pluginsProcessedCount++
-                                pluginsProcessedCount
-                            }
-
-                            progressListener.onPluginStarted(
-                                result.pluginId,
-                                result.isResponding,
-                                currentIndex,
-                                totalPluginsToProcess,
-                                result.details.takeIf { !result.isResponding }
-                            )
-                            delay(150)
                         }
                     }
 
@@ -580,9 +786,11 @@ class MCPStarter(private val context: Context) {
                 progressListener.onAllPluginsStarted(
                     successCount,
                     pluginsToStart.size,
-                    PluginInitStatus.SUCCESS
+                    resolveBatchInitStatus(successCount, pluginsToStart.size)
                 )
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error starting plugins", e)
                 progressListener.onAllPluginsStarted(0, 0, PluginInitStatus.OTHER_ERROR)
@@ -795,6 +1003,8 @@ class MCPStarter(private val context: Context) {
 
                 else -> return PluginRegistration(null, "Unsupported plugin type: ${pluginInfo.type}")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to register plugin $pluginId", e)
             return PluginRegistration(
@@ -818,6 +1028,8 @@ class MCPStarter(private val context: Context) {
                 registerToolsForVerifiedPlugins(results)
 
                 progressListener.onAllPluginsVerified(results)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error verifying plugins", e)
                 progressListener.onAllPluginsVerified(emptyList())
@@ -855,6 +1067,8 @@ class MCPStarter(private val context: Context) {
             } else {
                 AppLogger.w(TAG, "插件 $pluginId 没有返回任何工具")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "缓存插件 $pluginId 的工具列表时出错", e)
         }
@@ -881,6 +1095,8 @@ class MCPStarter(private val context: Context) {
             } else {
                 AppLogger.d(TAG, "没有验证成功的插件，跳过工具注册")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "注册验证成功插件的工具时出错", e)
         }
@@ -936,10 +1152,14 @@ class MCPStarter(private val context: Context) {
                             AppLogger.w(TAG, "插件 ${result.pluginId} 没有可用的工具描述")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "为插件 ${result.pluginId} 生成描述时出错: ${e.message}", e)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "生成缺失描述时出错", e)
         }
@@ -1001,6 +1221,8 @@ class MCPStarter(private val context: Context) {
                     )
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error verifying plugins", e)
         }
