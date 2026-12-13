@@ -295,7 +295,7 @@ class MCPStarter(private val context: Context) {
         mcpLocalServer.updateServerStatus(
             serverId = pluginId,
             errorMessage = if (stopConfirmed) "" else failureDetail,
-            lastStopTime = System.currentTimeMillis()
+            lastStopTime = if (stopConfirmed) System.currentTimeMillis() else null
         )
 
         if (!stopConfirmed) {
