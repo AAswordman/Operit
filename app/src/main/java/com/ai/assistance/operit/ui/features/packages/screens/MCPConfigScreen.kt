@@ -1378,7 +1378,7 @@ fun MCPConfigScreen(
                                                     mcpLocalServer.updateServerStatus(
                                                         serverId = pluginId,
                                                         errorMessage = detail,
-                                                        lastStopTime = System.currentTimeMillis()
+                                                        lastStopTime = if (isChecked) System.currentTimeMillis() else null
                                                     )
                                                     withContext(Dispatchers.Main) {
                                                         Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
