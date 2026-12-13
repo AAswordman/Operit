@@ -12,11 +12,15 @@ status: completed
 3. `ConversationService.translateText`: add `LocaleUtils.LanguageCodes.TURKISH -> "Turkish"` so message
    translation targets Turkish instead of falling back to Chinese.
 ## Validation
-- `python3 tools/string/check_strings.py` -> no errors
-- `aapt2 compile --dir app/src/main/res` on `values-tr` -> exit code 0
-- Manual device check after build: Settings -> Language shows "Türkçe"; system locale `tr-TR` resolves to
-  Turkish resources; no ARG_MISMATCH crash on formatted strings.
+- `python3 tools/string/check_strings.py --simple` -> `[OK] tr: 完整` (0 missing, 0 duplicates)
+- `aapt2 compile` on `values-tr` -> exit code 0 (XML escaping valid)
+- Scripted audit -> key set identical to `values/`; placeholder multiset mismatches: 0;
+  Han characters: 4 documented exceptions only
+- **Not run in the authoring environment** (no Gradle/Android build tools): full `assembleDebug`
+  and an on-device UI check. Please rely on CI or a maintainer build; expected result is that
+  Settings -> Language lists "Türkçe", `tr-TR` resolves to `values-tr`, and formatted strings render
+  without `MissingFormatArgumentException`.
 ## Notes
-`sdk` locale config also feeds Android 13+ per-app language settings, so the OS language picker lists
+`locales_config.xml` also feeds Android 13+ per-app language settings, so the OS language picker lists
 Turkish after installation.
 [DONE]
