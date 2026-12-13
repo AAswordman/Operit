@@ -16,6 +16,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -529,6 +531,38 @@ class MCPStarter(private val context: Context) {
                     pluginsToStart.map { pluginId ->
                         async {
                             var serviceNameForFailure = pluginId
+
+                            fun reportPluginFailure(error: Throwable) {
+                                val failureDetail = error.message?.takeIf { it.isNotBlank() }
+                                    ?: error.javaClass.simpleName
+                                AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId'", error)
+
+                                synchronized(allVerificationResults) {
+                                    allVerificationResults.add(
+                                        VerificationResult(
+                                            pluginId = pluginId,
+                                            serviceName = serviceNameForFailure,
+                                            isResponding = false,
+                                            responseTime = 0,
+                                            details = failureDetail
+                                        )
+                                    )
+                                }
+
+                                val currentIndex = synchronized(this@MCPStarter) {
+                                    pluginsProcessedCount++
+                                    pluginsProcessedCount
+                                }
+                                progressListener.onPluginLog(pluginId, failureDetail)
+                                progressListener.onPluginStarted(
+                                    pluginId,
+                                    false,
+                                    currentIndex,
+                                    totalPluginsToProcess,
+                                    failureDetail
+                                )
+                            }
+
                             try {
                                 val registration = registerPlugin(pluginId, progressListener)
                                 val serviceName = registration.serviceName
@@ -591,36 +625,12 @@ class MCPStarter(private val context: Context) {
                                 )
                                 delay(150)
                             } catch (e: CancellationException) {
-                                throw e
+                                // A plugin-local timeout is a failed plugin, not a reason to cancel
+                                // the other services. External batch cancellation still propagates.
+                                currentCoroutineContext().ensureActive()
+                                reportPluginFailure(e)
                             } catch (e: Exception) {
-                                val failureDetail = e.message?.takeIf { it.isNotBlank() }
-                                    ?: e.javaClass.simpleName
-                                AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId'", e)
-
-                                synchronized(allVerificationResults) {
-                                    allVerificationResults.add(
-                                        VerificationResult(
-                                            pluginId = pluginId,
-                                            serviceName = serviceNameForFailure,
-                                            isResponding = false,
-                                            responseTime = 0,
-                                            details = failureDetail
-                                        )
-                                    )
-                                }
-
-                                val currentIndex = synchronized(this@MCPStarter) {
-                                    pluginsProcessedCount++
-                                    pluginsProcessedCount
-                                }
-                                progressListener.onPluginLog(pluginId, failureDetail)
-                                progressListener.onPluginStarted(
-                                    pluginId,
-                                    false,
-                                    currentIndex,
-                                    totalPluginsToProcess,
-                                    failureDetail
-                                )
+                                reportPluginFailure(e)
                             }
                         }
                     }
