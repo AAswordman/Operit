@@ -101,7 +101,7 @@
     <string name="colorpicker_apply_hsv">HSV\'yi uygula</string>
     <string name="colorpicker_recently_used">Son kullanılan</string>
     <string name="colorpicker_recommended">Önerilen renkler</string>
-    <string name="colorpicker_confirm">OK</string>
+    <string name="colorpicker_confirm">Tamam</string>
     <string name="colorpicker_cancel">İptal</string>
     <string name="chathistory_internal_storage">Dahili depolama</string>
     <string name="chathistory_external_storage">Harici depolama</string>
@@ -334,7 +334,7 @@
     <string name="error_occurred">Hata oluştu: %1$s</string>
     <string name="avatar_config">Avatar Yapılandırması</string>
     <string name="avatar_voice_call_enable_title">Sanal avatarı etkinleştir</string>
-    <string name="avatar_voice_call_enable_summary">When enabled, the voice call UI uses the virtual avatar and plays emotion actions from returned &lt;mood&gt; tags.</string>
+    <string name="avatar_voice_call_enable_summary">Etkinleştirildiğinde sesli arama arayüzü sanal avatarı kullanır ve dönen &lt;mood&gt; etiketlerine göre duygu hareketlerini oynatır.</string>
     <string name="select_model">Modeli Seçin</string>
     <string name="current_model">Mevcut Model</string>
     <string name="scale">Ölçek: %1$s</string>
@@ -355,7 +355,7 @@
     <string name="avatar_config_supported_formats">Desteklenen: DragonBones (.json + _tex.json + _tex.png), WebP (.webp), MP4 (.mp4), MMD (.pmx/.pmd + isteğe bağlı .vmd), glTF (.glb/.gltf), FBX (.fbx).</string>
     <string name="avatar_config_import_methods">Doğrudan dosya içe aktarma .glb/.gltf/.mp4/.fbx\'i destekler; DragonBones, WebP, MP4, MMD, çoklu dosya glTF veya harici dokulara/kaynaklara sahip FBX paketleri için .zip kullanın.</string>
     <string name="avatar_mood_trigger_mapping_title">Ruh Hali Tetikleyici Haritalaması</string>
-    <string name="avatar_mood_trigger_mapping_desc">Returned &lt;mood&gt; values from the desktop pet and voice avatar will match these triggers first. Only custom types that already have an animation binding will be appended to the prompt.</string>
+    <string name="avatar_mood_trigger_mapping_desc">Masaüstü evcil hayvanı ve sesli avatardan dönen &lt;mood&gt; değerleri önce buradaki tetikleyicilerle eşleştirilir. İsteme yalnızca animasyonu bağlanmış özel türler eklenir.</string>
     <string name="avatar_no_model_actions">Bu avatar için model eylemi bulunamadı</string>
     <string name="avatar_custom_types_title">Özel Türler</string>
     <string name="avatar_custom_type_add">Özel Tür Ekle</string>
@@ -371,7 +371,7 @@
     <string name="avatar_custom_type_edit_title">Özel Türü Düzenle</string>
     <string name="avatar_custom_type_key">Tip Anahtarı</string>
     <string name="avatar_custom_type_key_hint">Yalnızca küçük harflere, rakamlara, _ ve -\'ye izin verilir. Normalleştirilmiş anahtar: %1$s</string>
-    <string name="avatar_empty_value_placeholder">&lt;empty&gt;</string>
+    <string name="avatar_empty_value_placeholder">&lt;boş&gt;</string>
     <string name="avatar_custom_type_prompt_hint_label">İstem İpucu</string>
     <string name="avatar_custom_type_prompt_hint_help">Bu ipucu masaüstü evcil hayvan ve ses avatarı ruh hali kurallarına eklenecek, böylece model bu türü ne zaman kullanacağını bilecek.</string>
     <string name="avatar_emotion_mapping_title">Duygu Haritalama</string>
@@ -800,7 +800,7 @@
     <string name="settings_theme_appearance">Tema ve Görünüm</string>
     <string name="settings_theme_appearance_desc">Koyu/açık mod ve özel renk şemaları dahil olmak üzere uygulama görünümünü kişiselleştirin</string>
     <string name="settings_customize_theme">Temayı Özelleştir</string>
-    <string name="settings_global_display">Display &amp; Behavior</string>
+    <string name="settings_global_display">Görünüm ve Davranış</string>
     <string name="settings_global_display_subtitle">Görüntüleme stili, otomasyon davranışı ve ekran görüntülerine ilişkin genel seçenekleri yönetin</string>
     <string name="settings_data_backup">Veri Yedekleme ve Kurtarma</string>
     <string name="settings_data_backup_desc">Önemli bilgilerin kolay yedeklenmesi ve kurtarılması için sohbet geçmişi ve hafıza kitaplığı verilerini içe aktarın, dışa aktarın veya silin</string>
@@ -1110,7 +1110,7 @@
     <string name="rename">Yeniden adlandır</string>
     <string name="loading_files">Dosyalar yükleniyor...</string>
     <string name="request_failed">İstek Başarısız Oldu</string>
-    <string name="confirm">OK</string>
+    <string name="confirm">Tamam</string>
     <string name="server_connection_failed">Sunucuya bağlanılamıyor, lütfen ağınızı kontrol edin</string>
     <string name="connection_timeout">Sunucu bağlantısı zaman aşımı. Lütfen ağınızı kontrol edin veya daha sonra tekrar deneyin.</string>
     <string name="connection_refused">Sunucu bağlantıyı reddetti, lütfen daha sonra tekrar deneyin</string>
@@ -1486,8 +1486,8 @@
     <string name="customize_ai_behavior">Yapay Zeka Davranışını ve Tonunu Özelleştirin</string>
     <string name="ai_self_introduction">Yapay Zekanın Kendini Tanıtması</string>
     <string name="intro_prompt">Giriş İstemi</string>
-    <string name="ai_tone_style">AI Tone &amp; Style</string>
-    <string name="tone_prompt">Tone &amp; Style Prompt</string>
+    <string name="ai_tone_style">Yapay zeka tonu ve üslubu</string>
+    <string name="tone_prompt">Ton ve üslup istemi</string>
     <string name="restore_default_prompts">Varsayılan İstemleri Geri Yükle</string>
     <string name="save_prompts">İstemleri Kaydet</string>
     <string name="about_system_prompts">Sistem İstemleri Hakkında</string>
@@ -1538,7 +1538,7 @@
     <string name="update_content">İçeriği Güncelle:</string>
     <string name="already_latest_version">Zaten en son sürümde: %1$s</string>
     <string name="download">İndir</string>
-    <string name="ok">OK</string>
+    <string name="ok">Tamam</string>
     <string name="dialog_title_prompt">İstem</string>
     <string name="ai_computer">Yapay Zeka Bilgisayarı</string>
     <string name="code_editor">Kod Düzenleyici</string>
@@ -1620,7 +1620,7 @@
     <string name="accessibility_wizard_install_provider">Sağlayıcı Uygulamasını Yükleyin</string>
     <string name="accessibility_wizard_enable_message">Şimdi cihaz ayarlarınızda erişilebilirlik hizmetini etkinleştirin. Bu, sağlayıcı uygulamasının ekran içeriğini analiz etmesine olanak tanır.</string>
     <string name="accessibility_wizard_enable_note">Önemli Not:</string>
-    <string name="accessibility_wizard_enable_note_details">Hizmetler listesinden \"Operit Erişilebilirlik Sağlayıcısı\"nı seçip etkinleştirmeniz gerekir.</string>
+    <string name="accessibility_wizard_enable_note_details">1. Sistem ayarlarında “Erişilebilirlik hizmeti sağlayıcıları”nı bulun\n2. Hizmeti açmak için dokunun\n3. Açılan onay iletişim kutusunda “İzin ver” seçeneğini seçin</string>
     <string name="accessibility_wizard_open_settings">Erişilebilirlik Ayarlarını Aç</string>
     <string name="accessibility_wizard_success_message">Erişilebilirlik hizmeti doğru şekilde yapılandırılmış ve kullanıma hazır!</string>
     <string name="copy_message">Mesajı Kopyala</string>
@@ -1655,9 +1655,9 @@
     <string name="pause_reading">Okumayı Duraklat</string>
     <string name="resume_reading">Okumaya Devam Et</string>
     <string name="stop_reading">Okumayı Durdur</string>
-    <string name="edit_and_resend">Edit &amp; Resend</string>
+    <string name="edit_and_resend">Düzenle ve yeniden gönder</string>
     <string name="rollback_to_here">Buraya Geri Dön</string>
-    <string name="select_copy">Select &amp; Copy</string>
+    <string name="select_copy">Seç ve kopyala</string>
     <string name="insert_summary">Özet Ekle</string>
     <string name="create_branch">Şube Oluştur</string>
     <string name="branch">Şube</string>
@@ -1667,9 +1667,9 @@
     <string name="confirm_rollback_title">Geri almayı onayla</string>
     <string name="confirm_rollback_message">Bu, bundan sonraki tüm mesajları silecek ve bağlı çalışma alanını bu mesajdan önceki duruma geri döndürecektir. Bu eylem geri alınamaz. Devam etmek?</string>
     <string name="confirm_rollback_confirm">Geri alma</string>
-    <string name="confirm_edit_and_resend_title">Confirm edit &amp; resend</string>
+    <string name="confirm_edit_and_resend_title">Düzenleyip yeniden göndermeyi onayla</string>
     <string name="confirm_edit_and_resend_message">Bu, bundan sonraki tüm mesajları silecek, düzenlenen içeriği yeni bir istek olarak yeniden gönderecek ve bağlı çalışma alanını bu mesajdan önceki duruma geri döndürecektir. Bu eylem geri alınamaz. Devam etmek?</string>
-    <string name="confirm_edit_and_resend_confirm">Edit &amp; Resend</string>
+    <string name="confirm_edit_and_resend_confirm">Düzenle ve yeniden gönder</string>
     <string name="workspace_changes_preview_title">Çalışma alanı değişiklikleri önizlemesi</string>
     <string name="workspace_change_added">Eklendi</string>
     <string name="workspace_change_deleted">Silindi</string>
@@ -2114,7 +2114,7 @@
     <string name="shell_executor_error_title">Yürütme Hatası</string>
     <string name="shell_executor_confirm">Onayla</string>
     <string name="shell_executor_stdout">Çıkış:</string>
-    <string name="shell_executor_stderr">Stderr:</string>
+    <string name="shell_executor_stderr">Standart hata:</string>
     <string name="shell_executor_output">Çıkış</string>
     <string name="shell_executor_exit_code">Çıkış kodu: %s</string>
     <string name="shell_executor_re_execute">Yeniden çalıştır</string>
@@ -2189,7 +2189,7 @@
     <string name="process_limit_command">Komut</string>
     <string name="toolbox_description">İş verimliliğinizi artıracak kullanışlı ve pratik alet koleksiyonu</string>
     <string name="autoglm_status_running">Tek tıklamayla yapılandırma çalıştırılıyor, lütfen bekleyin...</string>
-    <string name="autoglm_status_success">AutoGLM tek tıkla yapılandırma tamamlandı:\nModeli: %1$s\nAPI Anahtarı: %2$s\nAraç Takımı: AutoGLM\n\nArtık sohbet arayüzünde AutoGLM modunu kullanabilirsiniz.</string>
+    <string name="autoglm_status_success">AutoGLM tek tıkla yapılandırma tamamlandı:\n- AutoGLM UI denetleyicisi model yapılandırması oluşturuldu veya güncellendi (autoglm-phone, Zhipu)\n- “UI denetleyicisi” özelliği bu yapılandırmaya geçirildi\n- Automatic_ui_base kapatıldı, Automatic_ui_subagent açıldı\n\nArtık sohbet arayüzünde AutoGLM modunu kullanabilirsiniz.</string>
     <string name="autoglm_status_error">Tek tıklamayla yapılandırma başarısız oldu: %1$s</string>
     <string name="autoglm_error_empty_api_key">Lütfen önce Zhipu API Anahtarını doldurun.</string>
     <string name="import_or_connect_mcp_service">MCP Hizmetini İçe Aktarın veya Bağlayın</string>
@@ -2883,7 +2883,7 @@
     <string name="detailed_result">Ayrıntılı Sonuç:</string>
     <string name="retest">Tekrar test et</string>
     <string name="env_setup_group">Ortam Kurulumu (Sıralı)</string>
-    <string name="basic_http_group">Basic &amp; HTTP (Parallel)</string>
+    <string name="basic_http_group">Temel ve HTTP (paralel)</string>
     <string name="file_readonly_group">Dosya Salt Okunur (Paralel)</string>
     <string name="file_write_group">Dosya Yazma (Sıralı)</string>
     <string name="system_group">Sistem (Paralel)</string>
@@ -3077,11 +3077,11 @@
     <string name="workspace_error_get_suggestions">Öneriler alınırken istisna oluştu: %1$s</string>
     <string name="workspace_first_load">İlk çalışma alanı yükü:\n%1$s</string>
     <string name="workspace_no_changes">Çalışma alanı yapısı değişmedi.\n\n%1$s</string>
-    <string name="workspace_structure_changes">Çalışma alanı yapısı değişiklikleri:</string>
-    <string name="workspace_added_files">Eklendi:</string>
-    <string name="workspace_modified_files">Değiştirildi:</string>
-    <string name="workspace_deleted_files">Silindi:</string>
-    <string name="workspace_current_structure">Mevcut tam yapı:</string>
+    <string name="workspace_structure_changes">Çalışma alanı yapısı değişiklikleri:\n</string>
+    <string name="workspace_added_files">"  Eklendi:\n"</string>
+    <string name="workspace_modified_files">"  Değiştirildi:\n"</string>
+    <string name="workspace_deleted_files">"  Silindi:\n"</string>
+    <string name="workspace_current_structure">\nMevcut tam yapı:\n</string>
     <string name="workspace_not_exists_or_not_dir">Çalışma alanı mevcut değil veya bir dizin değil</string>
     <string name="workspace_is_empty">Çalışma alanı boş</string>
     <string name="workspace_no_errors_found">Hata bulunamadı</string>
@@ -3294,7 +3294,7 @@
     <string name="chat_memory_rebuild_time_scope_pick">Başlangıç ve bitiş tarihlerini seçin</string>
     <string name="chat_memory_rebuild_time_scope_value">%1$s – %2$s</string>
     <string name="chat_memory_rebuild_date_range_title">Bir hafıza zaman aralığı seçin</string>
-    <string name="chat_memory_rebuild_date_range_confirm">OK</string>
+    <string name="chat_memory_rebuild_date_range_confirm">Tamam</string>
     <string name="chat_memory_rebuild_empty_range">Seçilen zaman aralığı hafıza oluşturmak için kullanılabilecek kullanıcı mesajı içermiyor</string>
     <string name="long_press_to_manage">Yönetmek için uzun basın</string>
     <string name="edit_title_desc">Başlığı düzenle</string>
@@ -3398,8 +3398,8 @@
     <string name="perf_memory_device">Cihaz hafızası</string>
     <string name="perf_memory_available">%1$s mevcut</string>
     <string name="perf_memory_metric_note">Hafıza ölçümleri: Uygulama = PSS, eklentiler = QuickJS yığını, terminaller = oturum süreç ağacı RSS.</string>
-    <string name="perf_network_rx">Rx</string>
-    <string name="perf_network_tx">Tx</string>
+    <string name="perf_network_rx">Alınan</string>
+    <string name="perf_network_tx">Gönderilen</string>
     <string name="perf_network_note">Eklentiler ve terminaller uygulamanın sistem UID\'sini paylaşır, dolayısıyla bunların trafiği Uygulama altında sayılır ve ayrı olarak ölçülemez.</string>
     <string name="perf_network_unavailable">Bu çekirdekte trafik sayaçları mevcut değildir; ağ analizi devre dışı bırakıldı.</string>
     <string name="perf_sampling_hint">Örnekleme, lütfen bekleyin…</string>
@@ -3475,7 +3475,7 @@
     <string name="token_stats_filters">Filtreler</string>
     <string name="token_stats_trends">Trend analizi</string>
     <string name="token_stats_settings">İstatistik ayarları</string>
-    <string name="token_stats_custom_range_confirm">OK</string>
+    <string name="token_stats_custom_range_confirm">Tamam</string>
     <string name="token_stats_custom_range_invalid">Bitiş tarihi başlangıç tarihinden sonra olmalıdır</string>
     <string name="token_stats_custom_range_too_long">Özel aralık 3 yılı geçmemelidir</string>
     <string name="token_stats_filter_all_models">Tüm modeller</string>
@@ -3587,10 +3587,10 @@
     <string name="identity_foodie">Yemek tutkunu</string>
     <string name="identity_entrepreneur">Girişimci</string>
     <string name="identity_professional">Profesyonel</string>
-    <string name="ai_style_professional">Professional &amp; Rigorous</string>
-    <string name="ai_style_humorous">Lively &amp; Humorous</string>
-    <string name="ai_style_direct">Concise &amp; Direct</string>
-    <string name="ai_style_patient">Patient &amp; Detailed</string>
+    <string name="ai_style_professional">Profesyonel ve titiz</string>
+    <string name="ai_style_humorous">Neşeli ve esprili</string>
+    <string name="ai_style_direct">Kısa ve doğrudan</string>
+    <string name="ai_style_patient">Sabırlı ve ayrıntılı</string>
     <string name="ai_style_creative">Yaratıcı Düşünce</string>
     <string name="ai_style_technical">Teknik Odaklı</string>
     <string name="ai_style_educational">Eğitim Rehberliği</string>
@@ -3627,7 +3627,7 @@
     <string name="create_new_profile_desc">Yapay zeka asistanı deneyiminizi kişiselleştirmek için yeni bir tercih profili oluşturun</string>
     <string name="profile_name">Profil Adı</string>
     <string name="profile_name_placeholder">örneğin: İş, Çalışma, Eğlence...</string>
-    <string name="create_and_configure">Create &amp; Configure</string>
+    <string name="create_and_configure">Oluştur ve yapılandır</string>
     <string name="cancel_action">İptal</string>
     <string name="rename_profile">Profili Yeniden Adlandır</string>
     <string name="enter_new_profile_name">Lütfen yeni profil adını girin</string>
@@ -3745,7 +3745,7 @@
     <string name="chat_style_bubble_image_saved">Kabarcık resmi kaydedildi</string>
     <string name="display_options_title">Ekran Seçenekleri</string>
     <string name="show_thinking_process">Düşünme Sürecini Göster</string>
-    <string name="show_thinking_process_desc">Toggle visibility of &lt;think&gt; tags in AI responses</string>
+    <string name="show_thinking_process_desc">Yapay zeka yanıtlarındaki  thinking etiketlerinin görünürlüğünü açar veya kapatır</string>
     <string name="show_status_tags">Durum Etiketlerini Göster</string>
     <string name="show_status_tags_desc">Görev tamamlama ve bekleme durumu etiketlerinin görünürlüğünü değiştir</string>
     <string name="show_input_processing_status">Giriş İşleme Durumunu Göster</string>
@@ -3824,7 +3824,7 @@
     <string name="enable_tool_call">Model ToolCall\'ı destekler</string>
     <string name="enable_tool_call_desc">Devre dışı bırakıldığında, araç çağrılarını da destekleyen yerleşik araç çağırma mekanizmasını kullanır. Etkinleştirildiğinde, API\'nin özel yerel arayüzünü kullanır (model desteği gerektirir)</string>
     <string name="enable_deepseek_reasoning">DeepSeek Akıl Yürütme Modunu Etkinleştir</string>
-    <string name="enable_deepseek_reasoning_desc">When enabled, content within &lt;think&gt; tags will be sent as reasoning_content to DeepSeek models, supporting tool invocation for reasoning models like DeepSeek-R1</string>
+    <string name="enable_deepseek_reasoning_desc">Etkinleştirildiğinde  thinking etiketlerinin içeriği DeepSeek modellerine reasoning_content olarak gönderilir; DeepSeek-R1 gibi akıl yürütme modellerinde araç çağrısını destekler</string>
     <string name="search_sources">Kaynakları Ara</string>
     <string name="search_query_label">Sorgu</string>
     <string name="search_action_label">Eylem</string>
@@ -3952,7 +3952,7 @@
     <string name="value_type_int">Tamsayı</string>
     <string name="value_type_float">Şamandıra</string>
     <string name="value_type_string">Dize</string>
-    <string name="value_type_boolean">Boolean</string>
+    <string name="value_type_boolean">Mantıksal (boolean)</string>
     <string name="value_type_object">Nesne(JSON)</string>
     <string name="other_parameters">Diğer Parametreler</string>
     <string name="parameter_type">Parametre Türü</string>
@@ -3973,7 +3973,7 @@
     <string name="screen_title_tool_permissions">Araç İzinleri</string>
     <string name="screen_title_user_preferences_guide">Kullanıcı Tercihleri Kılavuzu</string>
     <string name="screen_title_user_preferences_settings">Kullanıcı Profili Ayarları</string>
-    <string name="screen_title_model_config">Model &amp; Parameters Configuration</string>
+    <string name="screen_title_model_config">Model ve parametre yapılandırması</string>
     <string name="screen_title_speech_services_settings">Konuşma Hizmetleri Ayarları</string>
     <string name="screen_title_persona_card_generation">Persona Kart Üretimi</string>
     <string name="screen_title_waifu_mode_settings">Waifu Modu Ayarları</string>
@@ -3981,10 +3981,10 @@
     <string name="screen_title_model_prompts_settings">Karakter Kartı Düzenleyicisi</string>
     <string name="screen_title_functional_config">Fonksiyonel Model Yapılandırması</string>
     <string name="screen_title_theme_settings">Tema Ayarları</string>
-    <string name="screen_title_global_display_settings">Display &amp; Behavior</string>
+    <string name="screen_title_global_display_settings">Görünüm ve Davranış</string>
     <string name="screen_title_layout_adjustment">Düzen Ayarlaması</string>
     <string name="screen_title_chat_history_settings">Sohbet Geçmişi Yönetimi</string>
-    <string name="screen_title_chat_backup_settings">Data Backup &amp; Restore</string>
+    <string name="screen_title_chat_backup_settings">Veri yedekleme ve geri yükleme</string>
     <string name="screen_title_language_settings">Dil Ayarları</string>
     <string name="screen_title_file_manager">Dosya Yöneticisi</string>
     <string name="screen_title_terminal">Komut Terminali</string>
@@ -4243,16 +4243,16 @@
     <string name="market_category_type_package">Eklenti</string>
     <string name="market_category_type_skill">Yetenek</string>
     <string name="market_category_type_mcp">MCP</string>
-    <string name="market_category_search_research">Search &amp; Research</string>
+    <string name="market_category_search_research">Arama ve araştırma</string>
     <string name="market_category_dev_code">Geliştirme</string>
     <string name="market_category_automation_workflow">Otomasyon</string>
-    <string name="market_category_docs_knowledge">Documents &amp; Knowledge</string>
-    <string name="market_category_media_content">Media &amp; Content</string>
-    <string name="market_category_chat_communication">Chat &amp; Communication</string>
-    <string name="market_category_integration_api">Integrations &amp; APIs</string>
-    <string name="market_category_system_data">System &amp; Data</string>
-    <string name="market_category_business_productivity">Business &amp; Productivity</string>
-    <string name="market_category_life_entertainment">Life &amp; Entertainment</string>
+    <string name="market_category_docs_knowledge">Belgeler ve bilgi</string>
+    <string name="market_category_media_content">Medya ve içerik</string>
+    <string name="market_category_chat_communication">Sohbet ve iletişim</string>
+    <string name="market_category_integration_api">Entegrasyonlar ve API\'ler</string>
+    <string name="market_category_system_data">Sistem ve veri</string>
+    <string name="market_category_business_productivity">İş ve verimlilik</string>
+    <string name="market_category_life_entertainment">Yaşam ve eğlence</string>
     <string name="market_category_other">Diğer</string>
     <string name="market_section_manage">Yönet</string>
     <string name="market_section_publish">Yayınla</string>
@@ -4473,9 +4473,9 @@
     <string name="no_published_artifacts_yet">Henüz yayınlanmış komut dosyası veya paket yok</string>
     <string name="click_button_publish_first_artifact">İlk komut dosyanızı veya paketinizi yayınlamak için yukarıdaki düğmeye tıklayın</string>
     <string name="confirm_remove_artifact_from_market">\"%1$s\" girişini piyasadan kaldırmak istediğinizden emin misiniz? Bu, ilgili Sayıyı kapatacaktır ancak yayınlama deponuzu silmeyecektir.</string>
-    <string name="screen_title_artifact_market">Script &amp; Package Market</string>
+    <string name="screen_title_artifact_market">Betik ve paket pazarı</string>
     <string name="screen_title_market">Pazar</string>
-    <string name="screen_title_artifact_manage">Manage Scripts &amp; Packages</string>
+    <string name="screen_title_artifact_manage">Betikleri ve paketleri yönet</string>
     <string name="screen_title_artifact_publish">Komut Dosyasını veya Paketi Yayınlayın</string>
     <string name="artifact_publish_info_description">Giriş ilk önce kendi OperitForge yayın havuzunuza yüklenecek, ardından türüne bağlı olarak script pazarına veya paket pazarına otomatik olarak kaydedilecektir. Lütfen içeriğin, sürümün ve uyumluluk aralığının doğru olduğundan emin olun.</string>
     <string name="change">Değiştir</string>
@@ -4486,7 +4486,7 @@
     <string name="artifact_market_remove_request_submitted_title">Kaldırma talebi gönderildi</string>
     <string name="artifact_market_reopen_request_submitted_title">Yeniden listeleme isteği gönderildi</string>
     <string name="artifact_market_registration_completed">Pazar kaydı tamamlandı</string>
-    <string name="artifact_market_schedule_notice">Not: Kamu pazarı planlanmış yayınlamayı gerektirir ve hemen güncellenmez. Lütfen kontrol etmeden önce programın tamamlanmasını bekleyin.</string>
+    <string name="artifact_market_schedule_notice">\n\nNot: Genel pazar planlı yayın gerektirir ve hemen güncellenmez. Lütfen kontrol etmeden önce planlamanın tamamlanmasını bekleyin.</string>
     <string name="artifact_publish_updating_published_node">Yayınlanan düğüm güncelleniyor</string>
     <string name="artifact_publish_checking_identity_conflicts">Ad ve kimlik çakışmalarını kontrol etme</string>
     <string name="artifact_publish_author_count_insufficient">Mevcut yapıt yazarları bildiriyor ancak sayı yetersiz. Mevcut doğrudan öncül düğümün %1$d GitHub yayıncısı var; ya yazarları belirtmeyin ya da en az %2$d konum sağlayın.</string>
@@ -4505,12 +4505,12 @@
     <string name="artifact_publish_stage_registering_market">Pazara girişin kaydedilmesi</string>
     <string name="artifact_publish_stage_completed">Yayınlama tamamlandı</string>
     <string name="artifact_publish_success_header">\"%1$s\" %2$s\'de yayınlandı</string>
-    <string name="artifact_publish_success_type">Tür: %1$s</string>
-    <string name="artifact_publish_success_project">Proje kümesi: %1$s</string>
-    <string name="artifact_publish_success_node">Düğüm: %1$s</string>
-    <string name="artifact_publish_success_release_tag">Sürüm Etiketi: %1$s</string>
-    <string name="artifact_publish_success_asset">Varlık dosyası: %1$s</string>
-    <string name="artifact_publish_success_supported_versions">Desteklenen yazılım sürümleri: %1$s</string>
+    <string name="artifact_publish_success_type">\nTür: %1$s</string>
+    <string name="artifact_publish_success_project">\nProje kümesi: %1$s</string>
+    <string name="artifact_publish_success_node">\nDüğüm: %1$s</string>
+    <string name="artifact_publish_success_release_tag">\nSürüm etiketi: %1$s</string>
+    <string name="artifact_publish_success_asset">\nVarlık dosyası: %1$s</string>
+    <string name="artifact_publish_success_supported_versions">\nDesteklenen yazılım sürümleri: %1$s</string>
     <string name="artifact_publish_node_updated">“%1$s” düğümü güncellendi</string>
     <string name="artifact_publish_plugin_name_empty">Eklenti adı boş olamaz</string>
     <string name="artifact_publish_check_name_conflict_failed">Yinelenen eklenti adı kontrol edilemedi: %1$s</string>
@@ -4759,7 +4759,7 @@
     <string name="market_install_fetching_metadata">Yükleme bilgileri getiriliyor</string>
     <string name="market_install_checking_local">Yerel yükleme kontrol ediliyor</string>
     <string name="market_install_downloading">Dosya indiriliyor</string>
-    <string name="market_install_downloading_percent">%1$d%% indiriliyor</string>
+    <string name="market_install_downloading_percent">İndiriliyor: %1$d%%</string>
     <string name="market_install_verifying">Dosya doğrulanıyor</string>
     <string name="market_install_importing_repository">Depoyu içe aktarma</string>
     <string name="market_install_importing_config">Yapılandırma içe aktarılıyor</string>
@@ -5474,7 +5474,7 @@
     <string name="status_info_block">Durum Bilgisi</string>
     <string name="html_content_block">HTML İçeriği</string>
     <string name="mood_tag_block">Ruh Hali Etiketi</string>
-    <string name="thinking_tools_group_title_with_count">Thinking &amp; Tool Calls (%1$d)</string>
+    <string name="thinking_tools_group_title_with_count">Düşünme ve araç çağrıları (%1$d)</string>
     <string name="tools_group_title_with_count">Araç Çağrıları (%1$d)</string>
     <string name="search_group_title">Ara</string>
     <string name="thinking_search_group_title">Düşünmek ve aramak</string>
@@ -5521,7 +5521,7 @@
     <string name="backup_room_db_last_error">Son hata: %1$s</string>
     <string name="backup_files_location_hint">İpucu: Yedekleme dosyaları İndirme/Operit klasörüne kaydedilir</string>
     <string name="backup_raw_snapshot_title">Dosya Anlık Görüntüsü Yedekleme (Deneysel)</string>
-    <string name="backup_raw_snapshot_subtitle">Archive/restore app data by file &amp; directory</string>
+    <string name="backup_raw_snapshot_subtitle">Uygulama verilerini dosya ve dizin bazında arşivleyip geri yükleme</string>
     <string name="backup_raw_snapshot_desc">Bu, Verileri temizle tarafından kaldırılan uygulama verilerini arşivler: dahili dosyalar/paylaşılan_prefs/datastore/databases ve Android/data/package/files (terminal Linux ortamı çok büyük olabilir, bu nedenle varsayılan olarak hariç tutulur). Geri yükleme işlemi mevcut verilerin üzerine yazar ve uygulamanın yeniden başlatılmasını gerektirir. Bazı şifrelenmiş veriler, cihazın taşınmasından veya yeniden kurulmasından sonra çalışmayabilir.</string>
     <string name="backup_raw_snapshot_backup_now">Şimdi yedekle</string>
     <string name="backup_raw_snapshot_restore_from_file">Dosyadan geri yükle</string>
@@ -5601,7 +5601,7 @@
     <string name="backup_format_generic_json">Genel JSON</string>
     <string name="backup_format_generic_json_desc">Standart rol içeriği JSON yapısı (Claude, LibreChat vb.\'yi destekler)</string>
     <string name="backup_import_result_success">%1$s biçimi başarıyla içe aktarıldı:\n- Yeni kayıtlar: %2$d\n- Güncellenen kayıtlar: %3$d%4$s</string>
-    <string name="backup_import_result_skipped">- Geçersiz kayıtlar atlandı: %1$d</string>
+    <string name="backup_import_result_skipped">\n- Atlanan geçersiz kayıtlar: %1$d</string>
     <string name="backup_import_result_failed">İçe aktarma başarısız oldu: Geçerli bir sohbet geçmişi bulunamadı</string>
     <string name="backup_export_result_success">Başarıyla şuraya aktarıldı: %1$s</string>
     <string name="backup_character_cards_title">Karakter Kartları</string>
@@ -5611,7 +5611,7 @@
     <string name="backup_character_card_files">Karakter Kartları</string>
     <string name="backup_character_cards_export_result_success">%1$d karakter kartı başarıyla şuraya aktarıldı:\n%2$s</string>
     <string name="backup_character_cards_import_result_success">Karakter kartları başarıyla içe aktarıldı:\n- Yeni: %1$d\n- Güncellendi: %2$d%3$s</string>
-    <string name="backup_character_cards_import_result_skipped">- Geçersiz kartlar atlandı: %1$d</string>
+    <string name="backup_character_cards_import_result_skipped">\n- Atlanan geçersiz kartlar: %1$d</string>
     <string name="backup_character_cards_import_result_failed">İçe aktarma başarısız oldu: geçerli karakter kartı bulunamadı</string>
     <string name="about_version_unknown">Bilinmiyor</string>
     <string name="default_assist_collapse">Daralt</string>
@@ -5704,13 +5704,13 @@
     <string name="backup_import_failed_unreadable_file">İçe aktarma başarısız oldu: dosya okunamıyor</string>
     <string name="backup_import_failed_with_reason">İçe aktarma başarısız oldu: %1$s</string>
     <string name="backup_clear_failed_with_reason">Temizleme başarısız oldu: %1$s</string>
-    <string name="backup_delete_skipped_locked">Atlanan kilitli sohbetler: %1$d</string>
+    <string name="backup_delete_skipped_locked">\nAtlanan kilitli sohbetler: %1$d</string>
     <string name="backup_open_file_failed">Dosya açılamıyor</string>
     <string name="backup_import_file_empty">İçe aktarılan dosya boş</string>
     <string name="backup_memory_import_result_success">\"%1$s\" profiline aktarıldı:\n- Yeni anılar: %2$d\n- Güncellenen anılar: %3$d\n- Atlanan anılar: %4$d\n- Yeni bağlantılar: %5$d</string>
     <string name="backup_memory_export_result_success">\"%1$s\" profilinden: %2$d hafıza(ler) ve %3$d bağlantı şuraya aktarıldı:\n%4$s</string>
     <string name="backup_model_config_import_result_success">Model konfigürasyonları başarıyla içe aktarıldı:\n- Yeni: %1$d\n- Güncellendi: %2$d%3$s</string>
-    <string name="backup_model_config_import_result_skipped">- Geçersiz yapılandırmalar atlandı: %1$d</string>
+    <string name="backup_model_config_import_result_skipped">\n- Atlanan geçersiz yapılandırmalar: %1$d</string>
     <string name="backup_chat_export_result_success">%1$d sohbet kaydı %2$s olarak şu adrese başarıyla aktarıldı:\n%3$s</string>
     <string name="backup_format_unknown">Bilinmeyen biçim</string>
     <string name="backup_format_claude">Claude</string>
@@ -5885,7 +5885,7 @@
     <string name="screen_ocr_selection_too_small">Seçim alanı çok küçük</string>
     <string name="screen_ocr_position">[Konum] %1$s</string>
     <string name="screen_ocr_no_text_recognized">Hiçbir metin tanınmadı</string>
-    <string name="screen_ocr_selection_ocr_header">[OCR Seçimi]</string>
+    <string name="screen_ocr_selection_ocr_header">[Seçim OCR]\n</string>
     <string name="screen_ocr_inline_instruction">Lütfen dosyayı okumayın. Doğrudan ek içeriğine ve kullanıcı sorusuna göre yanıt verin.</string>
     <string name="screen_ocr_selection_content_captured">Yakalanan seçim içeriği</string>
     <string name="screen_ocr_error_prefix">Hata: %1$s</string>
@@ -6036,9 +6036,9 @@
     <string name="gemini_request_headers">Başlıkları isteyin: \n%1$s</string>
     <string name="gemini_response_empty">Yanıt boş</string>
     <string name="gemini_unknown_error">Bilinmeyen hata</string>
-    <string name="gemini_search_sources_title">**🔍 Google Arama Kaynakları:**</string>
-    <string name="gemini_search_query">- Sorgu: `%1$s`</string>
-    <string name="gemini_reference_sources_title">**📄 Referans Kaynakları:**</string>
+    <string name="gemini_search_sources_title">**🔍 Google arama kaynakları:**\n\n</string>
+    <string name="gemini_search_query">- Sorgu: `%1$s`\n</string>
+    <string name="gemini_reference_sources_title">\n**📄 Referans kaynakları:**\n\n</string>
     <string name="apk_editor_repack_failed">APK\'nın yeniden paketlenmesi başarısız oldu</string>
     <string name="apk_editor_unsigned_apk_not_found">İmzasız APK dosyası bulunamadı veya boş: %1$s</string>
     <string name="apk_editor_signature_incomplete">İmza bilgileri eksik, lütfen önce withSignature yöntemini arayın</string>
@@ -6230,7 +6230,7 @@
     <string name="mcp_extracting_files">Dosyalar çıkarılıyor...</string>
     <string name="mcp_operation_complete">%1$s tamamlandı!</string>
     <string name="mcp_preparing">Hazırlanıyor...</string>
-    <string name="mcp_ok">OK</string>
+    <string name="mcp_ok">Tamam</string>
     <string name="mcp_operation_in_progress">%1$s devam ediyor...</string>
     <string name="pkg_tip">İpucu</string>
     <string name="pkg_automation_removed">Kotlin UI otomasyon yapılandırma özelliği kaldırıldı.</string>
@@ -6239,7 +6239,7 @@
     <string name="dialog_command_result">Komut Sonucu</string>
     <string name="dialog_copied_to_clipboard">Panoya kopyalandı</string>
     <string name="dialog_copy_failed">Kopyalama başarısız oldu: %1$s</string>
-    <string name="dialog_confirm">OK</string>
+    <string name="dialog_confirm">Tamam</string>
     <string name="dialog_copy">Kopyala</string>
     <string name="dialog_select_sample_command">Örnek bir komut seçin:</string>
     <string name="skillmarket_logged_out">Çıkış yapıldı</string>
@@ -6368,7 +6368,7 @@
     <string name="uiautomation_complete">Tamamlandı</string>
     <string name="message_list_empty">Mesaj listesi boş olamaz</string>
     <string name="image_capture_failed">Resim yakalama başarısız oldu: %1$s</string>
-    <string name="stream_markdown_demo">Tamam, herhangi bir sorunuz varsa veya yardıma ihtiyacınız varsa istediğiniz zaman benimle iletişime geçmekten çekinmeyin.</string>
+    <string name="stream_markdown_demo">Tamam, herhangi bir sorunuz olursa veya yardıma ihtiyacınız olursa istediğiniz zaman bana ulaşabilirsiniz.\n\n\n</string>
     <string name="stream_markdown_rendering">Akış</string>
     <string name="graph_start_node_not_exist">\'%1$s\' başlangıç düğümü mevcut değil</string>
     <string name="graph_end_node_not_exist">\'%1$s\' uç düğümü mevcut değil</string>
@@ -6539,9 +6539,9 @@
     <string name="conversation_summary_preparing">Özet hazırlanıyor...</string>
     <string name="conversation_summary_writing_title">Başlık yazılıyor...</string>
     <string name="conversation_summary_core_task">Temel görev durumu...</string>
-    <string name="conversation_summary_interaction">Interaction &amp; scenario...</string>
+    <string name="conversation_summary_interaction">Etkileşim ve senaryo...</string>
     <string name="conversation_summary_progress">Görüşme ilerlemesi...</string>
-    <string name="conversation_summary_key_info">Key info &amp; context...</string>
+    <string name="conversation_summary_key_info">Temel bilgiler ve bağlam...</string>
     <string name="conversation_summary_finishing">Bitiriliyor...</string>
     <string name="conversation_summary_completed">Özet tamamlandı</string>
     <string name="plan_mode_executing_deep_search">Derin arama modu yürütülüyor...</string>
@@ -6833,7 +6833,7 @@
     <string name="model_config_collapse">Daralt</string>
     <string name="model_config_expand">Genişlet</string>
     <string name="model_config_unit_items">öğeler</string>
-    <string name="global_display_automation_behavior">Automation Display &amp; Behavior</string>
+    <string name="global_display_automation_behavior">Otomasyon görünümü ve davranışı</string>
     <string name="root_execution_mode_title">Kök Yürütme Modu</string>
     <string name="root_execution_mode_description">Ortama göre otomatik seçimler; manuel mod, otomatik seçimi geçersiz kılar.</string>
     <string name="root_execution_mode_auto">Otomatik</string>
@@ -6867,26 +6867,26 @@
     <string name="anr_main_thread_with_state">Ana Konu \'%1$s\' (Durum: %2$s):\n%3$s</string>
     <string name="anr_cannot_get_main_thread_stack">Ana iş parçacığı yığını alınamıyor: %1$s</string>
     <string name="anr_cannot_get_main_thread_ref">Ana iş parçacığı referansı alınamıyor</string>
-    <string name="anr_main_thread_section">[Ana Konu]\n%1$s</string>
-    <string name="anr_analysis_section">[Analiz]\n%1$s</string>
-    <string name="anr_recent_call_info">[Son Arama Bilgileri]</string>
-    <string name="anr_package_calls">[%1$s (%2$d çağrı)]</string>
+    <string name="anr_main_thread_section">[Ana iş parçacığı]\n%1$s\n\n</string>
+    <string name="anr_analysis_section">[Analiz]\n%1$s\n\n</string>
+    <string name="anr_recent_call_info">[Son çağrı bilgileri]\n</string>
+    <string name="anr_package_calls">[%1$s (%2$d çağrı)]\n</string>
     <string name="anr_cannot_extract_package_info">%1$s paket bilgisi çıkarılamadı</string>
-    <string name="anr_report_header">===== ANR İzleme Raporu =====</string>
-    <string name="anr_report_time">Zaman: %1$s</string>
-    <string name="anr_report_anr_count">ANR Sayısı: %1$d</string>
-    <string name="anr_report_warning_count">Uyarı Sayısı: %1$d</string>
-    <string name="anr_report_max_block">Maksimum Blok Süresi: %1$dms</string>
-    <string name="anr_system_info_header">===== Sistem Bilgisi =====</string>
-    <string name="anr_android_version">Android Sürümü: %1$d</string>
-    <string name="anr_device">Cihaz: %1$s %2$s</string>
-    <string name="anr_memory_info">Hafıza Durumu:</string>
-    <string name="anr_max_memory">Maksimum Hafıza: %1$dMB</string>
-    <string name="anr_allocated_memory">Ayrılan Hafıza: %1$dMB</string>
-    <string name="anr_free_memory">Boş Hafıza: %1$dMB</string>
-    <string name="anr_stack_trace_history_header">===== Yığın İzleme Geçmişi =====</string>
-    <string name="anr_time">Zaman: %1$s</string>
-    <string name="anr_caller_info_header">===== Arayanın Bilgisi =====</string>
+    <string name="anr_report_header">===== ANR izleme raporu =====\n</string>
+    <string name="anr_report_time">Zaman: %1$s\n</string>
+    <string name="anr_report_anr_count">ANR sayısı: %1$d\n</string>
+    <string name="anr_report_warning_count">Uyarı sayısı: %1$d\n</string>
+    <string name="anr_report_max_block">En uzun bloklama süresi: %1$dms\n\n</string>
+    <string name="anr_system_info_header">===== Sistem bilgisi =====\n</string>
+    <string name="anr_android_version">Android sürümü: %1$d\n</string>
+    <string name="anr_device">Cihaz: %1$s %2$s\n</string>
+    <string name="anr_memory_info">Bellek durumu: \n</string>
+    <string name="anr_max_memory">"  Maksimum bellek: %1$dMB\n"</string>
+    <string name="anr_allocated_memory">"  Ayrılan bellek: %1$dMB\n"</string>
+    <string name="anr_free_memory">"  Boş bellek: %1$dMB\n\n"</string>
+    <string name="anr_stack_trace_history_header">===== Yığın izleme geçmişi =====\n</string>
+    <string name="anr_time">Zaman: %1$s\n</string>
+    <string name="anr_caller_info_header">===== Çağıran bilgisi =====\n</string>
     <string name="plan_generate_detailed_plan">Lütfen bu istek için ayrıntılı bir yürütme planı oluşturun</string>
     <string name="plan_complexity_analyze">Analiz et</string>
     <string name="plan_complexity_compare">Karşılaştır</string>
@@ -6912,7 +6912,7 @@
     <string name="plan_complexity_how_to_implement">Nasıl uygulanır</string>
     <string name="plan_complexity_implementation_plan">Uygulama planı</string>
     <string name="memory_analysis_history">Tarih:</string>
-    <string name="memory_tool_result_pruned">&lt;tool_result %1$s&gt;[...Tool result omitted...]&lt;/tool_result&gt;</string>
+    <string name="memory_tool_result_pruned">&lt;tool_result %1$s&gt;[...Araç sonucu atlandı...]&lt;/tool_result&gt;</string>
     <string name="profile_birth_year">Doğum yılı</string>
     <string name="profile_gender">Cinsiyet</string>
     <string name="profile_personality">Kişilik</string>
@@ -6958,20 +6958,20 @@
     <string name="ai_message_use_package_failed">use_package çağrısı başarısız oldu: %1$s</string>
     <string name="ai_message_use_package_empty">use_package boş döndü.</string>
     <string name="ai_message_package_warmup_item">%1$d. Paket %2$s (%3$d kez vuruldu)</string>
-    <string name="ai_message_dialogue_review">Diyalog incelemesi:</string>
+    <string name="ai_message_dialogue_review">\n\nDiyalog incelemesi:\n</string>
     <string name="ai_message_continue_task_if_complete">%1$s\n\nLütfen devam edin, eğer görev tamamlandıysa bir özet çıktılayın</string>
     <string name="ai_message_user_label">Kullanıcı</string>
     <string name="mnn_model_dir_not_exist">Model dizini mevcut değil: %1$s\nLütfen modelin indirildiğinden emin olun</string>
     <string name="mnn_config_not_exist">Yapılandırma dosyası mevcut değil: %1$s\nLütfen modelin tamamen indirildiğinden emin olun</string>
     <string name="mnn_cannot_create_session">MNN LLM oturumu oluşturulamıyor, lütfen model dosyalarını ve yapılandırmayı kontrol edin</string>
-    <string name="mnn_user_prompt">Kullanıcı: %1$s</string>
-    <string name="mnn_assistant_prompt">Asistan: %1$s</string>
-    <string name="mnn_system_prompt">Sistem: %1$s</string>
-    <string name="mnn_message_format">Kullanıcı: %1$s</string>
+    <string name="mnn_user_prompt">Kullanıcı: %1$s\n</string>
+    <string name="mnn_assistant_prompt">Asistan: %1$s\n</string>
+    <string name="mnn_system_prompt">Sistem: %1$s\n</string>
+    <string name="mnn_message_format">Kullanıcı: %1$s\n</string>
     <string name="mnn_assistant">"Asistan: "</string>
     <string name="mnn_error_with_message">Hata: %1$s</string>
     <string name="mnn_session_not_initialized">Hata: LLM oturumu başlatılmadı</string>
-    <string name="mnn_reasoning_error">[Akıl yürütme süreci hatası]</string>
+    <string name="mnn_reasoning_error">\n\n[Akıl yürütme sürecinde hata]</string>
     <string name="mnn_error_request_cancelled">İstek kullanıcı tarafından iptal edildi</string>
     <string name="mnn_generic_error">Hata: %1$s</string>
     <string name="mnn_model_not_configured">Model adı yapılandırılmadı</string>
@@ -7000,8 +7000,8 @@
     <string name="gemini_network_unstable_retry">[Ağ kararsız, %1$d kez yeniden deneniyor...]</string>
     <string name="gemini_network_interrupted_retry">[Ağ kesintiye uğradı, %1$d kez yeniden deneniyor...]</string>
     <string name="gemini_empty_response">Yanıt boş</string>
-    <string name="gemini_google_search_source">**🔍 Google Arama Kaynakları:**</string>
-    <string name="gemini_reference_sources">**📄 Referans Kaynakları:**</string>
+    <string name="gemini_google_search_source">**🔍 Google arama kaynakları:**\n\n</string>
+    <string name="gemini_reference_sources">\n**📄 Referans kaynakları:**\n\n</string>
     <string name="gemini_default">Varsayılan</string>
     <string name="mcp_no_available_tools">Kullanılabilir araç yok</string>
     <string name="run">Çalıştır</string>
@@ -7078,7 +7078,7 @@
     <string name="service_running_wake_listening">Operit çalışıyor (uyanık dinleme)</string>
     <string name="service_running_stats">Görüşmeler %1$d · Araçlar %2$d</string>
     <string name="service_running_http_listening">%1$d bağlantı noktasında harici HTTP dinleme</string>
-    <string name="service_running_with_http">%1$s · HTTP %2$d</string>
+    <string name="service_running_with_http">%1$s · Harici HTTP %2$d</string>
     <string name="service_voice_floating_window">Sesli kayan pencere</string>
     <string name="service_turn_off_wake">Uyandırma özelliğini kapat</string>
     <string name="service_turn_on_wake">Uyandırma özelliğini aç</string>
@@ -7271,7 +7271,7 @@
     <string name="task_context_current_task">Mevcut görev: %1$s</string>
     <string name="task_context_dependency_results">Bağımlı görev sonuçları:</string>
     <string name="task_context_task_result">- Görev %1$s sonucu: %2$s</string>
-    <string name="task_instruction_with_context">%1$s\n\nLütfen yukarıdaki bağlama göre aşağıdaki özel görevi yürütün:\n%2$s\n\nLütfen bu özel alt görevi tamamlamaya odaklanın; cevabınız tüm planın bir parçası olacaktır.</string>
+    <string name="task_instruction_with_context">\n%1$s\n\nLütfen yukarıdaki bağlam bilgilerine göre aşağıdaki özel görevi yürütün:\n%2$s\n\nLütfen bu belirli alt göreve odaklanın; yanıtınız tüm planın bir parçası olacaktır.</string>
     <string name="task_summary_key_results">Anahtar alt görev yürütme sonuçları:</string>
     <string name="tool_permission_operation">%1$s İşlemi</string>
     <string name="tool_permission_execution_denied">Araç yürütme izni reddedildi.</string>
@@ -7330,10 +7330,10 @@
     <string name="pathfinder_start_equals_target">Başlangıç durumu hedef durumdur</string>
     <string name="pathfinder_found_path">%1$s algoritması kullanılarak yol bulundu</string>
     <string name="pathfinder_cannot_find_path">\'%1$s\' ile \'%2$s\' arası geçerli durum yolu bulunamıyor</string>
-    <string name="shizuku_start_service_intro">Shizuku hizmetini başlatmak için:</string>
-    <string name="shizuku_step1_ensure_installed">1. Shizuku uygulamasının kurulu olduğundan emin olun</string>
-    <string name="shizuku_step2_adb_command">2. Shizuku\'yu başlatmak için ADB komutunu kullanın:</string>
-    <string name="shizuku_or">Veya</string>
+    <string name="shizuku_start_service_intro">Shizuku hizmetini başlatmak için:\n</string>
+    <string name="shizuku_step1_ensure_installed">1. Shizuku uygulamasının kurulu olduğundan emin olun\n</string>
+    <string name="shizuku_step2_adb_command">2. Shizuku\'yu başlatmak için ADB komutunu kullanın:\n</string>
+    <string name="shizuku_or">Veya\n\n</string>
     <string name="shizuku_step2_follow_instructions">2. Shizuku uygulamasını açın ve ekrandaki talimatları izleyin</string>
     <string name="shizuku_install_update">Güncelleme</string>
     <string name="shizuku_install_install">Yükle</string>
@@ -7376,7 +7376,7 @@
     <string name="emoji_not_exist">Emoji mevcut değil: %1$s</string>
     <string name="attachment_location_full_screen">[Konum] tam_ekran; image_px=%1$dx%2$d</string>
     <string name="attachment_location_full_screen_simple">[Konum] tam ekran</string>
-    <string name="attachment_screen_content_formatted">[Ekran İçeriği]</string>
+    <string name="attachment_screen_content_formatted">[Ekran içeriği]\n</string>
     <string name="attachment_current_time">[Geçerli Saat]\n%1$s</string>
     <string name="a11y_wizard_risk_acknowledgment">Erişilebilirlik izinleri nedeniyle diğer uygulamaların hesap işlevlerini yasaklamasının veya kısıtlamasının risklerini anlıyor ve kabul ediyorum ve sonuçlarını kabul ediyorum</string>
     <string name="a11y_wizard_new_version_detected">Yeni sürüm algılandı</string>
@@ -7716,12 +7716,12 @@
     <string name="codex_auth_not_logged_in">Codex abonelik erişimini kullanmak için ChatGPT ile oturum açın</string>
     <string name="codex_auth_account">Hesap: %1$s</string>
     <string name="codex_endpoint_fixed">Codex uç noktası sistem tarafından sabitlenir</string>
-    <string name="codex_plan">Plan: %1$s</string>
+    <string name="codex_plan">Paket: %1$s</string>
     <string name="codex_direct_media_processing">Doğrudan görüntü/PDF girişi</string>
     <string name="codex_direct_media_processing_desc">Görüntüleri ve PDF\'leri doğrudan Codex\'e gönderin</string>
     <string name="codex_quota_five_hour">Son 5 saat</string>
     <string name="codex_quota_seven_day">Son 7 gün</string>
-    <string name="codex_quota_remaining">%1$d%% kaldı</string>
+    <string name="codex_quota_remaining">Kalan: %1$d%%</string>
     <string name="codex_quota_no_data">Veri yok</string>
     <string name="codex_usage_refresh">Codex kullanımını yenile</string>
     <string name="codex_usage_unavailable">Kullanım geçici olarak kullanılamıyor</string>
@@ -7782,4 +7782,8 @@
     <string name="thinking_config_placeholder_high_zh">örneğin yüksek</string>
     <string name="thinking_config_write_path">Yolu yaz</string>
     <string name="thinking_config_placeholder_high">örneğin yüksek</string>
+    <plurals name="chat_delete_selected_messages_confirm">
+        <item quantity="one">Seçili %1$d mesaj silinsin mi? Bu işlem geri alınamaz.</item>
+        <item quantity="other">Seçili %1$d mesaj silinsin mi? Bu işlem geri alınamaz.</item>
+    </plurals>
 </resources>
