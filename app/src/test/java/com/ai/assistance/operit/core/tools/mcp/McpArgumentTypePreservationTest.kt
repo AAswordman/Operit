@@ -1,0 +1,57 @@
+package com.ai.assistance.operit.core.tools.mcp
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class McpArgumentTypePreservationTest {
+    @Test
+    fun numericLookingStringWithoutSchemaTypeRemainsString() {
+        val value = convertMcpArgumentValue("98.25336", null)
+
+        assertTrue(value is String)
+        assertEquals("98.25336", value)
+    }
+
+    @Test
+    fun numericLookingStringWithStringSchemaTypeRemainsString() {
+        val value = convertMcpArgumentValue("098.25336", "string")
+
+        assertTrue(value is String)
+        assertEquals("098.25336", value)
+    }
+
+    @Test
+    fun numericLookingStringWithNumberSchemaTypeIsConverted() {
+        val value = convertMcpArgumentValue("98.25336", "number")
+
+        assertTrue(value is Double)
+        assertEquals(98.25336, value as Double, 0.000001)
+    }
+
+    @Test
+    fun jsonArrayWithoutSchemaPreservesStringElements() {
+        val value = convertMcpArgumentValue("""["98.25336", 98.25336, true, null]""", null)
+
+        assertTrue(value is List<*>)
+        val elements = value as List<*>
+        assertEquals("98.25336", elements[0])
+        assertTrue(elements[1] is Double)
+        assertEquals(true, elements[2])
+        assertNull(elements[3])
+    }
+
+    @Test
+    fun jsonObjectWithoutSchemaPreservesStringFields() {
+        val value = convertMcpArgumentValue(
+            """{"from_lng":"098.25336","accuracy":12.5}""",
+            null
+        )
+
+        assertTrue(value is Map<*, *>)
+        val fields = value as Map<*, *>
+        assertEquals("098.25336", fields["from_lng"])
+        assertTrue(fields["accuracy"] is Double)
+    }
+}
