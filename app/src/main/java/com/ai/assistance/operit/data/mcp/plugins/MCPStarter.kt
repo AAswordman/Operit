@@ -946,6 +946,8 @@ class MCPStarter(private val context: Context) {
             } else {
                 AppLogger.d(TAG, "没有验证成功的插件，跳过工具注册")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "注册验证成功插件的工具时出错", e)
         }
@@ -1001,10 +1003,14 @@ class MCPStarter(private val context: Context) {
                             AppLogger.w(TAG, "插件 ${result.pluginId} 没有可用的工具描述")
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "为插件 ${result.pluginId} 生成描述时出错: ${e.message}", e)
                 }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "生成缺失描述时出错", e)
         }
@@ -1066,6 +1072,8 @@ class MCPStarter(private val context: Context) {
                     )
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error verifying plugins", e)
         }
