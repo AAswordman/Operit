@@ -35,6 +35,16 @@ class MCPStarter(private val context: Context) {
     companion object {
         private const val TAG = "MCPStarter"
         private const val PNPM_CHECK_TIMEOUT_MS = 30_000L
+
+        internal fun resolveBatchInitStatus(
+            successCount: Int,
+            totalCount: Int
+        ): PluginInitStatus =
+            if (successCount == totalCount) {
+                PluginInitStatus.SUCCESS
+            } else {
+                PluginInitStatus.OTHER_ERROR
+            }
     }
 
     // Coroutine scope for async operations
@@ -442,6 +452,8 @@ class MCPStarter(private val context: Context) {
             )
             statusCallback(StartStatus.Error(failureDetail))
             return false
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error starting plugin", e)
             statusCallback(StartStatus.Error("Start error: ${e.message}"))
@@ -515,10 +527,54 @@ class MCPStarter(private val context: Context) {
                 val jobs =
                     pluginsToStart.map { pluginId ->
                         async {
-                            val registration = registerPlugin(pluginId, progressListener)
-                            val serviceName = registration.serviceName
-                            if (serviceName == null) {
-                                progressListener.onPluginRegistered(pluginId, "", false)
+                            var serviceNameForFailure = pluginId
+                            try {
+                                val registration = registerPlugin(pluginId, progressListener)
+                                val serviceName = registration.serviceName
+                                if (serviceName == null) {
+                                    progressListener.onPluginRegistered(pluginId, "", false)
+
+                                    val currentIndex = synchronized(this@MCPStarter) {
+                                        pluginsProcessedCount++
+                                        pluginsProcessedCount
+                                    }
+
+                                    progressListener.onPluginStarted(
+                                        pluginId,
+                                        false,
+                                        currentIndex,
+                                        totalPluginsToProcess,
+                                        registration.failureDetail
+                                    )
+                                    return@async
+                                }
+
+                                serviceNameForFailure = serviceName
+                                progressListener.onPluginRegistered(pluginId, serviceName, true)
+
+                                val result = semaphore.withPermit {
+                                    val startIndex = synchronized(this@MCPStarter) {
+                                        pluginsProcessingStartedCount++
+                                        pluginsProcessingStartedCount
+                                    }
+
+                                    progressListener.onPluginStarting(
+                                        pluginId,
+                                        startIndex,
+                                        totalPluginsToProcess
+                                    )
+
+                                    processPlugin(
+                                        pluginId,
+                                        serviceName,
+                                        mcpRepository,
+                                        progressListener
+                                    )
+                                }
+
+                                synchronized(allVerificationResults) {
+                                    allVerificationResults.add(result)
+                                }
 
                                 val currentIndex = synchronized(this@MCPStarter) {
                                     pluginsProcessedCount++
@@ -526,54 +582,45 @@ class MCPStarter(private val context: Context) {
                                 }
 
                                 progressListener.onPluginStarted(
+                                    result.pluginId,
+                                    result.isResponding,
+                                    currentIndex,
+                                    totalPluginsToProcess,
+                                    result.details.takeIf { !result.isResponding }
+                                )
+                                delay(150)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                val failureDetail = e.message?.takeIf { it.isNotBlank() }
+                                    ?: e.javaClass.simpleName
+                                AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId'", e)
+
+                                synchronized(allVerificationResults) {
+                                    allVerificationResults.add(
+                                        VerificationResult(
+                                            pluginId = pluginId,
+                                            serviceName = serviceNameForFailure,
+                                            isResponding = false,
+                                            responseTime = 0,
+                                            details = failureDetail
+                                        )
+                                    )
+                                }
+
+                                val currentIndex = synchronized(this@MCPStarter) {
+                                    pluginsProcessedCount++
+                                    pluginsProcessedCount
+                                }
+                                progressListener.onPluginLog(pluginId, failureDetail)
+                                progressListener.onPluginStarted(
                                     pluginId,
                                     false,
                                     currentIndex,
                                     totalPluginsToProcess,
-                                    registration.failureDetail
-                                )
-                                return@async
-                            }
-
-                            progressListener.onPluginRegistered(pluginId, serviceName, true)
-
-                            val result = semaphore.withPermit {
-                                val startIndex = synchronized(this@MCPStarter) {
-                                    pluginsProcessingStartedCount++
-                                    pluginsProcessingStartedCount
-                                }
-
-                                progressListener.onPluginStarting(
-                                    pluginId,
-                                    startIndex,
-                                    totalPluginsToProcess
-                                )
-
-                                processPlugin(
-                                    pluginId,
-                                    serviceName,
-                                    mcpRepository,
-                                    progressListener
+                                    failureDetail
                                 )
                             }
-
-                            synchronized(allVerificationResults) {
-                                allVerificationResults.add(result)
-                            }
-
-                            val currentIndex = synchronized(this@MCPStarter) {
-                                pluginsProcessedCount++
-                                pluginsProcessedCount
-                            }
-
-                            progressListener.onPluginStarted(
-                                result.pluginId,
-                                result.isResponding,
-                                currentIndex,
-                                totalPluginsToProcess,
-                                result.details.takeIf { !result.isResponding }
-                            )
-                            delay(150)
                         }
                     }
 
@@ -590,9 +637,11 @@ class MCPStarter(private val context: Context) {
                 progressListener.onAllPluginsStarted(
                     successCount,
                     pluginsToStart.size,
-                    PluginInitStatus.SUCCESS
+                    resolveBatchInitStatus(successCount, pluginsToStart.size)
                 )
 
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error starting plugins", e)
                 progressListener.onAllPluginsStarted(0, 0, PluginInitStatus.OTHER_ERROR)
@@ -805,6 +854,8 @@ class MCPStarter(private val context: Context) {
 
                 else -> return PluginRegistration(null, "Unsupported plugin type: ${pluginInfo.type}")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to register plugin $pluginId", e)
             return PluginRegistration(
@@ -828,6 +879,8 @@ class MCPStarter(private val context: Context) {
                 registerToolsForVerifiedPlugins(results)
 
                 progressListener.onAllPluginsVerified(results)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error verifying plugins", e)
                 progressListener.onAllPluginsVerified(emptyList())
@@ -865,6 +918,8 @@ class MCPStarter(private val context: Context) {
             } else {
                 AppLogger.w(TAG, "插件 $pluginId 没有返回任何工具")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "缓存插件 $pluginId 的工具列表时出错", e)
         }
