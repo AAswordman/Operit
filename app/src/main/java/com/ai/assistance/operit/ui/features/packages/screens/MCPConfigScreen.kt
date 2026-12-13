@@ -41,6 +41,7 @@ import androidx.lifecycle.lifecycleScope
 import com.ai.assistance.operit.data.mcp.MCPLocalServer
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import com.ai.assistance.operit.data.mcp.plugins.MCPDeployer
+import com.ai.assistance.operit.data.mcp.plugins.MCPStarter
 import com.ai.assistance.operit.ui.features.packages.components.dialogs.MCPServerDetailsDialog
 import com.ai.assistance.operit.ui.features.packages.dialogs.MCPPackageDetailsDialog
 import com.ai.assistance.operit.ui.features.packages.screens.mcp.components.MCPCommandsEditDialog
@@ -124,6 +125,7 @@ fun MCPConfigScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var isToolsLoading by remember { mutableStateOf(true) }
     var pendingPluginId by remember { mutableStateOf<String?>(null) }
+    var pluginActionInProgress by remember { mutableStateOf<Set<String>>(emptySet()) }
     var toolRefreshTrigger by remember { mutableStateOf(0) }
 
     // Freeze list order within this screen session (avoid jumping when status changes)
@@ -1325,9 +1327,68 @@ fun MCPConfigScreen(
                                         }
                                     },
                                     isEnabled = pluginEnabledState.value,
+                                    isActionInProgress = pluginId in pluginActionInProgress,
                                     onEnabledChange = { isChecked ->
-                                        scope.launch {
-                                            mcpLocalServer.setServerEnabled(pluginId, isChecked)
+                                        if (pluginId !in pluginActionInProgress) {
+                                            pluginActionInProgress = pluginActionInProgress + pluginId
+                                            scope.launch(Dispatchers.IO) {
+                                                try {
+                                                    mcpLocalServer.setServerEnabled(pluginId, isChecked)
+                                                    val starter = MCPStarter(context)
+
+                                                    if (isChecked) {
+                                                        var startStatus: MCPStarter.StartStatus? = null
+                                                        val started = starter.startPlugin(pluginId) { status ->
+                                                            startStatus = status
+                                                        }
+                                                        if (!started) {
+                                                            val detail = when (val status = startStatus) {
+                                                                is MCPStarter.StartStatus.Error -> status.message
+                                                                is MCPStarter.StartStatus.TerminalServiceUnavailable -> status.message
+                                                                is MCPStarter.StartStatus.PnpmMissing -> status.message
+                                                                else -> "Failed to start MCP plugin: $pluginId"
+                                                            }
+                                                            mcpLocalServer.updateServerStatus(
+                                                                serverId = pluginId,
+                                                                errorMessage = detail,
+                                                                lastStopTime = System.currentTimeMillis()
+                                                            )
+                                                            withContext(Dispatchers.Main) {
+                                                                Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
+                                                            }
+                                                        }
+                                                    } else {
+                                                        val stopped = starter.stopPlugin(pluginId)
+                                                        if (!stopped) {
+                                                            val detail = mcpLocalServer.getServerStatus(pluginId)?.errorMessage
+                                                                ?: "MCP stop could not be confirmed: $pluginId"
+                                                            withContext(Dispatchers.Main) {
+                                                                Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
+                                                            }
+                                                        }
+                                                    }
+
+                                                    mcpRepository.syncBridgeStatus()
+                                                } catch (e: CancellationException) {
+                                                    throw e
+                                                } catch (e: Exception) {
+                                                    AppLogger.e("MCPConfigScreen", "Failed to change MCP runtime state: $pluginId", e)
+                                                    val detail = e.message?.takeIf { it.isNotBlank() }
+                                                        ?: "Failed to change MCP runtime state: $pluginId"
+                                                    mcpLocalServer.updateServerStatus(
+                                                        serverId = pluginId,
+                                                        errorMessage = detail,
+                                                        lastStopTime = System.currentTimeMillis()
+                                                    )
+                                                    withContext(Dispatchers.Main) {
+                                                        Toast.makeText(context, detail, Toast.LENGTH_LONG).show()
+                                                    }
+                                                } finally {
+                                                    withContext(Dispatchers.Main) {
+                                                        pluginActionInProgress = pluginActionInProgress - pluginId
+                                                    }
+                                                }
+                                            }
                                         }
                                     },
                                     isRunning = pluginRunningState.value,
@@ -1533,6 +1594,7 @@ private fun PluginListItem(
     onEdit: () -> Unit,
     isEnabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
+    isActionInProgress: Boolean = false,
     isRunning: Boolean = false,
     isDeployed: Boolean = false,
     isConfigValid: Boolean = true,
@@ -1695,11 +1757,20 @@ private fun PluginListItem(
                     }
                 }
 
+                // Show progress while the runtime is being started or stopped.
+                if (isActionInProgress) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
                 // 紧凑的开关
                 Switch(
                     checked = isEnabled,
                     onCheckedChange = onEnabledChange,
-                    enabled = isConfigValid,
+                    enabled = isConfigValid && !isActionInProgress,
                     modifier = Modifier.scale(0.8f),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.primary,
