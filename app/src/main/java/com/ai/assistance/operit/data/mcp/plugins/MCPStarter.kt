@@ -662,7 +662,7 @@ class MCPStarter(private val context: Context) {
                         async {
                             var serviceNameForFailure = pluginId
 
-                            fun reportPluginFailure(detail: String) {
+                            suspend fun reportPluginFailure(detail: String) {
                                 val failureDetail = detail.takeIf { it.isNotBlank() }
                                     ?: "Plugin startup failed: $pluginId"
                                 AppLogger.e(TAG, "Failed to start MCP plugin '$pluginId': $failureDetail")
