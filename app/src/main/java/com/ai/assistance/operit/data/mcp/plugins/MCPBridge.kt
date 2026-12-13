@@ -48,6 +48,7 @@ class MCPBridge private constructor(private val context: Context) {
         private const val BRIDGE_PORT = 8752  // 远程bridge监听的端口
         private const val CLIENT_PORT = 8751  // Android客户端连接的端口（SSH转发）
         private const val TERMUX_BRIDGE_PATH = "~/bridge"
+        private const val START_COMMAND_THROTTLE_MS = 4000L
         private const val COMMAND_CONNECTION_KEEP_MS = 3500L
         private const val DETECT_PORT_CACHE_MS = 3500L
         private var appContext: Context? = null
@@ -88,6 +89,9 @@ class MCPBridge private constructor(private val context: Context) {
 
         @Volatile
         private var startBridgeDeferred: CompletableDeferred<Boolean>? = null
+
+        @Volatile
+        private var lastStartCommandAtMs: Long = 0L
 
         
         @Volatile
@@ -367,9 +371,24 @@ class MCPBridge private constructor(private val context: Context) {
                         }
                         command.append(" &")
 
-                        AppLogger.d(TAG, "发送启动命令: $command")
-                        AppLogger.d(TAG, "进行桥接器启动...")
-                        terminal.executeCommand(actualSessionId, command.toString())
+                        val now = System.currentTimeMillis()
+                        val shouldSendStartCommand = startBridgeMutex.withLock {
+                            val last = lastStartCommandAtMs
+                            if (now - last < START_COMMAND_THROTTLE_MS) {
+                                false
+                            } else {
+                                lastStartCommandAtMs = now
+                                true
+                            }
+                        }
+
+                        if (shouldSendStartCommand) {
+                            AppLogger.d(TAG, "发送启动命令: $command")
+                            AppLogger.d(TAG, "进行桥接器启动...")
+                            terminal.executeCommand(actualSessionId, command.toString())
+                        } else {
+                            AppLogger.w(TAG, "桥接器启动命令发送过于频繁，跳过本次发送")
+                        }
 
                         // 等待一段时间让桥接器启动
                         AppLogger.d(TAG, "等待桥接器启动...")
