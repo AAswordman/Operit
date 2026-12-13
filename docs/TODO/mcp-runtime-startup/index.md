@@ -31,8 +31,10 @@ Repair the existing startup path without replacing the MCP architecture or chang
 - MCPBridge.kt: remove the sequential-start throttle that blocks retries after listener cleanup.
 - Terminal.kt: cancel the command-event collector in a finally block when a caller times out or is cancelled.
 - MCPToolExecutor.kt: preserve numeric-looking scalar strings, decode JSON containers without guessing their string leaves, and add argument-type regression tests.
+- StableNameOrdering.kt, MCPManager, and SkillRepository: stabilize map-backed MCP and AI-visible skill names before they enter the system prompt.
 - RemoteMcpRuntimeSession.kt: log outgoing argument names and JSON types without logging values.
 - McpArgumentTypePreservationTest.kt: cover scalar conversion and nested JSON type preservation.
+- StableNameOrderingTest.kt and McpServerRegistrationTest.kt: cover insertion-order-independent prompt source ordering.
 - Regression notes and validation expectations in the step documents.
 
 ## Out of scope
@@ -45,7 +47,7 @@ Repair the existing startup path without replacing the MCP architecture or chang
 
 Target: upstream dev.
 
-Related issues: https://github.com/AAswordman/Operit/issues/1433 and https://github.com/AAswordman/Operit/issues/1537
+Related issues: https://github.com/AAswordman/Operit/issues/1433, https://github.com/AAswordman/Operit/issues/1537, and https://github.com/AAswordman/Operit/issues/1538
 
 ## Validation
 
