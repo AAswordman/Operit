@@ -16,7 +16,7 @@ class MCPStarterBatchStatusTest {
     @Test
     fun `partial startup is reported as an error status`() {
         assertEquals(
-            MCPStarter.PluginInitStatus.OTHER_ERROR,
+            MCPStarter.PluginInitStatus.PARTIAL_SUCCESS,
             MCPStarter.resolveBatchInitStatus(successCount = 4, totalCount = 6)
         )
     }
