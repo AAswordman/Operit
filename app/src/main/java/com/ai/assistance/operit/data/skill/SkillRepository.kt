@@ -9,6 +9,7 @@ import com.ai.assistance.operit.core.tools.skill.SkillPackage
 import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.SkillRepoZipPoolManager
+import com.ai.assistance.operit.util.toStableNameOrderedMap
 import com.google.gson.JsonParser
 import java.io.BufferedInputStream
 import java.io.File
@@ -62,9 +63,11 @@ class SkillRepository private constructor(private val context: Context) {
     fun getSkillLoadErrors(): Map<String, String> = skillManager.getSkillLoadErrors()
 
     fun getAiVisibleSkillPackages(): Map<String, SkillPackage> {
-        return skillManager.getAvailableSkills().filter { (skillName, _) ->
-            skillVisibilityPreferences.isSkillVisibleToAi(skillName)
-        }
+        return skillManager.getAvailableSkills()
+            .filter { (skillName, _) ->
+                skillVisibilityPreferences.isSkillVisibleToAi(skillName)
+            }
+            .toStableNameOrderedMap()
     }
 
     fun readSkillContent(skillName: String): String? = skillManager.readSkillContent(skillName)
