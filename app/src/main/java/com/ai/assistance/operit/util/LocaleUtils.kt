@@ -26,6 +26,7 @@ object LocaleUtils {
         const val INDONESIAN = "id"
         const val PORTUGUESE_BRAZIL = "pt-BR"
         const val ROMANIAN = "ro"
+        const val TURKISH = "tr"
     }
 
     private val legacyLanguageCodeAliases =
@@ -54,7 +55,8 @@ object LocaleUtils {
                             "Portuguese (Brazil)",
                             "Português (Brasil)"
                     ),
-                    Language(LanguageCodes.ROMANIAN, "Romanian", "Română")
+                    Language(LanguageCodes.ROMANIAN, "Romanian", "Română"),
+                    Language(LanguageCodes.TURKISH, "Turkish", "Türkçe")
             )
 
     private val supportedLanguageCodes =
@@ -91,11 +93,17 @@ object LocaleUtils {
         }
     }
 
+    /** Locales whose missing keys fall back to English instead of the Chinese default. */
+    private fun usesEnglishFallback(locale: Locale): Boolean {
+        return locale.language.equals(LanguageCodes.JAPANESE, ignoreCase = true) ||
+                locale.language.equals(LanguageCodes.TURKISH, ignoreCase = true)
+    }
+
     /**
      * 日本語で未翻訳の項目は英語リソースを使用し、中国語の既定リソースを表示しない。
      */
     fun createCompatLocaleList(locale: Locale): LocaleListCompat {
-        return if (locale.language.equals(LanguageCodes.JAPANESE, ignoreCase = true)) {
+        return if (usesEnglishFallback(locale)) {
             LocaleListCompat.forLanguageTags("${locale.toLanguageTag()},${LanguageCodes.ENGLISH}")
         } else {
             LocaleListCompat.create(locale)
@@ -103,7 +111,7 @@ object LocaleUtils {
     }
 
     fun createPlatformLocaleList(locale: Locale): LocaleList {
-        return if (locale.language.equals(LanguageCodes.JAPANESE, ignoreCase = true)) {
+        return if (usesEnglishFallback(locale)) {
             LocaleList(locale, Locale.ENGLISH)
         } else {
             LocaleList(locale)
