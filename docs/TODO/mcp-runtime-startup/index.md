@@ -35,6 +35,8 @@ Repair the existing startup path without replacing the MCP architecture or chang
 - RemoteMcpRuntimeSession.kt: log outgoing argument names and JSON types without logging values.
 - McpArgumentTypePreservationTest.kt: cover scalar conversion and nested JSON type preservation.
 - StableNameOrderingTest.kt and McpServerRegistrationTest.kt: cover insertion-order-independent prompt source ordering.
+- MCPStarter.kt: isolate ordinary failures per plugin, preserve cancellation, and report partial batch results accurately.
+- MCPStarterBatchStatusTest.kt: cover complete, partial, and empty startup batches.
 - Regression notes and validation expectations in the step documents.
 
 ## Out of scope
