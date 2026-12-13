@@ -1,7 +1,7 @@
 ---
 title: Turkish Locale
 repo: https://github.com/AAswordman/Operit
-base: main (values/strings.xml, 7773 string resources)
+base: dev (values/strings.xml, 7773 string resources)
 status: ready-for-review
 ---
 # Turkish Locale
