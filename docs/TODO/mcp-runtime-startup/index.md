@@ -2,7 +2,7 @@
 fork: https://github.com/yan580938-cpu/Operit
 upstream: https://github.com/AAswordman/Operit
 issue: https://github.com/AAswordman/Operit/issues/1433
-related_issue: https://github.com/AAswordman/Operit/issues/1537
+related_issue: https://github.com/AAswordman/Operit/issues/1537, https://github.com/AAswordman/Operit/issues/1538
 status: in-progress
 ---
 
@@ -35,7 +35,7 @@ Repair the existing startup path without replacing the MCP architecture or chang
 - RemoteMcpRuntimeSession.kt: log outgoing argument names and JSON types without logging values.
 - McpArgumentTypePreservationTest.kt: cover scalar conversion and nested JSON type preservation.
 - StableNameOrderingTest.kt and McpServerRegistrationTest.kt: cover insertion-order-independent prompt source ordering.
-- MCPStarter.kt: isolate ordinary failures per plugin, preserve cancellation, and report partial batch results accurately.
+- MCPStarter.kt and PluginLoadingScreen.kt: isolate per-plugin failures, distinguish local timeouts from batch cancellation, and display partial batch success accurately.
 - MCPStarterBatchStatusTest.kt: cover complete, partial, and empty startup batches.
 - Regression notes and validation expectations in the step documents.
 
