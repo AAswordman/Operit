@@ -47,6 +47,9 @@ class MCPStarter(private val context: Context) {
             } else {
                 PluginInitStatus.PARTIAL_SUCCESS
             }
+
+        internal fun shouldAttemptPlugin(pluginType: String?, localBridgeReady: Boolean): Boolean =
+            pluginType != "local" || localBridgeReady
     }
 
     // Coroutine scope for async operations
@@ -584,8 +587,9 @@ class MCPStarter(private val context: Context) {
 
                             try {
                                 val pluginType = mcpRepository.getInstalledPluginInfo(pluginId)?.type
-                                if (pluginType == "local" && localBridgeFailureDetail != null) {
-                                    reportPluginFailure(localBridgeFailureDetail)
+                                val localBridgeReady = localBridgeFailureDetail == null
+                                if (!shouldAttemptPlugin(pluginType, localBridgeReady)) {
+                                    reportPluginFailure(requireNotNull(localBridgeFailureDetail))
                                     return@async
                                 }
 
