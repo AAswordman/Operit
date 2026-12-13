@@ -1,6 +1,8 @@
 package com.ai.assistance.operit.data.mcp.plugins
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MCPStarterBatchStatusTest {
@@ -27,5 +29,21 @@ class MCPStarterBatchStatusTest {
             MCPStarter.PluginInitStatus.SUCCESS,
             MCPStarter.resolveBatchInitStatus(successCount = 0, totalCount = 0)
         )
+    }
+
+    @Test
+    fun `remote plugins can start when local bridge is unavailable`() {
+        assertTrue(MCPStarter.shouldAttemptPlugin("remote", localBridgeReady = false))
+    }
+
+    @Test
+    fun `local plugins wait for a ready bridge`() {
+        assertFalse(MCPStarter.shouldAttemptPlugin("local", localBridgeReady = false))
+        assertTrue(MCPStarter.shouldAttemptPlugin("local", localBridgeReady = true))
+    }
+
+    @Test
+    fun `unknown plugin metadata still reaches registration validation`() {
+        assertTrue(MCPStarter.shouldAttemptPlugin(null, localBridgeReady = false))
     }
 }
