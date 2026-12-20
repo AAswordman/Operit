@@ -24,10 +24,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.FileReader
-import com.itextpdf.text.Document
-import com.itextpdf.text.FontFactory
-import com.itextpdf.text.Paragraph
-import com.itextpdf.text.pdf.PdfWriter
 import kotlinx.coroutines.runBlocking
 import java.io.IOException
 
@@ -364,6 +360,12 @@ object DocumentConversionUtil {
             targetExt: String
     ): Boolean {
         try {
+            // PDF layout needs block boundaries before the plain-text path collapses whitespace.
+            if (targetExt == "pdf") {
+                HtmlPdfWriter.write(sourceFile, targetFile)
+                return true
+            }
+
             val content = FileInputStream(sourceFile).bufferedReader().use { it.readText() }
 
             // Basic HTML tag removal
@@ -414,29 +416,6 @@ object DocumentConversionUtil {
 
                     // Save the document
                     FileOutputStream(targetFile).use { fos -> docx.write(fos) }
-                    return true
-                }
-                "pdf" -> {
-                    // Convert HTML to PDF using iText
-                    val document = Document()
-                    PdfWriter.getInstance(document, FileOutputStream(targetFile))
-                    document.open()
-
-                    // Add title based on the filename
-                    val titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16f)
-                    document.add(Paragraph(sourceFile.nameWithoutExtension, titleFont))
-                    document.add(Paragraph(" ")) // Empty line
-
-                    // Parse the content for paragraphs and add them to the PDF
-                    val contentFont = FontFactory.getFont(FontFactory.HELVETICA, 12f)
-                    val contentParagraphs = textContent.split("\n\n")
-                    contentParagraphs.forEach { para ->
-                        if (para.trim().isNotEmpty()) {
-                            document.add(Paragraph(para, contentFont))
-                        }
-                    }
-
-                    document.close()
                     return true
                 }
                 else -> {
