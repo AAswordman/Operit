@@ -155,4 +155,8 @@ GitHub 为 PR 与当前 `dev` 生成的 merge candidate 上：
 
 ## 社区项目与衍生项目
 
-欢迎基于 Operit 开发衍生项目。请在公开代码托管平台发布源代码，在项目文档中注明 Operit 的来源并链接回本仓库，方便社区审查、学习和继续贡献。
+欢迎基于 Operit 开发衍生项目。分发受 [MITNC-1.0](../../../LICENSE) 许可的代码时，请按第 1 条保留版权声明、许可声明和第 2 条的排除条款。我们鼓励你公开源代码，并在项目文档中链接回 Operit，方便社区审查、学习和继续贡献。
+
+Operit Logo（应用图标）是已办理著作权登记的美术作品，登记号为 `国作登字-2026-F-00271809`，不在代码许可的授权范围内。发布衍生版本时，除依法可以无需许可使用的情形外，请另行取得权利人的许可，或替换应用图标和文档中使用的 Operit Logo。
+
+替换时请检查 [README 使用的 Logo](../../../app/src/main/assets/logo.svg) 和 [Android 启动图标前景](../../../app/src/main/res/drawable/ic_launcher_simple_foreground.xml)。常规、圆形和单色启动图标都引用了这份前景资源。
