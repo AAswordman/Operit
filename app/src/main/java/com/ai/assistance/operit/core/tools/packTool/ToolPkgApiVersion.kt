@@ -55,7 +55,13 @@ private data class OperitVersion(
     }
 
     companion object {
-        private val VERSION_PATTERN = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\+(\\d+))?$")
+        // Host version, e.g. "1.12.2+2" (release) or "1.12.2+2-arm32" (an
+        // ABI-suffixed variant build via versionNameSuffix). The optional
+        // trailing '-suffix' is SemVer-style metadata and is ignored for
+        // comparison: parsing keeps major/minor/patch plus the numeric build
+        // after '+', so a suffixed version compares identically to its base.
+        private val VERSION_PATTERN =
+            Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\+(\\d+))?(?:-[0-9A-Za-z.-]+)?$")
 
         fun parse(value: String): OperitVersion {
             val normalized = value.trim()
