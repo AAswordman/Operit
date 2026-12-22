@@ -11,7 +11,7 @@ import org.junit.Test
  *
  * ABI-suffixed variant builds append the marker via versionNameSuffix
  * (derived from -Poperit.abis=armeabi-v7a). ToolPkg API version gating must treat the
- * suffix as insignificant metadata: a suffixed version compares exactly like
+ * suffix as an insignificant variant marker: a suffixed version compares exactly like
  * its base version.
  */
 class ToolPkgApiVersionSuffixTest {
@@ -43,6 +43,21 @@ class ToolPkgApiVersionSuffixTest {
                 operitVersion = "1.12.2+2-arm32"
             )
         )
+    }
+
+    @Test
+    fun `suffix marker without numeric build still compares like its base`() {
+        assertEquals(
+            ToolPkgApiCompatibility.supportedApiVersions("1.12.2"),
+            ToolPkgApiCompatibility.supportedApiVersions("1.12.2-arm32")
+        )
+    }
+
+    @Test
+    fun `empty suffix marker is rejected instead of silently accepted`() {
+        expectIllegalArgument("Operit version is not supported") {
+            ToolPkgApiCompatibility.supportedApiVersions("1.12.2-")
+        }
     }
 
     private fun expectIllegalArgument(
