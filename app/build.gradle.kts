@@ -157,8 +157,20 @@ val operatingAbiFilters: List<String> =
         ?.split(',')
         ?.map { it.trim() }
         ?.filter { it.isNotEmpty() }
+        ?.distinct()
         ?.takeIf { it.isNotEmpty() }
         ?: listOf("arm64-v8a")
+
+// Fail fast on unsupported ABI values: only these ABIs have externally built
+// natives (ripgrep) and packaging support today. Without this guard a value
+// like x86_64 or a wrong-cased ARM64-V8A would silently produce an APK
+// missing native libraries and only fail at runtime. If a new ABI gains
+// support, extend this set together with the ripgrep library checks below.
+val supportedAbiFilters = setOf("arm64-v8a", "armeabi-v7a")
+require(operatingAbiFilters.all { it in supportedAbiFilters }) {
+    "Unsupported operit.abis value(s): ${operatingAbiFilters.joinToString()}. " +
+        "Supported ABIs: ${supportedAbiFilters.joinToString()}."
+}
 
 val requiredExternallyBuiltNativeLibraries =
     listOf("arm64-v8a", "armeabi-v7a")
@@ -210,21 +222,25 @@ val verifyExternallyBuiltNativeLibraries by tasks.registering {
                 ". Run tools/native_ripgrep/build_native_ripgrep.ps1 before packaging."
         }
 
-        require(ffmpegKitLocalAar.isFile && ffmpegKitLocalAar.length() > 0L) {
-            "Missing or empty FFmpegKit AAR: ${ffmpegKitLocalAar.path}. " +
-                "Build it with tools/ffmpeg/build_ffmpeg_kit_wsl.sh and import it with " +
-                "tools/ffmpeg/import_local_ffmpeg_kit.ps1 before packaging."
-        }
+        // The local FFmpegKit AAR is arm64-only, so builds that do not
+        // request arm64-v8a neither need nor validate it.
+        if ("arm64-v8a" in operatingAbiFilters) {
+            require(ffmpegKitLocalAar.isFile && ffmpegKitLocalAar.length() > 0L) {
+                "Missing or empty FFmpegKit AAR: ${ffmpegKitLocalAar.path}. " +
+                    "Build it with tools/ffmpeg/build_ffmpeg_kit_wsl.sh and import it with " +
+                    "tools/ffmpeg/import_local_ffmpeg_kit.ps1 before packaging."
+            }
 
-        ZipFile(ffmpegKitLocalAar).use { archive ->
-            val invalidEntries =
-                requiredFfmpegKitArm64Libraries.filter { entryName ->
-                    val entry = archive.getEntry(entryName)
-                    entry == null || entry.size <= 0L
+            ZipFile(ffmpegKitLocalAar).use { archive ->
+                val invalidEntries =
+                    requiredFfmpegKitArm64Libraries.filter { entryName ->
+                        val entry = archive.getEntry(entryName)
+                        entry == null || entry.size <= 0L
+                    }
+                require(invalidEntries.isEmpty()) {
+                    "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
+                        invalidEntries.joinToString()
                 }
-            require(invalidEntries.isEmpty()) {
-                "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
-                    invalidEntries.joinToString()
             }
         }
     }
@@ -426,7 +442,7 @@ android {
         // versionNameSuffix (instead of altering versionName) leaves the line
         // above byte-for-byte identical to upstream, avoiding merge conflicts
         // on version bumps. Default arm64-v8a builds are unaffected.
-        if ("arm64-v8a" !in operatingAbiFilters) {
+        if (operatingAbiFilters != listOf("arm64-v8a")) {
             versionNameSuffix = "-" + operatingAbiFilters.joinToString("-")
         }
 
