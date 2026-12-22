@@ -147,25 +147,58 @@ fun signApkWithRotation(apkFile: File) {
     )
 }
 
+// ABIs to package for this build. The CI matrix passes -Poperit.abis=<abi>;
+// falls back to OPERIT_ABIS env var, then to the upstream arm64-only behavior.
+val operatingAbiFilters: List<String> =
+    (
+        (findProperty("operit.abis") as String?)
+            ?: System.getenv("OPERIT_ABIS")
+        )
+        ?.split(',')
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.distinct()
+        ?.takeIf { it.isNotEmpty() }
+        ?: listOf("arm64-v8a")
+
+// Fail fast on unsupported ABI values: only these ABIs have externally built
+// natives (ripgrep) and packaging support today. Without this guard a value
+// like x86_64 or a wrong-cased ARM64-V8A would silently produce an APK
+// missing native libraries and only fail at runtime. If a new ABI gains
+// support, extend this set together with the ripgrep library checks below.
+val supportedAbiFilters = setOf("arm64-v8a", "armeabi-v7a")
+require(operatingAbiFilters.all { it in supportedAbiFilters }) {
+    "Unsupported operit.abis value(s): ${operatingAbiFilters.joinToString()}. " +
+        "Supported ABIs: ${supportedAbiFilters.joinToString()}."
+}
+
 val requiredExternallyBuiltNativeLibraries =
-    listOf(
-        file("src/main/jniLibs/arm64-v8a/liboperit_ripgrep.so"),
-    )
+    listOf("arm64-v8a", "armeabi-v7a")
+        .filter { it in operatingAbiFilters }
+        .map { abi -> file("src/main/jniLibs/$abi/liboperit_ripgrep.so") }
 
 val ffmpegKitLocalAar = file("libs/ffmpeg-kit-local.aar")
-val requiredFfmpegKitArm64Libraries =
-    setOf(
-        "jni/arm64-v8a/libavcodec.so",
-        "jni/arm64-v8a/libavdevice.so",
-        "jni/arm64-v8a/libavfilter.so",
-        "jni/arm64-v8a/libavformat.so",
-        "jni/arm64-v8a/libavutil.so",
-        "jni/arm64-v8a/libc++_shared.so",
-        "jni/arm64-v8a/libffmpegkit.so",
-        "jni/arm64-v8a/libffmpegkit_abidetect.so",
-        "jni/arm64-v8a/libswresample.so",
-        "jni/arm64-v8a/libswscale.so",
-    )
+// The custom FFmpegKit AAR upstream produces is arm64-only
+// (tools/ffmpeg/build_ffmpeg_kit_wsl.sh disables arm-v7a/arm-v7a-neon), so the
+// per-entry check below only applies when arm64-v8a is requested. arm32 builds
+// ship without FFmpeg natives and degrade gracefully at runtime.
+val requiredFfmpegKitArm64Libraries: Set<String> =
+    if ("arm64-v8a" in operatingAbiFilters) {
+        setOf(
+            "jni/arm64-v8a/libavcodec.so",
+            "jni/arm64-v8a/libavdevice.so",
+            "jni/arm64-v8a/libavfilter.so",
+            "jni/arm64-v8a/libavformat.so",
+            "jni/arm64-v8a/libavutil.so",
+            "jni/arm64-v8a/libc++_shared.so",
+            "jni/arm64-v8a/libffmpegkit.so",
+            "jni/arm64-v8a/libffmpegkit_abidetect.so",
+            "jni/arm64-v8a/libswresample.so",
+            "jni/arm64-v8a/libswscale.so",
+        )
+    } else {
+        emptySet()
+    }
 
 val verifyExternallyBuiltNativeLibraries by tasks.registering {
     description = "Checks native libraries built outside Gradle before Android packaging."
@@ -189,21 +222,25 @@ val verifyExternallyBuiltNativeLibraries by tasks.registering {
                 ". Run tools/native_ripgrep/build_native_ripgrep.ps1 before packaging."
         }
 
-        require(ffmpegKitLocalAar.isFile && ffmpegKitLocalAar.length() > 0L) {
-            "Missing or empty FFmpegKit AAR: ${ffmpegKitLocalAar.path}. " +
-                "Build it with tools/ffmpeg/build_ffmpeg_kit_wsl.sh and import it with " +
-                "tools/ffmpeg/import_local_ffmpeg_kit.ps1 before packaging."
-        }
+        // The local FFmpegKit AAR is arm64-only, so builds that do not
+        // request arm64-v8a neither need nor validate it.
+        if ("arm64-v8a" in operatingAbiFilters) {
+            require(ffmpegKitLocalAar.isFile && ffmpegKitLocalAar.length() > 0L) {
+                "Missing or empty FFmpegKit AAR: ${ffmpegKitLocalAar.path}. " +
+                    "Build it with tools/ffmpeg/build_ffmpeg_kit_wsl.sh and import it with " +
+                    "tools/ffmpeg/import_local_ffmpeg_kit.ps1 before packaging."
+            }
 
-        ZipFile(ffmpegKitLocalAar).use { archive ->
-            val invalidEntries =
-                requiredFfmpegKitArm64Libraries.filter { entryName ->
-                    val entry = archive.getEntry(entryName)
-                    entry == null || entry.size <= 0L
+            ZipFile(ffmpegKitLocalAar).use { archive ->
+                val invalidEntries =
+                    requiredFfmpegKitArm64Libraries.filter { entryName ->
+                        val entry = archive.getEntry(entryName)
+                        entry == null || entry.size <= 0L
+                    }
+                require(invalidEntries.isEmpty()) {
+                    "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
+                        invalidEntries.joinToString()
                 }
-            require(invalidEntries.isEmpty()) {
-                "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
-                    invalidEntries.joinToString()
             }
         }
     }
@@ -399,6 +436,16 @@ android {
         targetSdk = 34
         versionCode = 53
         versionName = "1.12.2+2"
+        // When a non-default ABI set is selected (e.g. a CI matrix passing
+        // -Poperit.abis=armeabi-v7a), append the ABI list as a version name
+        // suffix so variant builds stay identifiable. Keeping the suffix in
+        // versionNameSuffix (instead of altering versionName) leaves the line
+        // above byte-for-byte identical to upstream, avoiding merge conflicts
+        // on version bumps. Default arm64-v8a builds are unaffected.
+        if (operatingAbiFilters != listOf("arm64-v8a")) {
+            versionNameSuffix = "-" + operatingAbiFilters.joinToString("-")
+        }
+
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -406,8 +453,9 @@ android {
         }
         
         ndk {
-            // Keep native compilation aligned with the app's only supported ABI.
-            abiFilters.addAll(listOf("arm64-v8a"))
+            // ABIs are driven by the `operit.abis` Gradle property (CI matrix)
+            // or the OPERIT_ABIS environment variable; defaults to arm64-v8a.
+            abiFilters.addAll(operatingAbiFilters)
         }
 
         externalNativeBuild {
