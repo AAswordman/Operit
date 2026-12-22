@@ -232,7 +232,7 @@
     <string name="url_tab_projects">專案</string>
     <string name="url_tab_artifacts">工件</string>
     <string name="url_tab_settings">設定</string>
-    <string name="url_tab_account">賬戶</string>
+    <string name="url_tab_account">帳戶</string>
     <string name="url_tab_history">歷史</string>
     <string name="url_tab_help">幫助</string>
     <string name="url_tab_explore">探索</string>
@@ -636,7 +636,7 @@
     <string name="one_click_config_network_error">網路連線失敗</string>
     <string name="one_click_config_parse_error">配置資訊解析失敗</string>
     <string name="one_click_config_retry">重新獲取金鑰</string>
-    <string name="one_click_config_login_prompt">請登入或註冊賬號</string>
+    <string name="one_click_config_login_prompt">請登入或註冊帳號</string>
     <string name="one_click_config_info_text">請先登入或註冊，登入後系統將自動獲取API金鑰</string>
     <string name="one_click_config_getting_key">正在獲取API金鑰...</string>
     
@@ -937,7 +937,7 @@
     <string name="settings_cached_tokens">(快取: %1$d)</string>
     <string name="settings_reset_analysis_count">重置偏好分析計數</string>
     <string name="settings_why_token_stats">為什麼我要關心Token統計？</string>
-    <string name="settings_token_stats_explanation">因為它就像一個飯店賬單，只不過這裡的\'飯\'是AI的思考，而\'錢\'是以人民幣計算的！偏好分析是AI暗中觀察你的口味，為你定製下次的\'選單\'。別擔心，即使你聊到手指抽筋，這些費用可能還不夠買一杯奶茶～</string>
+    <string name="settings_token_stats_explanation">因為它就像一個飯店帳單，只不過這裡的\'飯\'是AI的思考，而\'錢\'是以人民幣計算的！偏好分析是AI暗中觀察你的口味，為你定製下次的\'選單\'。別擔心，即使你聊到手指抽筋，這些費用可能還不夠買一杯奶茶～</string>
     <string name="settings_chat_input_token">聊天輸入Token</string>
     <string name="settings_chat_output_token">聊天輸出Token</string>
     <string name="settings_preference_input_token">偏好分析輸入Token</string>
@@ -1166,7 +1166,7 @@
     <string name="agreement_subtitle">請在使用前仔細閱讀並同意以下條款。</string>
     <string name="agreement_version">協議版本：%1$s</string>
     <string name="agreement_human_readable_title">人話版協議（非法律版本）</string>
-    <string name="agreement_human_readable_content">服務邊界說明：Operit 不提供面向公眾的擬人化情感互動服務。Operit 是在使用者裝置本地執行的開源客戶端，不運營模型推理服務、不託管聊天會話或互動資料，也不向使用者分發共享模型憑據。雲模型請求由使用者使用自行配置的憑據從裝置直接傳送至所選模型服務商，相關資料適用該服務商的規則；本地模型在裝置內推理。\n\n本應用可以呼叫檔案、終端、自動化、Root、ADB 和擴充套件等能力。請在操作前核對內容、備份重要資料並謹慎授予許可權；因使用者操作、使用者配置、第三方服務或第三方擴充套件造成的裝置、資料、賬號或其他損失，應由實際操作人依適用法律處理。\n\n外掛市場中的第三方外掛、指令碼、Skill、工具包和其他內容，其著作權及相關責任歸標註的作者或權利人所有。市場展示或安裝不表示 Operit 對該內容作出保證、背書或取得其權利。使用、修改、釋出或再分發前，請自行確認許可和權利狀態。</string>
+    <string name="agreement_human_readable_content">服務邊界說明：Operit 不提供面向公眾的擬人化情感互動服務。Operit 是在使用者裝置本地執行的開源客戶端，不運營模型推理服務、不託管聊天會話或互動資料，也不向使用者分發共享模型憑據。雲模型請求由使用者使用自行配置的憑據從裝置直接傳送至所選模型服務商，相關資料適用該服務商的規則；本地模型在裝置內推理。\n\n本應用可以呼叫檔案、終端、自動化、Root、ADB 和擴充套件等能力。請在操作前核對內容、備份重要資料並謹慎授予許可權；因使用者操作、使用者配置、第三方服務或第三方擴充套件造成的裝置、資料、帳號或其他損失，應由實際操作人依適用法律處理。\n\n外掛市場中的第三方外掛、指令碼、Skill、工具包和其他內容，其著作權及相關責任歸標註的作者或權利人所有。市場展示或安裝不表示 Operit 對該內容作出保證、背書或取得其權利。使用、修改、釋出或再分發前，請自行確認許可和權利狀態。</string>
     <string name="agreement_serious_title">嚴謹版法律協議</string>
     <string name="agreement_serious_content"><![CDATA[
         <p><b>Operit 使用者協議與隱私政策</b><br>版本：2026-07-15；擬生效日期：2026 年 7 月 15 日。</p>
@@ -1184,7 +1184,7 @@
     <string name="market_agreement_title">外掛市場使用協議與行為規範</string>
     <string name="market_agreement_subtitle">進入外掛市場前，請閱讀並同意本協議。市場用於分享和發現外掛，我們推薦作者透過公開 GitHub 倉庫直接開源。</string>
     <string name="market_agreement_version">市場協議版本：%1$s</string>
-    <string name="market_agreement_content">1. 市場定位。Operit 外掛市場僅用於分享、發現和索引指令碼、工具包、Skill、MCP 及其他擴充套件，並提供市場內的瀏覽、下載和安裝入口。市場不是外掛作者、買方、賣方、經紀方、收費方、擔保方或權利登記機構；市場展示、收錄、排序或推薦某個外掛，不表示該外掛由 Operit 開發、擁有、代理或背書。\n\n2. 釋出授權。釋出者提交外掛到市場，即授予 Operit 一項非獨佔、非轉讓、僅為運營市場所必要的許可，用於儲存、快取、複製、處理、展示、索引市場條目，並向市場使用者提供該外掛的下載和安裝。釋出行為同時表示釋出者允許市場使用者透過市場下載、安裝並在外掛設計用途範圍內正常使用，但不當然允許修改或再分發。該許可不轉移外掛的著作權、所有權或其他權利，市場不得據此取得外掛在市場之外的自由再許可權。釋出者應確保自己有權作出上述授權。\n\n3. GitHub 開源建議。我們推薦釋出者在自己控制的公開 GitHub 倉庫直接釋出原始碼、README、許可證、版本或 Release 和變更記錄，並從該倉庫向市場登記來源。GitHub 倉庫公開可見不等於自動授予開源許可；是否允許使用、修改和再分發，以作者明確宣告的開源許可證或其他書面授權為準。\n\n4. 使用者使用和再分發。外掛的再分發權原則上由作者或其他權利人保留。前述下載、安裝和正常使用許可權，不等於向每一名使用者授予再次上傳、轉發、改包、出售或重新發布外掛的權利。除法律另有規定外，使用者只能按照作者宣告的許可證或授權修改和再分發；未宣告允許再分發的外掛，不得自行再分發。開源外掛的權利範圍以其開源許可證為準。\n\n5. 第三方風險和安全責任。外掛具有獨立的程式碼、配置和執行許可權，可能執行程式碼、啟動本地服務、訪問檔案、讀取環境變數或連線網路。使用者應自行審查並承擔啟用、安裝和使用外掛的風險。釋出者不得在外掛、倉庫、示例或配置中提交 API Key、Cookie、Token、私鑰、賬號密碼或使用者資料，並應如實說明作者、許可證、許可權、聯網行為、環境變數、外部服務和已知風險。Operit 不對第三方擴充套件的安全性、準確性、可用性、合法性或相容性作保證。\n\n6. 評論和社群行為。評論內容應與外掛功能、使用體驗、缺陷或安全問題相關。不得釋出 QQ、Telegram、Discord 等群號、聯絡方式、廣告、導流資訊、交易資訊、無關連結或其他可能擾亂社群秩序的內容；不得公開 API Key、Cookie、Token、私鑰、賬號密碼或其他個人資料。\n\n7. 禁止交易和導流。不得在市場內買賣、倒賣、代裝外掛，不得透過收款、打賞、會員、私聊或第三方連結誘導他人為免費外掛付費。市場不提供支付、履約、退款或交易糾紛處理服務。免費外掛無需向任何人付費；第三方渠道的收費、授權或承諾不代表 Operit 官方認可。\n\n8. 市場服務邊界。為提供分享、下載和安裝服務，市場可能儲存、快取或傳輸市場條目和外掛檔案，但不承諾永久託管、備份、保密或防複製。釋出到市場意味著作者授權市場按本協議向市場使用者提供下載和安裝，不意味著公眾自動獲得再分發權。外掛是否可訪問、下載和繼續可用，還取決於作者倉庫、GitHub 及其他第三方服務。\n\n9. 規範執行與協議更新。違反本規範的評論、條目或賬號可能被限制、隱藏或移除。市場協議因功能、法律或安全要求發生實質變化時，將提高協議版本；使用者再次進入市場時需要重新閱讀並確認。</string>
+    <string name="market_agreement_content">1. 市場定位。Operit 外掛市場僅用於分享、發現和索引指令碼、工具包、Skill、MCP 及其他擴充套件，並提供市場內的瀏覽、下載和安裝入口。市場不是外掛作者、買方、賣方、經紀方、收費方、擔保方或權利登記機構；市場展示、收錄、排序或推薦某個外掛，不表示該外掛由 Operit 開發、擁有、代理或背書。\n\n2. 釋出授權。釋出者提交外掛到市場，即授予 Operit 一項非獨佔、非轉讓、僅為運營市場所必要的許可，用於儲存、快取、複製、處理、展示、索引市場條目，並向市場使用者提供該外掛的下載和安裝。釋出行為同時表示釋出者允許市場使用者透過市場下載、安裝並在外掛設計用途範圍內正常使用，但不當然允許修改或再分發。該許可不轉移外掛的著作權、所有權或其他權利，市場不得據此取得外掛在市場之外的自由再許可權。釋出者應確保自己有權作出上述授權。\n\n3. GitHub 開源建議。我們推薦釋出者在自己控制的公開 GitHub 倉庫直接釋出原始碼、README、許可證、版本或 Release 和變更記錄，並從該倉庫向市場登記來源。GitHub 倉庫公開可見不等於自動授予開源許可；是否允許使用、修改和再分發，以作者明確宣告的開源許可證或其他書面授權為準。\n\n4. 使用者使用和再分發。外掛的再分發權原則上由作者或其他權利人保留。前述下載、安裝和正常使用許可權，不等於向每一名使用者授予再次上傳、轉發、改包、出售或重新發布外掛的權利。除法律另有規定外，使用者只能按照作者宣告的許可證或授權修改和再分發；未宣告允許再分發的外掛，不得自行再分發。開源外掛的權利範圍以其開源許可證為準。\n\n5. 第三方風險和安全責任。外掛具有獨立的程式碼、配置和執行許可權，可能執行程式碼、啟動本地服務、訪問檔案、讀取環境變數或連線網路。使用者應自行審查並承擔啟用、安裝和使用外掛的風險。釋出者不得在外掛、倉庫、示例或配置中提交 API Key、Cookie、Token、私鑰、帳號密碼或使用者資料，並應如實說明作者、許可證、許可權、聯網行為、環境變數、外部服務和已知風險。Operit 不對第三方擴充套件的安全性、準確性、可用性、合法性或相容性作保證。\n\n6. 評論和社群行為。評論內容應與外掛功能、使用體驗、缺陷或安全問題相關。不得釋出 QQ、Telegram、Discord 等群號、聯絡方式、廣告、導流資訊、交易資訊、無關連結或其他可能擾亂社群秩序的內容；不得公開 API Key、Cookie、Token、私鑰、帳號密碼或其他個人資料。\n\n7. 禁止交易和導流。不得在市場內買賣、倒賣、代裝外掛，不得透過收款、打賞、會員、私聊或第三方連結誘導他人為免費外掛付費。市場不提供支付、履約、退款或交易糾紛處理服務。免費外掛無需向任何人付費；第三方渠道的收費、授權或承諾不代表 Operit 官方認可。\n\n8. 市場服務邊界。為提供分享、下載和安裝服務，市場可能儲存、快取或傳輸市場條目和外掛檔案，但不承諾永久託管、備份、保密或防複製。釋出到市場意味著作者授權市場按本協議向市場使用者提供下載和安裝，不意味著公眾自動獲得再分發權。外掛是否可訪問、下載和繼續可用，還取決於作者倉庫、GitHub 及其他第三方服務。\n\n9. 規範執行與協議更新。違反本規範的評論、條目或帳號可能被限制、隱藏或移除。市場協議因功能、法律或安全要求發生實質變化時，將提高協議版本；使用者再次進入市場時需要重新閱讀並確認。</string>
     
     <!-- Sherpa -->
     <string name="sherpa_k2_ncnn_init_failed">實時語音識別引擎初始化失敗</string>
@@ -1880,8 +1880,8 @@
     <string name="accessibility_risk_warning_message">啟用無障礙服務雖然可以加速UI操作，但某些應用可能會檢測到此服務並採取限制措施，包括封號。請僅在瞭解並接受相關風險後開啟。</string>
     
     <string name="accessibility_risk_warning_additional">請注意: 除錯模式預設已具備UI操作能力，開啟無障礙服務僅用於加速UI操作，但會增加被封號風險。若無極速需求，建議不要開啟。若已開啟，建議用完後立即關閉。</string>
-    <string name="accessibility_risk_warning_input">請輸入\"我已明確並知曉無障礙許可權導致的其他應用封號、限制賬號功能風險，並後果自己承擔\"確認</string>
-    <string name="accessibility_risk_warning_input_error">請輸入\"我已明確並知曉無障礙許可權導致的其他應用封號、限制賬號功能風險，並後果自己承擔\"確認您已瞭解風險</string>
+    <string name="accessibility_risk_warning_input">請輸入\"我已明確並知曉無障礙許可權導致的其他應用封號、限制帳號功能風險，並後果自己承擔\"確認</string>
+    <string name="accessibility_risk_warning_input_error">請輸入\"我已明確並知曉無障礙許可權導致的其他應用封號、限制帳號功能風險，並後果自己承擔\"確認您已瞭解風險</string>
     <string name="accessibility_risk_warning_confirm">確認繼續</string>
     <string name="accessibility_risk_warning_cancel">取消</string>
 
@@ -2713,7 +2713,7 @@
     <string name="ffmpeg_conversion_progress">轉換進度</string>
     <string name="ffmpeg_conversion_completed">轉換完成</string>
     <string name="ffmpeg_conversion_failed">轉換失敗</string>
-    <string name="ffmpeg_quality_settings">質量設定</string>
+    <string name="ffmpeg_quality_settings">品質設定</string>
     <string name="ffmpeg_bitrate">位元率</string>
     <string name="ffmpeg_resolution">解析度</string>
     <string name="ffmpeg_frame_rate">幀率</string>
@@ -3007,7 +3007,7 @@
     <string name="perm_name_camera">相機</string>
     <string name="perm_name_read_contacts">讀取聯絡人</string>
     <string name="perm_name_write_contacts">寫入聯絡人</string>
-    <string name="perm_name_get_accounts">獲取賬戶資訊</string>
+    <string name="perm_name_get_accounts">獲取帳戶資訊</string>
     <string name="perm_name_access_fine_location">精確位置</string>
     <string name="perm_name_access_coarse_location">大致位置</string>
     <string name="perm_name_access_background_location">後臺位置</string>
@@ -3043,7 +3043,7 @@
     <string name="perm_desc_camera">允許應用使用相機拍攝照片和影片</string>
     <string name="perm_desc_read_contacts">允許應用讀取您的聯絡人資料</string>
     <string name="perm_desc_write_contacts">允許應用修改您的聯絡人資料</string>
-    <string name="perm_desc_get_accounts">允許訪問裝置上的賬戶列表</string>
+    <string name="perm_desc_get_accounts">允許訪問裝置上的帳戶列表</string>
     <string name="perm_desc_access_fine_location">允許應用獲取您的精確位置</string>
     <string name="perm_desc_access_coarse_location">允許應用獲取您的大致位置</string>
     <string name="perm_desc_access_background_location">允許應用在後臺獲取位置</string>
@@ -3144,7 +3144,7 @@
     <string name="function_desc_grep">用於grep_context的檢索規劃與結果篩選（多輪grep_code）</string>
     <string name="function_desc_role_response_planner">用於在群組中動態決定本輪發言順序與跳過策略，支援多輪討論</string>
     <string name="function_desc_image_recognition">用於影象內容識別和分析，呼叫read_file工具讀取圖片時支援intent引數進行深度理解。建議使用支援視覺的多模態模型。</string>
-    <string name="function_desc_audio_recognition">用於音訊內容識別和分析，呼叫read_file工具讀取音訊時可使用intent引數進行深度理解（如轉寫/總結/識別說話內容）。建議使用支援音訊輸入或高質量轉寫的模型。</string>
+    <string name="function_desc_audio_recognition">用於音訊內容識別和分析，呼叫read_file工具讀取音訊時可使用intent引數進行深度理解（如轉寫/總結/識別說話內容）。建議使用支援音訊輸入或高品質轉寫的模型。</string>
     <string name="function_desc_video_recognition">用於影片內容識別和分析，呼叫read_file工具讀取影片時可使用intent引數進行深度理解（如抽幀理解/場景描述/對話總結）。建議使用支援影片/影象輸入的多模態模型。</string>
     
     <!-- Functional Prompt Config Screen -->
@@ -3714,7 +3714,7 @@
     <string name="perf_memory_metric_note">記憶體口徑：軟體為 PSS，外掛為 QuickJS 堆，終端為會話程序樹 RSS。</string>
     <string name="perf_network_rx">接收</string>
     <string name="perf_network_tx">傳送</string>
-    <string name="perf_network_note">外掛與終端與軟體共享同一系統賬號，其流量計入軟體，無法單獨計量。</string>
+    <string name="perf_network_note">外掛與終端與軟體共享同一系統帳號，其流量計入軟體，無法單獨計量。</string>
     <string name="perf_network_unavailable">當前核心未提供流量計數，網路分析不可用。</string>
     <string name="perf_sampling_hint">正在取樣，稍候…</string>
     <string name="settings_usage_summary">使用統計</string>
@@ -4464,18 +4464,18 @@
     <string name="waifu_mode_explanation">• 普通模式：AI回覆一次性全部傳送\n• Waifu模式：AI回覆按句子分割，每句獨立氣泡\n• 智慧延遲：根據句子長度計算延遲時間\n• 合併傳送：使用者連續傳送短訊息時，停頓後合成一條訊息交給AI\n• 自動清理：移除狀態標籤，只顯示純文字\n• 可選功能：合併傳送、移除句末標點、編輯 Waifu 提示詞、啟用表情包\n• 適用場景：模擬更自然的對話節奏\n• 注意：此模式對工具呼叫的適配可能不佳</string>
     <string name="settings_saved_message">設定已儲存</string>
 
-    <string name="settings_section_account">賬號</string>
+    <string name="settings_section_account">帳號</string>
     <string name="github_account_not_logged_in">未登入</string>
     <string name="github_account_login_desc">使用 GitHub 登入以使用 MCP 市場釋出/管理等功能</string>
     <string name="github_account_logout_desc">退出當前 GitHub 登入狀態</string>
 
-    <string name="github_account_info_title">賬號資訊</string>
+    <string name="github_account_info_title">帳號資訊</string>
     <string name="github_account_info_id">ID</string>
     <string name="github_account_info_public_repos">公開倉庫</string>
     <string name="github_account_info_followers">粉絲</string>
     <string name="github_account_info_following">關注</string>
-    <string name="github_account_info_not_available">登入後可檢視賬號資訊</string>
-    <string name="github_account_not_logged_in_desc">請先登入 GitHub 賬號</string>
+    <string name="github_account_info_not_available">登入後可檢視帳號資訊</string>
+    <string name="github_account_not_logged_in_desc">請先登入 GitHub 帳號</string>
     
     <!-- 角色卡對話方塊 -->
     <string name="character_card_description">描述</string>
@@ -4691,7 +4691,7 @@
     <string name="artifact_publish_logo_market_list">列表</string>
     <string name="artifact_publish_logo_market_detail">詳情</string>
     <string name="artifact_publish_logo_market_preview_action">安裝外掛（預覽）</string>
-    <string name="artifact_publish_logo_market_preview_account">當前賬號</string>
+    <string name="artifact_publish_logo_market_preview_account">當前帳號</string>
     <string name="artifact_publish_logo_market_preview_untitled">未命名工具包</string>
     <string name="artifact_publish_logo_market_preview_empty_description">暫無描述</string>
     <string name="artifact_publish_github_repository_url">作者 GitHub 倉庫連結</string>
@@ -4739,7 +4739,7 @@
     <string name="available">可用</string>
     <string name="closed">已關閉</string>
 
-    <string name="github_account">GitHub 賬戶</string>
+    <string name="github_account">GitHub 帳戶</string>
     <string name="login_github">登入 GitHub</string>
     <string name="github_login_method_description">請選擇 GitHub 登入方式。內嵌頁面會在應用內完成授權；外部瀏覽器會調起系統瀏覽器並在授權後回到應用。</string>
     <string name="github_login_method_embedded">使用內嵌頁面登入</string>
@@ -4813,7 +4813,7 @@
     <string name="market_review_reason_repository_unreachable">倉庫不可訪問</string>
     <string name="market_review_reason_repository_content_invalid">倉庫內容不合規</string>
     <string name="market_review_reason_entry_unusable">條目不可用</string>
-    <string name="market_review_reason_quality_too_low">質量過低</string>
+    <string name="market_review_reason_quality_too_low">品質過低</string>
     <string name="market_review_reason_ai_hallucination">存在 AI 幻覺問題</string>
     <string name="market_review_reason_security_risk">存在安全風險</string>
     <string name="market_review_reason_duplicate_submission">重複投稿</string>
@@ -4830,7 +4830,7 @@
     <string name="download_incomplete">下載未完成: %1$s</string>
     <string name="extracting_progress">解壓中...</string>
     <string name="installing_progress">安裝中...</string>
-    <string name="after_logging_in_you_can">登入 GitHub 賬戶後，您可以：</string>
+    <string name="after_logging_in_you_can">登入 GitHub 帳戶後，您可以：</string>
     <string name="publish_your_mcp_plugin_to_the_market">釋出您的 MCP 外掛到市場</string>
     <string name="manage_your_published_plugins">管理您已釋出的外掛</string>
     <string name="no_mcp_plugins_available">暫無可用的 MCP 外掛</string>
@@ -4981,7 +4981,7 @@
     <string name="retry_market_registration">重試市場登記</string>
     <string name="update_to_market">更新到市場</string>
     <string name="create_operit_forge_title">建立 OperitForge？</string>
-    <string name="create_operit_forge_message">這是你第一次直連發布。Operit 需要先在你的 GitHub 賬號下建立公開倉庫 `OperitForge`。</string>
+    <string name="create_operit_forge_message">這是你第一次直連發布。Operit 需要先在你的 GitHub 帳號下建立公開倉庫 `OperitForge`。</string>
     <string name="confirm_create_public_forge_title">確認建立公開倉庫</string>
     <string name="confirm_create_public_forge_message">請再次確認，現在建立公開倉庫 `OperitForge`。後續釋出都會複用這個倉庫。</string>
     <string name="create_and_publish">建立併發布</string>
@@ -5227,7 +5227,7 @@
     <string name="mcp_plugin_created_at">建立於: %1$s</string>
     <string name="mcp_plugin_updated_at">更新於: %1$s</string>
     <string name="mcp_plugin_community_feedback">社群反饋</string>
-    <string name="mcp_plugin_login_required">請先登入GitHub賬號以參與點贊</string>
+    <string name="mcp_plugin_login_required">請先登入GitHub帳號以參與點贊</string>
     <string name="mcp_plugin_comments">評論(%1$d)</string>
     <string name="mcp_plugin_user_comments">使用者評論</string>
     <string name="mcp_plugin_no_comments">暫無評論</string>
@@ -5442,7 +5442,7 @@
     <string name="character_card_complete">🎉 角色卡生成完成！所有資訊都已儲存。</string>
     <string name="confirm_clear_chat_history">確定要清空當前角色卡的對話記錄嗎？此操作不可撤銷。</string>
     <string name="message_limit_reached_title">對話數量已達上限</string>
-    <string name="message_limit_reached_message">當前對話數量已達 %1$d 條上限。\n為了保持對話質量和效能，請清空歷史記錄後繼續。</string>
+    <string name="message_limit_reached_message">當前對話數量已達 %1$d 條上限。\n為了保持對話品質和效能，請清空歷史記錄後繼續。</string>
     <string name="go_clear">去清空</string>
     
     <!-- MNN 本地推理 -->
@@ -8121,7 +8121,7 @@
     <string name="attachment_current_time">【當前時間】\n%1$s</string>
 
     <!-- AccessibilityWizardCard -->
-    <string name="a11y_wizard_risk_acknowledgment">我已明確並知曉無障礙許可權導致的其他應用封號、限制賬號功能風險，並後果自己承擔</string>
+    <string name="a11y_wizard_risk_acknowledgment">我已明確並知曉無障礙許可權導致的其他應用封號、限制帳號功能風險，並後果自己承擔</string>
     <string name="a11y_wizard_new_version_detected">檢測到新版本</string>
     <string name="a11y_wizard_installed_version">已安裝: %1$s</string>
 
@@ -8491,9 +8491,9 @@
     <string name="codex_login_failed">Codex 登入失敗：%1$s</string>
     <string name="codex_logout_action">退出 Codex 登入</string>
     <string name="codex_logout_success">已退出 Codex 登入</string>
-    <string name="codex_auth_title">Codex 賬號</string>
+    <string name="codex_auth_title">Codex 帳號</string>
     <string name="codex_auth_not_logged_in">登入 ChatGPT 後使用 Codex 訂閱額度</string>
-    <string name="codex_auth_account">賬號：%1$s</string>
+    <string name="codex_auth_account">帳號：%1$s</string>
     <string name="codex_endpoint_fixed">Codex endpoint 由系統固定</string>
     <string name="codex_plan">套餐：%1$s</string>
     <string name="codex_direct_media_processing">圖片/PDF 直傳</string>
