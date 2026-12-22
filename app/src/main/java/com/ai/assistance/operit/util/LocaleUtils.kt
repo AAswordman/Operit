@@ -18,6 +18,7 @@ object LocaleUtils {
     object LanguageCodes {
         const val AUTO = "system"
         const val CHINESE = "zh"
+        const val TRADITIONAL_CHINESE = "zh-TW"
         const val ENGLISH = "en"
         const val JAPANESE = "ja"
         const val KOREAN = "ko"
@@ -31,6 +32,8 @@ object LocaleUtils {
     private val legacyLanguageCodeAliases =
             mapOf("pt" to LanguageCodes.PORTUGUESE_BRAZIL, "in" to LanguageCodes.INDONESIAN)
 
+    private val traditionalChineseVariants = setOf("hant", "hk", "mo", "tw")
+
     /**
      * 语言信息数据类
      * @param code 语言代码（如zh、en）
@@ -43,6 +46,11 @@ object LocaleUtils {
             listOf(
                     Language(LanguageCodes.AUTO, "Follow system", "跟随系统"),
                     Language(LanguageCodes.CHINESE, "Chinese", "中文"),
+                    Language(
+                            LanguageCodes.TRADITIONAL_CHINESE,
+                            "Chinese (Traditional)",
+                            "繁體中文"
+                    ),
                     Language(LanguageCodes.ENGLISH, "English", "English"),
                     Language(LanguageCodes.JAPANESE, "Japanese", "日本語"),
                     Language(LanguageCodes.KOREAN, "Korean", "한국어"),
@@ -255,6 +263,21 @@ object LocaleUtils {
         return legacyLanguageCodeAliases[canonicalCode] ?: canonicalCode
     }
 
+    /**
+     * Resolve Traditional Chinese system variants (zh-Hant, zh-HK, zh-MO and
+     * zh-TW spellings) to the supported zh-TW code so they no longer fall
+     * back to Simplified Chinese. Bare "zh" and Simplified variants
+     * (zh-Hans, zh-CN, zh-SG) are unaffected.
+     */
+    private fun resolveTraditionalChineseAlias(normalizedCode: String): String? {
+        val parts = normalizedCode.split("-")
+        if (parts.firstOrNull()?.lowercase(Locale.ROOT) != LanguageCodes.CHINESE) {
+            return null
+        }
+        val second = parts.getOrNull(1)?.lowercase(Locale.ROOT) ?: return null
+        return if (second in traditionalChineseVariants) LanguageCodes.TRADITIONAL_CHINESE else null
+    }
+
     private fun resolveSupportedLanguageCode(languageCode: String): String {
         val normalizedCode = normalizeStoredLanguageCode(languageCode)
         if (normalizedCode.isBlank() || normalizedCode == LanguageCodes.AUTO) {
@@ -264,6 +287,8 @@ object LocaleUtils {
         if (normalizedCode in supportedLanguageCodes) {
             return normalizedCode
         }
+
+        resolveTraditionalChineseAlias(normalizedCode)?.let { return it }
 
         val locale =
                 Locale.forLanguageTag(normalizedCode)
