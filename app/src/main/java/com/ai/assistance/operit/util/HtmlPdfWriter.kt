@@ -73,7 +73,9 @@ internal object HtmlPdfWriter {
 
     private fun renderLayers(pages: List<CharSequence>, paint: TextPaint): ByteArray {
         val bytes = ByteArrayOutputStream()
-        PdfDocument().use { layers ->
+        // android.graphics.pdf.PdfDocument is not Closeable/AutoCloseable in any SDK, so `use {}` does not compile.
+        val layers = PdfDocument()
+        try {
             pages.forEachIndexed { index, text ->
                 val page = layers.startPage(PdfDocument.PageInfo.Builder(width, height, index + 1).create())
                 try {
@@ -83,6 +85,8 @@ internal object HtmlPdfWriter {
                 }
             }
             layers.writeTo(bytes)
+        } finally {
+            layers.close()
         }
         return bytes.toByteArray()
     }
