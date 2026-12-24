@@ -179,20 +179,18 @@ internal class ToolPkgJsAiProviderService(
     }
 
     override suspend fun testConnection(context: Context): Result<String> {
-        val decoded =
-            try {
+        return runCatching {
+            val decoded =
                 invokeProviderFunction(
                     functionName = provider.testConnectionFunctionName,
                     functionSource = provider.testConnectionFunctionSource,
                     event = TOOLPKG_EVENT_AI_PROVIDER_TEST_CONNECTION,
                     eventPayload = buildBasePayload(context),
                 )
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            }
-        return runCatching {
             ensureNoFatalError(decoded)
             parseConnectionMessage(decoded)
+        }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
         }
     }
 
