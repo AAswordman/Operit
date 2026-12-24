@@ -2,6 +2,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/scenes.css';
 import './styles/personal.css';
+import './styles/insights.css';
 import { bridge, installBridgeCallbacks } from './bridge.ts';
 import { loadProject, loadUser } from './data/load.ts';
 import type { UserReport } from './data/types.ts';

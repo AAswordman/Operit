@@ -144,6 +144,8 @@ export interface UserReport {
   github: GitHubIdentity | null;
   tokens: UserTokens;
   messages: UserMessages;
+  conversation: ConversationInsights | null;
+  memoryMap: MemoryMap;
   activity: UserActivity;
   hours: UserHours;
   firstMessage: FirstMessage | null;
@@ -179,18 +181,42 @@ export interface ModelUsage {
   requests: number;
 }
 
-export interface UserTokens {
-  /** 窗口内最早一条 token 记录的时间；窗口内没有记录时为 null。 */
-  coverageStart: string | null;
-  total: number;
+export interface TokenPeriod {
   input: number;
   output: number;
   cachedInput: number;
+  cacheRate: number | null;
+  incomplete: boolean;
   requests: number;
   cost: UserCost;
+}
+
+export interface TokenMonth extends TokenPeriod {
+  leadingModel: string | null;
+}
+
+export interface UserTokens extends TokenPeriod {
+  /** 窗口内最早一条 token 记录的时间；窗口内没有记录时为 null。 */
+  coverageStart: string | null;
+  total: number;
   byMonth: number[];
+  monthDetails: TokenMonth[];
   /** 按 token 总量降序，最多 3 个。 */
   topModels: ModelUsage[];
+}
+
+export interface ConversationInsights {
+  textMessages: number;
+  characters: number;
+  longest: number;
+  questions: number;
+  phrases: { text: string; count: number }[];
+}
+
+export interface MemoryMap {
+  stars: { title: string; date: string; neighbors: number }[];
+  edges: { from: number; to: number }[];
+  totalLinks: number;
 }
 
 export interface UserMessages {

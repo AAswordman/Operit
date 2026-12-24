@@ -1,16 +1,17 @@
 package com.ai.assistance.operit.data.annualreport
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.llmprovider.MediaLinkParser
 import com.ai.assistance.operit.data.api.MarketStatsApiService
 import com.ai.assistance.operit.data.db.AppDatabase
 import com.ai.assistance.operit.data.db.ObjectBoxManager
-import com.ai.assistance.operit.data.model.Memory
-import com.ai.assistance.operit.data.model.Memory_
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.GitHubAuthPreferences
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.WorkflowRepository
 import com.ai.assistance.operit.data.stats.TokenStatsAnnualSummary
+import com.ai.assistance.operit.data.stats.TokenStatsCostSummary
+import com.ai.assistance.operit.data.stats.cacheRate
 import com.ai.assistance.operit.data.stats.TokenStatsPreferences
 import com.ai.assistance.operit.data.stats.TokenStatsQueryParams
 import com.ai.assistance.operit.data.stats.TokenStatsQueryService
@@ -52,6 +53,10 @@ class AnnualReportCollector(context: Context) {
         val startedAt = System.currentTimeMillis()
         val github = githubIdentity()
         val tokenSummary = tokenSummary(window)
+        val graph = AnnualMemoryGraph()
+        for (spaceId in UserPreferencesManager.getInstance(appContext).memorySpaceListFlow.first()) {
+            graph.addSpace(ObjectBoxManager.get(appContext, spaceId), Date(window.startMs), Date(window.endMs))
+        }
         val report =
             UserReport(
                 schemaVersion = ANNUAL_REPORT_SCHEMA_VERSION,
@@ -62,6 +67,8 @@ class AnnualReportCollector(context: Context) {
                 github = github,
                 tokens = tokens(window, tokenSummary),
                 messages = messages(window),
+                conversation = conversation(window),
+                memoryMap = graph.map(window.zone),
                 activity = activity(window, tokenSummary.dayTotals),
                 hours = hours(window),
                 firstMessage = firstMessage(window),
@@ -69,7 +76,7 @@ class AnnualReportCollector(context: Context) {
                 topCharacter = dao.findTopCharacter(window.startMs, window.endMs)?.let { CharacterHighlight(it.name, it.messages, it.chats) },
                 aiWork = aiWork(window),
                 tools = tools(window),
-                creations = creations(window),
+                creations = creations(window, graph.size),
             )
         AppLogger.d(TAG, "年度报告用户数据生成完成，耗时 ${System.currentTimeMillis() - startedAt}ms")
         report
@@ -137,6 +144,9 @@ class AnnualReportCollector(context: Context) {
         )
     }
 
+    private fun TokenStatsCostSummary.reportCost() =
+        UserCost(currency = currency.code, known = knownAmount, unpricedRequests = unknownContributionCount)
+
     private suspend fun tokens(window: Window, summary: TokenStatsAnnualSummary): UserTokens {
         val totals = summary.totals
         return UserTokens(
@@ -146,13 +156,24 @@ class AnnualReportCollector(context: Context) {
             output = totals.output.knownSum,
             cachedInput = totals.cachedInput.knownSum,
             requests = totals.requests,
-            cost =
-                UserCost(
-                    currency = totals.cost.currency.code,
-                    known = totals.cost.knownAmount,
-                    unpricedRequests = totals.cost.unknownContributionCount,
-                ),
-            byMonth = summary.monthTotals,
+            cost = totals.cost.reportCost(),
+            cacheRate = totals.cacheRate,
+            incomplete = !totals.totalTokens.isFullyKnown,
+            byMonth = summary.months.map { it.totals.totalTokens.knownSum },
+            monthDetails =
+                summary.months.map { month ->
+                    val usage = month.totals
+                    TokenMonth(
+                        input = usage.totalInput.knownSum,
+                        output = usage.output.knownSum,
+                        cachedInput = usage.cachedInput.knownSum,
+                        requests = usage.requests,
+                        cacheRate = usage.cacheRate,
+                        incomplete = !usage.totalTokens.isFullyKnown,
+                        leadingModel = month.leadingModel,
+                        cost = usage.cost.reportCost(),
+                    )
+                },
             topModels =
                 summary.displayModels.take(TOP_MODELS).map { model ->
                     ModelUsage(model = model.displayName, tokens = model.totals.totalTokens.knownSum, requests = model.totals.requests)
@@ -241,16 +262,19 @@ class AnnualReportCollector(context: Context) {
         return UserTools(total = counts.values.sum(), top = top)
     }
 
-    private suspend fun creations(window: Window): UserCreations {
-        val start = Date(window.startMs)
-        val end = Date(window.endMs)
-        var memories = 0L
-        for (spaceId in UserPreferencesManager.getInstance(appContext).memorySpaceListFlow.first()) {
-            val box = ObjectBoxManager.get(appContext, spaceId).boxFor(Memory::class.java)
-            box.query(Memory_.createdAt.greaterOrEqual(start).and(Memory_.createdAt.less(end))).build().use { query ->
-                memories += query.count()
-            }
+    private suspend fun conversation(window: Window): ConversationInsights? {
+        val analysis = ConversationAnalysis()
+        var afterId = 0L
+        while (true) {
+            afterId = contentDao.visitAnnualUserBatch(window.startMs, window.endMs, afterId) { raw ->
+                val plain = MediaLinkParser.removeMediaLinks(MediaLinkParser.removeImageLinks(cleanUserText(raw)))
+                analysis.add(plain.trim())
+            } ?: break
         }
+        return analysis.summary()
+    }
+
+    private suspend fun creations(window: Window, memories: Long): UserCreations {
         val cards =
             CharacterCardManager.getInstance(appContext).getCharacterCardCreatedAtRecords().values.count { createdAt ->
                 createdAt != null && createdAt >= window.startMs && createdAt < window.endMs
@@ -289,6 +313,7 @@ class AnnualReportCollector(context: Context) {
         // 用户消息里由 App 拼进去的结构化内容，不属于用户亲手写的话。
         private val USER_MARKUP =
             listOf(
+                ChatMarkupRegex.workspaceAttachmentTag,
                 Regex("<attachment\\b[\\s\\S]*?</attachment>", RegexOption.IGNORE_CASE),
                 Regex("<attachment\\b[^>]*/>", RegexOption.IGNORE_CASE),
                 Regex("<memory>[\\s\\S]*?</memory>", RegexOption.IGNORE_CASE),

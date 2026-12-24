@@ -25,6 +25,8 @@ data class UserReport(
     val github: GitHubIdentity?,
     val tokens: UserTokens,
     val messages: UserMessages,
+    val conversation: ConversationInsights?,
+    val memoryMap: MemoryMap,
     val activity: UserActivity,
     val hours: UserHours,
     val firstMessage: FirstMessage?,
@@ -61,6 +63,18 @@ data class ModelUsage(
 )
 
 @Serializable
+data class TokenMonth(
+    val input: Long,
+    val output: Long,
+    val cachedInput: Long,
+    val requests: Long,
+    val cacheRate: Double?,
+    val incomplete: Boolean,
+    val leadingModel: String?,
+    val cost: UserCost,
+)
+
+@Serializable
 data class UserTokens(
     val coverageStart: String?,
     val total: Long,
@@ -70,7 +84,35 @@ data class UserTokens(
     val requests: Long,
     val cost: UserCost,
     val byMonth: List<Long>,
+    val monthDetails: List<TokenMonth>,
+    val cacheRate: Double?,
+    val incomplete: Boolean,
     val topModels: List<ModelUsage>,
+)
+
+@Serializable
+data class ConversationInsights(
+    val textMessages: Long,
+    val characters: Long,
+    val longest: Int,
+    val questions: Long,
+    val phrases: List<PhraseCount>,
+)
+
+@Serializable
+data class PhraseCount(val text: String, val count: Int)
+
+@Serializable
+data class MemoryStar(val title: String, val date: String, val neighbors: Int)
+
+@Serializable
+data class MemoryEdge(val from: Int, val to: Int)
+
+@Serializable
+data class MemoryMap(
+    val stars: List<MemoryStar>,
+    val edges: List<MemoryEdge>,
+    val totalLinks: Int,
 )
 
 @Serializable

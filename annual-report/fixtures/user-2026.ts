@@ -1,7 +1,7 @@
 // 开发用的模拟用户数据，只由 vite.config.ts 的开发中间件返回，不进入构建产物。
 // 每日活跃度用固定 seed 生成，保证每次预览看到的是同一份"年度"。
 
-import type { DailyActivity, PersonalMarket, UserReport } from '../src/data/types.ts';
+import type { DailyActivity, MemoryMap, PersonalMarket, TokenMonth, UserReport } from '../src/data/types.ts';
 
 function random(seed: number): () => number {
   let state = seed >>> 0;
@@ -70,6 +70,51 @@ for (const day of days) {
 }
 const tokenTotal = tokenByMonth.reduce((sum, value) => sum + value, 0);
 
+function buildMonths(volumes: number[]): TokenMonth[] {
+  const models = ['deepseek-chat', 'gemini-2.5-pro', 'claude-sonnet-4.5'];
+  return volumes.map((tokens, month) => {
+    const input = Math.round(tokens * (0.8 + 0.02 * (month % 5)));
+    const cachedInput = Math.round(input * (0.27 + 0.05 * (month % 6)));
+    const requests = Math.round(tokens / 3000);
+    return {
+      input, output: tokens - input, cachedInput, requests,
+      leadingModel: tokens > 0 ? models[month % 3] : null,
+      cacheRate: input > 0 ? cachedInput / input : null,
+      incomplete: false,
+      cost: { currency: 'CNY', known: tokens * 0.000006, unpricedRequests: Math.floor(requests / 15) },
+    };
+  });
+}
+
+const monthDetails = buildMonths(tokenByMonth);
+const totalInput = monthDetails.reduce((sum, month) => sum + month.input, 0);
+const totalCached = monthDetails.reduce((sum, month) => sum + month.cachedInput, 0);
+
+function buildMemoryMap(): MemoryMap {
+  const titles = [
+    '毕业论文的研究方向', '每周三的组会', '访谈问题清单', '文献整理方式', '论文初稿', '导师的修改建议',
+    '今年想读的书', '读书笔记模板', '每月读两本书', '睡前的阅读习惯', '图书馆借阅日期', '最喜欢的科幻小说',
+    '第一次去泳池', '自由泳换气', '周六的训练计划', '泳镜的尺寸', '傍晚跑步的路线', '早起喝水',
+    '夜间护眼助手', '写作时的专注模式', '番茄钟工作流', '每日一句', '常用的快捷指令', '给未来自己的信',
+  ];
+  const stars = titles.map((title, index) => ({
+    title, date: `2026-${pad(1 + (index * 3) % 10)}-${pad(index + 1)}`, neighbors: 0,
+  }));
+  const pairs = [
+    [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 5], [2, 4], [3, 7], [4, 5],
+    [6, 7], [6, 8], [6, 9], [6, 10], [6, 11], [7, 8], [9, 18], [10, 11],
+    [12, 13], [12, 14], [12, 15], [14, 16], [16, 17], [18, 19], [19, 20], [19, 22], [20, 21], [20, 22],
+  ];
+  const edges = pairs.map(([from, to]) => {
+    stars[from].neighbors++;
+    stars[to].neighbors++;
+    return { from, to };
+  });
+  return { stars, edges, totalLinks: edges.length };
+}
+
+const memoryMap = buildMemoryMap();
+
 export const userReport: UserReport = {
   schemaVersion: 1,
   year: 2026,
@@ -80,12 +125,19 @@ export const userReport: UserReport = {
   tokens: {
     coverageStart: `${COVERAGE_START}T09:12:44+08:00`,
     total: tokenTotal,
-    input: Math.round(tokenTotal * 0.84),
-    output: Math.round(tokenTotal * 0.16),
-    cachedInput: Math.round(tokenTotal * 0.33),
-    requests: 4812,
-    cost: { currency: 'CNY', known: 86.42, unpricedRequests: 312 },
+    input: totalInput,
+    output: tokenTotal - totalInput,
+    cachedInput: totalCached,
+    requests: monthDetails.reduce((sum, month) => sum + month.requests, 0),
+    cacheRate: totalCached / totalInput,
+    incomplete: false,
+    cost: {
+      currency: 'CNY',
+      known: monthDetails.reduce((sum, month) => sum + month.cost.known, 0),
+      unpricedRequests: monthDetails.reduce((sum, month) => sum + month.cost.unpricedRequests, 0),
+    },
     byMonth: tokenByMonth,
+    monthDetails,
     topModels: [
       { model: 'deepseek-chat', tokens: Math.round(tokenTotal * 0.52), requests: 2402 },
       { model: 'gemini-2.5-pro', tokens: Math.round(tokenTotal * 0.27), requests: 1120 },
@@ -93,6 +145,11 @@ export const userReport: UserReport = {
     ],
   },
   messages: { user: 6840, ai: 7412, chatsCreated: 486, regenerations: 214, favorites: 37 },
+  conversation: {
+    textMessages: 6318, characters: 186427, longest: 2834, questions: 1362,
+    phrases: [{ text: '继续', count: 186 }, { text: '再想想', count: 72 }, { text: '帮我整理一下', count: 49 }],
+  },
+  memoryMap,
   activity: {
     days,
     activeDays: days.filter((day) => day.messages > 0).length,
@@ -121,7 +178,7 @@ export const userReport: UserReport = {
       { name: 'tap', count: 611 },
     ],
   },
-  creations: { memories: 214, characterCards: 6, workflows: 9 },
+  creations: { memories: memoryMap.stars.length, characterCards: 6, workflows: 9 },
 };
 
 export const guestUserReport: UserReport = { ...userReport, github: null };
@@ -139,9 +196,14 @@ export const emptyUserReport: UserReport = {
     requests: 0,
     cost: { currency: 'CNY', known: 0, unpricedRequests: 0 },
     byMonth: Array.from({ length: 12 }, () => 0),
+    monthDetails: buildMonths(Array(12).fill(0)),
+    cacheRate: null,
+    incomplete: false,
     topModels: [],
   },
   messages: { user: 0, ai: 0, chatsCreated: 0, regenerations: 0, favorites: 0 },
+  conversation: null,
+  memoryMap: { stars: [], edges: [], totalLinks: 0 },
   activity: { days: [], activeDays: 0, longestStreak: null, busiestDay: null },
   hours: { byHour: Array.from({ length: 24 }, () => 0), latestNight: null },
   firstMessage: null,

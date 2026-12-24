@@ -75,11 +75,16 @@ data class TokenStatsDisplayModelBreakdown(
     val providerModels: List<String>,
 )
 
+data class TokenStatsAnnualMonth(
+    val totals: TokenStatsTotals,
+    val leadingModel: String?,
+)
+
 /** 年度报告的 token 汇总：全年合计、按模型、按月和按本地日期。 */
 data class TokenStatsAnnualSummary(
     val totals: TokenStatsTotals,
     val displayModels: List<TokenStatsDisplayModelBreakdown>,
-    val monthTotals: List<Long>,
+    val months: List<TokenStatsAnnualMonth>,
     val dayTotals: Map<java.time.LocalDate, Long>,
 )
 

@@ -4,6 +4,7 @@
 import type {
   ChatHighlight,
   CharacterHighlight,
+  ConversationInsights,
   CostCurrency,
   DailyActivity,
   FirstMessage,
@@ -11,6 +12,7 @@ import type {
   MarketTopEntry,
   MarketType,
   MarketTypeCounts,
+  MemoryMap,
   ModelUsage,
   PersonalMarket,
   ProjectReport,
@@ -18,6 +20,7 @@ import type {
   ReportWindow,
   StargazerSnapshot,
   StreakRange,
+  TokenPeriod,
   ToolUsage,
   UserReport,
 } from './types.ts';
@@ -190,6 +193,60 @@ function modelUsage(value: unknown, path: string): ModelUsage {
   return { model: str(o.model, `${path}.model`), tokens: num(o.tokens, `${path}.tokens`), requests: num(o.requests, `${path}.requests`) };
 }
 
+function tokenPeriod(o: Record_, path: string): TokenPeriod {
+  const cost = obj(o.cost, `${path}.cost`);
+  if (typeof o.incomplete !== 'boolean') throw new SchemaError(`${path}.incomplete`, '布尔值', o.incomplete);
+  return {
+    input: num(o.input, `${path}.input`),
+    output: num(o.output, `${path}.output`),
+    cachedInput: num(o.cachedInput, `${path}.cachedInput`),
+    cacheRate: nullable(o.cacheRate, `${path}.cacheRate`, num),
+    incomplete: o.incomplete,
+    requests: num(o.requests, `${path}.requests`),
+    cost: {
+      currency: currency(cost.currency, `${path}.cost.currency`),
+      known: num(cost.known, `${path}.cost.known`),
+      unpricedRequests: num(cost.unpricedRequests, `${path}.cost.unpricedRequests`),
+    },
+  };
+}
+
+function conversation(value: unknown, path: string): ConversationInsights {
+  const o = obj(value, path);
+  return {
+    textMessages: num(o.textMessages, `${path}.textMessages`),
+    characters: num(o.characters, `${path}.characters`),
+    longest: num(o.longest, `${path}.longest`),
+    questions: num(o.questions, `${path}.questions`),
+    phrases: arr(o.phrases, `${path}.phrases`, (entry, key) => {
+      const phrase = obj(entry, key);
+      return { text: str(phrase.text, `${key}.text`), count: num(phrase.count, `${key}.count`) };
+    }),
+  };
+}
+
+function memoryMap(value: unknown, path: string): MemoryMap {
+  const o = obj(value, path);
+  const stars = arr(o.stars, `${path}.stars`, (entry, key) => {
+    const star = obj(entry, key);
+    return {
+      title: str(star.title, `${key}.title`),
+      date: str(star.date, `${key}.date`),
+      neighbors: num(star.neighbors, `${key}.neighbors`),
+    };
+  });
+  const edges = arr(o.edges, `${path}.edges`, (entry, key) => {
+    const edge = obj(entry, key);
+    const from = num(edge.from, `${key}.from`);
+    const to = num(edge.to, `${key}.to`);
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to <= from || to >= stars.length) {
+      throw new SchemaError(key, '有效的星图连线', entry);
+    }
+    return { from, to };
+  });
+  return { stars, edges, totalLinks: num(o.totalLinks, `${path}.totalLinks`) };
+}
+
 function daily(value: unknown, path: string): DailyActivity {
   const o = obj(value, path);
   return { date: str(o.date, `${path}.date`), messages: num(o.messages, `${path}.messages`), tokens: num(o.tokens, `${path}.tokens`) };
@@ -229,7 +286,6 @@ export function parseUserReport(value: unknown): UserReport {
   const o = obj(value, 'user');
   schema(o.schemaVersion, 'user.schemaVersion');
   const tokens = obj(o.tokens, 'user.tokens');
-  const cost = obj(tokens.cost, 'user.tokens.cost');
   const messages = obj(o.messages, 'user.messages');
   const activity = obj(o.activity, 'user.activity');
   const busiest = activity.busiestDay;
@@ -245,20 +301,18 @@ export function parseUserReport(value: unknown): UserReport {
     install: { firstInstallAt: str(obj(o.install, 'user.install').firstInstallAt, 'user.install.firstInstallAt') },
     github: nullable(o.github, 'user.github', github),
     tokens: {
+      ...tokenPeriod(tokens, 'user.tokens'),
       coverageStart: nullable(tokens.coverageStart, 'user.tokens.coverageStart', str),
       total: num(tokens.total, 'user.tokens.total'),
-      input: num(tokens.input, 'user.tokens.input'),
-      output: num(tokens.output, 'user.tokens.output'),
-      cachedInput: num(tokens.cachedInput, 'user.tokens.cachedInput'),
-      requests: num(tokens.requests, 'user.tokens.requests'),
-      cost: {
-        currency: currency(cost.currency, 'user.tokens.cost.currency'),
-        known: num(cost.known, 'user.tokens.cost.known'),
-        unpricedRequests: num(cost.unpricedRequests, 'user.tokens.cost.unpricedRequests'),
-      },
       byMonth: fixed(tokens.byMonth, 'user.tokens.byMonth', num, 12),
+      monthDetails: fixed(tokens.monthDetails, 'user.tokens.monthDetails', (entry, path) => {
+        const month = obj(entry, path);
+        return { ...tokenPeriod(month, path), leadingModel: nullable(month.leadingModel, `${path}.leadingModel`, str) };
+      }, 12),
       topModels: arr(tokens.topModels, 'user.tokens.topModels', modelUsage),
     },
+    conversation: nullable(o.conversation, 'user.conversation', conversation),
+    memoryMap: memoryMap(o.memoryMap, 'user.memoryMap'),
     messages: {
       user: num(messages.user, 'user.messages.user'),
       ai: num(messages.ai, 'user.messages.ai'),
