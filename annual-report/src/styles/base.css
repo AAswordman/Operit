@@ -73,7 +73,6 @@ body {
   user-select: none;
   -webkit-user-select: none;
   overscroll-behavior: none;
-  touch-action: none;
 }
 
 #app {
@@ -104,7 +103,6 @@ svg {
   overflow: hidden;
   perspective: 1700px;
   perspective-origin: 50% -18%;
-  touch-action: none;
 }
 
 .deck-stack {
@@ -189,29 +187,46 @@ svg {
   opacity: 1;
 }
 
-.page-body {
+.page-scroll {
   position: relative;
   flex: 1;
   min-height: 0;
+  margin-top: calc(env(safe-area-inset-top) + 46px);
+  /* 减少动态效果时，便利贴在 ResizeObserver 回调前就会定位到正文底部。 */
+  overflow: hidden;
+  touch-action: none;
+}
+
+.page-scroll.is-scrollable {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
+
+.page-body {
+  position: relative;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
-  padding: calc(env(safe-area-inset-top) + 46px) 22px 0;
+  padding-inline: clamp(12px, 5.6vw, 22px);
 }
 
 .page-cue {
   position: relative;
   flex: none;
-  height: calc(68px + env(safe-area-inset-bottom));
+  height: calc(clamp(48px, 20vh - 66px, 68px) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   display: flex;
   align-items: center;
   justify-content: center;
+  touch-action: none;
 }
 
 .cue-prompt,
 .cue-next {
   position: absolute;
   display: flex;
+  max-width: calc(100% - 24px);
   align-items: center;
   gap: 4px;
   font-size: 14px;
@@ -222,6 +237,7 @@ svg {
 }
 
 .cue-prompt svg {
+  flex: none;
   width: 28px;
   height: 28px;
   animation: prompt-wiggle 1.6s ease-in-out infinite;

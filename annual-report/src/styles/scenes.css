@@ -29,7 +29,7 @@
 /* 封面 */
 .cover {
   position: relative;
-  flex: 1;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -41,9 +41,9 @@
 /* 笔记本的松紧带：贴着右边缘，压在内容下层。 */
 .cover-band {
   position: absolute;
-  top: calc(-46px - env(safe-area-inset-top));
-  bottom: -90px;
-  right: -14px;
+  top: 0;
+  bottom: 0;
+  right: 4px;
   width: 11px;
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.2), transparent 35%, rgba(255, 255, 255, 0.22) 55%, rgba(0, 0, 0, 0.16)), var(--coral);
   border-radius: 3px;
@@ -73,12 +73,21 @@
 
 .cover-year {
   position: relative;
+  max-width: min(86%, 41vh);
   margin-top: 6px;
+}
+
+.cover .hand {
+  display: block;
+  max-width: 100%;
+  height: auto;
 }
 
 .cover-ring {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
@@ -88,6 +97,7 @@
   font-weight: 600;
   letter-spacing: 0.12em;
   color: var(--ink-soft);
+  text-align: center;
 }
 
 .cover-tape {
@@ -100,8 +110,9 @@
 }
 
 .cover-tape-b {
-  bottom: 26px;
-  right: 18px;
+  bottom: 18px;
+  right: -12px;
+  max-width: 18%;
 }
 
 /* 提交 */
@@ -180,8 +191,12 @@
 }
 
 .sticky-board.compact .sticky {
-  width: 108px;
-  height: 112px;
+  width: min(108px, calc((100% - 20px) / 3));
+  min-height: 112px;
+}
+
+.sticky-board.compact .sticky:only-child {
+  width: min(144px, 100%);
 }
 
 .sticky-board.compact .sticky-detail {
@@ -190,6 +205,7 @@
 
 .sticky-content {
   display: flex;
+  width: 100%;
   flex-direction: column;
   align-items: center;
   gap: 4px;
@@ -244,8 +260,16 @@
 .release-numbers {
   display: flex;
   justify-content: center;
-  gap: 22px;
-  flex-wrap: wrap;
+  max-width: 100%;
+  gap: min(4vw, 22px);
+}
+
+.release-numbers .written {
+  min-width: 0;
+}
+
+.release-numbers .written-unit {
+  font-size: min(4.2vw, 17px);
 }
 
 .release-cadence {
@@ -302,11 +326,17 @@
 
 .stars-numbers {
   display: flex;
+  max-width: 100%;
   align-items: flex-end;
-  gap: 8px;
+  gap: min(1.5vw, 8px);
+}
+
+.stars-numbers .written {
+  min-width: 0;
 }
 
 .stars-arrow {
+  flex: none;
   margin-bottom: 30px;
 }
 
@@ -345,9 +375,11 @@
 
 .name-tag {
   display: inline-block;
+  max-width: 100%;
   padding: 3px 8px;
   font-size: 11px;
   font-weight: 800;
+  overflow-wrap: anywhere;
   color: var(--sticky-ink);
   border-radius: 12px 4px 12px 4px;
   transform: rotate(var(--tilt));
@@ -426,13 +458,16 @@
 /* 纸箱上方留出箱盖翻开的空间 */
 .parcel {
   position: relative;
-  width: 260px;
-  height: 150px;
+  flex: none;
+  width: min(100%, 260px);
+  aspect-ratio: 260 / 150;
   margin: 92px auto 0;
 }
 
 .parcel-box {
   display: block;
+  width: 100%;
+  height: auto;
 }
 
 .parcel-label {
@@ -542,6 +577,7 @@
   font-weight: 600;
   color: var(--ink-soft);
   white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .market-top {
@@ -549,11 +585,105 @@
 }
 
 .market-top .sticky-label {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
   font-size: 11px;
+}
+
+@media (max-height: 680px) {
+  .cover {
+    gap: 2px;
+  }
+
+  .cover-logo {
+    width: 10vh;
+    height: auto;
+  }
+
+  .cover > .hand {
+    max-width: min(100%, 40vh);
+  }
+
+  .cover-motto {
+    margin-top: 4px;
+  }
+
+  .commit-total {
+    min-height: 0;
+  }
+
+  .commit-chart {
+    max-width: 284px;
+  }
+
+  .sticky-board.compact .sticky {
+    min-height: 100px;
+  }
+
+  .sky {
+    max-width: 270px;
+    margin-inline: auto;
+  }
+
+  .book-pages {
+    min-height: 230px;
+    padding: 10px 6px;
+  }
+
+  .book-names {
+    gap: 5px 4px;
+  }
+
+  .name-tag {
+    padding: 1px 5px;
+  }
+
+  .contrib-summary {
+    gap: 0;
+    margin-top: 10px;
+  }
+
+  .contrib-summary .lead {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  .page[data-scene='market'] .title br {
+    display: none;
+  }
+
+  .parcel {
+    width: min(100%, 164px);
+    margin-top: 36px;
+  }
+
+  .parcel-tape,
+  .parcel-tape-half {
+    top: 12px;
+  }
+
+  .parcel-label {
+    bottom: 22px;
+    white-space: nowrap;
+  }
+
+  .market-cards {
+    margin-top: 8px;
+  }
+
+  .market-card {
+    padding: 6px 3px;
+  }
+
+  .market-breakdown {
+    margin-top: 4px;
+  }
+
+  .market-top {
+    margin-top: 0;
+  }
+
+  .sticky-board.compact .sticky:only-child {
+    min-height: 78px;
+  }
 }
 
 /* 过渡页 */

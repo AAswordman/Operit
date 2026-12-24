@@ -23,7 +23,7 @@ export function tokensScene(user: UserReport, kicker: string): SceneSpec {
       const frame = sceneFrame(ctx, { kicker, title: '今年，你和 AI\n一共用掉了{{这么多}}', seed: 3101 });
       const card = el('div', 'scratch-card sketch-border');
       card.style.width = `${CARD_W}px`;
-      card.style.height = `${CARD_H}px`;
+      card.style.aspectRatio = `${CARD_W} / ${CARD_H}`;
       const total = written(compactCount(tokens.total), { size: 48, seed: 3102, ink: 'ink', unit: 'tokens' });
       const prize = el('div', 'scratch-prize', [total.el]);
       if (tokens.coverageStart !== null) {

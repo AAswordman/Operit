@@ -2,7 +2,7 @@ import type { SceneSpec } from '../deck/deck.ts';
 import { compactCount, groupDigits } from '../data/format.ts';
 import type { MarketType, ProjectReport } from '../data/types.ts';
 import { onDrag } from '../interact/drag.ts';
-import { EASE, play, popIn, shake } from '../motion/anim.ts';
+import { EASE, play, popIn, prefersReducedMotion, shake } from '../motion/anim.ts';
 import { burst } from '../motion/particles.ts';
 import { pen } from '../sketch/pen.ts';
 import { el, svgEl, svgRoot } from '../sketch/svg.ts';
@@ -110,6 +110,9 @@ export function marketScene(project: ProjectReport): SceneSpec {
         void play(flapLeft, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-104deg)' }], { duration: 700, delay: 120, easing: EASE.outBack });
         void play(flapRight, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(104deg)' }], { duration: 700, delay: 160, easing: EASE.outBack });
         await play(parcel, [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(6px) scale(.86)' }], { duration: 520, delay: 200, easing: EASE.out });
+        // 胶带飞出屏幕后移除，避免透明的碎片继续撑宽滚动区。
+        tapeLeft.remove();
+        tapeRight.remove();
         const tilts = [-3, 0, 3];
         for (const [index, item] of writers.entries()) {
           await popIn(item.card, 0, tilts[index]);
@@ -118,6 +121,7 @@ export function marketScene(project: ProjectReport): SceneSpec {
         void play(breakdown, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
         board.style.display = '';
         await Promise.all(Array.from(board.children).map((note, index) => popIn(note, index * 110, 0)));
+        board.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
         ctx.prompt('翻开人气榜', 'tap');
       };
 

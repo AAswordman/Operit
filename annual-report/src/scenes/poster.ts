@@ -117,6 +117,7 @@ export function posterScene(project: ProjectReport, user: UserReport, deck: Deck
         ], { duration: 620, easing: EASE.inOut });
         ctx.haptic('heavy');
         stampButton.style.display = 'none';
+        ctx.page.classList.add('is-stamped');
         poster.style.display = '';
         void shake(ctx.page, 5);
         const rect = poster.getBoundingClientRect();
@@ -143,6 +144,8 @@ export function posterScene(project: ProjectReport, user: UserReport, deck: Deck
         if (capturing) return;
         capturing = true;
         ctx.page.classList.add('is-capturing');
+        // 矮屏上操作按钮可能在正文下方，截图前先把海报移回可见区域。
+        poster.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         // 等两帧，确保按钮和提示已经从画面上消失再截图。
         await nextFrame();
         await nextFrame();

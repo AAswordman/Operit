@@ -24,7 +24,7 @@
 .title {
   display: block;
   margin-top: 10px;
-  font-size: 28px;
+  font-size: min(7.5vw, 28px);
   line-height: 1.3;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -35,10 +35,6 @@
 .art-text .ch {
   display: inline-block;
   transform: translateY(var(--y)) rotate(var(--r));
-}
-
-.art-line {
-  white-space: nowrap;
 }
 
 .marker {
@@ -52,7 +48,8 @@
 
 .stage {
   position: relative;
-  flex: 1;
+  /* 保留内容的自然高度，揭晓后新增的内容由正文滚动区承接。 */
+  flex: 1 0 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -79,6 +76,7 @@
 /* 手写数字 */
 .written {
   display: inline-flex;
+  max-width: 100%;
   align-items: flex-end;
   gap: 6px;
   line-height: 1;
@@ -86,9 +84,12 @@
 
 .written svg {
   display: block;
+  min-width: 0;
+  height: auto;
 }
 
 .written-unit {
+  flex: none;
   font-size: 17px;
   font-weight: 700;
   color: var(--ink-soft);
@@ -97,6 +98,7 @@
 }
 
 .written-prefix {
+  flex: none;
   font-size: 14px;
   font-weight: 700;
   color: var(--ink-soft);
@@ -157,8 +159,9 @@
 
 .sticky {
   position: relative;
+  display: grid;
   width: 140px;
-  height: 116px;
+  min-height: 116px;
   perspective: 900px;
   transform: rotate(var(--tilt));
   transition: transform 0.18s ease;
@@ -169,8 +172,9 @@
 }
 
 .sticky-inner {
-  position: absolute;
-  inset: 0;
+  /* 两面叠放在同一格，翻开后长标题和作者名可以撑高整排便利贴。 */
+  display: grid;
+  min-width: 0;
   transform-style: preserve-3d;
 }
 
@@ -179,8 +183,8 @@
 }
 
 .sticky-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -210,6 +214,7 @@
   font-size: 12px;
   font-weight: 700;
   opacity: 0.72;
+  overflow-wrap: anywhere;
 }
 
 .sticky-detail {
@@ -218,6 +223,22 @@
   line-height: 1.4;
   opacity: 0.8;
   overflow-wrap: anywhere;
+}
+
+@media (max-height: 680px) {
+  .scene-header {
+    margin-bottom: 8px;
+  }
+
+  .title {
+    margin-top: 4px;
+    font-size: min(7.5vw, 24px);
+    line-height: 1.2;
+  }
+
+  .sticky-face {
+    padding: 10px 5px 6px;
+  }
 }
 
 .sticky-yellow {

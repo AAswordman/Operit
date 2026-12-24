@@ -2,7 +2,7 @@ import type { SceneSpec } from '../deck/deck.ts';
 import { compactCount, daysBetween, groupDigits, localDate, pad2 } from '../data/format.ts';
 import type { DailyActivity, UserReport } from '../data/types.ts';
 import { onDrag } from '../interact/drag.ts';
-import { EASE, play, popIn, shake } from '../motion/anim.ts';
+import { EASE, play, popIn, prefersReducedMotion, shake } from '../motion/anim.ts';
 import { burst, inkColor } from '../motion/particles.ts';
 import { onTick } from '../motion/ticker.ts';
 import { createRandom } from '../sketch/random.ts';
@@ -58,7 +58,6 @@ export function calendarScene(user: UserReport, kicker: string): SceneSpec {
       canvas.width = Math.round(CANVAS_W * ratio);
       canvas.height = Math.round(CANVAS_H * ratio);
       canvas.style.width = `${CANVAS_W}px`;
-      canvas.style.height = `${CANVAS_H}px`;
       const context = canvas.getContext('2d');
       if (context === null) throw new Error('无法创建日历画布');
       const ctx2d = context;
@@ -198,6 +197,9 @@ export function calendarScene(user: UserReport, kicker: string): SceneSpec {
       const windowCells = cells.filter((cell) => cell.inWindow);
       const complete = async () => {
         completed = true;
+        // 涂完后让日历也能开始纵向滚动，点按仍用来查看单日数据。
+        stopPainting();
+        canvas.removeAttribute('data-gesture');
         ctx.haptic('success');
         // 剩下没涂到的格子按日期顺序快速补齐。
         const rest = windowCells.filter((cell) => !cell.painted);
@@ -220,13 +222,13 @@ export function calendarScene(user: UserReport, kicker: string): SceneSpec {
         void play(legend, [{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: 'ease-out' });
         board.style.display = '';
         await Promise.all(notes.map((note, index) => popIn(note, index * 110, 0)));
+        board.scrollIntoView({ block: 'nearest', behavior: prefersReducedMotion() ? 'instant' : 'smooth' });
         ctx.prompt('翻开便利贴，也可以点日历上的某一天', 'tap');
       };
 
       let painted = 0;
-      onDrag(canvas, {
+      const stopPainting = onDrag(canvas, {
         onMove(point) {
-          if (completed) return;
           const scale = CANVAS_W / canvas.getBoundingClientRect().width;
           const x = point.x * scale;
           const y = point.y * scale;
@@ -258,8 +260,15 @@ export function calendarScene(user: UserReport, kicker: string): SceneSpec {
         const detail = cell.day === undefined ? '这天没来' : `${groupDigits(cell.day.messages)} 句${cell.day.tokens > 0 ? ` · ${compactCount(cell.day.tokens)} tokens` : ''}`;
         tooltip.replaceChildren(el('strong', '', [`${date.month} 月 ${date.day} 日`]), el('span', '', [detail]));
         tooltip.style.display = '';
-        tooltip.style.left = `${((cell.x + CELL / 2) / CANVAS_W) * 100}%`;
-        tooltip.style.top = `${((cell.y - 4) / CANVAS_H) * 100}%`;
+        // 边缘格子的提示也要完整留在日历内，尤其是首列和末列。
+        const anchor = ((cell.x + CELL / 2) / CANVAS_W) * canvas.clientWidth;
+        const halfTip = tooltip.offsetWidth / 2;
+        tooltip.style.left = `${Math.max(halfTip, Math.min(anchor, canvas.clientWidth - halfTip))}px`;
+        const above = (cell.y - 4) / scale;
+        const viewportTop = ctx.viewport.getBoundingClientRect().top;
+        const below = rect.top + above - tooltip.offsetHeight < viewportTop;
+        const top = below ? (cell.y + CELL + 4) / scale + tooltip.offsetHeight : above;
+        tooltip.style.top = `${top}px`;
         ctx.haptic('tick');
         void play(tooltip, [{ opacity: 0, transform: 'translate(-50%, -90%) scale(.8)' }, { opacity: 1, transform: 'translate(-50%, -100%) scale(1)' }], { duration: 260, easing: EASE.outBack });
       });

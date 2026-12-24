@@ -30,7 +30,8 @@ export function coverScene(project: ProjectReport): SceneSpec {
       const motto = el('p', 'cover-motto', ['一本只属于这一年的手账']);
       const tapeA = tape(92, 24, -32, 5, 'cover-tape cover-tape-a');
       const tapeB = tape(80, 22, 28, 9, 'cover-tape cover-tape-b');
-      root.append(band, tapeA, tapeB, logo, eyebrow, brand.svg, heading.svg, yearWrap, motto);
+      ctx.page.prepend(band);
+      root.append(tapeA, tapeB, logo, eyebrow, brand.svg, heading.svg, yearWrap, motto);
       ctx.body.append(root);
 
       // 装饰按实际排版的位置摆放，避开文字。页面此时已挂进文档，可以测量。

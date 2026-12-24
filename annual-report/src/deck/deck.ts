@@ -8,6 +8,7 @@ export type Surface = 'paper' | 'night' | 'cover';
 
 export interface SceneContext {
   readonly page: HTMLElement;
+  readonly viewport: HTMLElement;
   readonly body: HTMLElement;
   readonly index: number;
   /** 本页数据已经全部揭晓，解锁"上滑继续"。 */
@@ -71,6 +72,18 @@ export class Deck {
   private readonly stack: HTMLElement;
   private readonly progress: HTMLElement;
   private readonly options: DeckOptions;
+  private readonly pageSize = new ResizeObserver((entries) => {
+    for (const { target } of entries) {
+      const scroll = target.closest<HTMLElement>('.page-scroll');
+      if (scroll === null) continue;
+      const body = scroll.firstElementChild;
+      if (!(body instanceof HTMLElement)) continue;
+      const scrollable = body.offsetHeight > scroll.clientHeight;
+      scroll.classList.toggle('is-scrollable', scrollable);
+      if (scrollable) scroll.tabIndex = 0;
+      else scroll.removeAttribute('tabindex');
+    }
+  });
   private pages: PageState[] = [];
   private current = 0;
   private busy = false;
@@ -171,6 +184,7 @@ export class Deck {
     const page = el('section', `page surface-${state.spec.surface}`);
     page.dataset.scene = state.spec.id;
     const body = el('div', 'page-body');
+    const scroll = el('div', 'page-scroll', [body]);
     const cue = el('footer', 'page-cue');
     const promptEl = el('div', 'cue-prompt');
     const nextEl = el('div', 'cue-next');
@@ -183,7 +197,7 @@ export class Deck {
     cue.append(promptEl, nextEl);
     const shade = el('div', 'page-shade');
     const underShadow = el('div', 'page-under-shadow');
-    page.append(body, cue, shade, underShadow);
+    page.append(scroll, cue, shade, underShadow);
     this.stack.append(page);
     state.element = page;
     state.promptEl = promptEl;
@@ -191,6 +205,7 @@ export class Deck {
     state.shadowEl = underShadow;
     const context: SceneContext = {
       page,
+      viewport: scroll,
       body,
       index,
       reveal: () => this.markRevealed(state),
@@ -202,6 +217,9 @@ export class Deck {
       goNext: () => this.next(),
     };
     state.handle = state.spec.build(context);
+    // 揭晓会增加正文高度，旋转屏幕也会改变可用空间，两者都要重新判断。
+    this.pageSize.observe(scroll);
+    this.pageSize.observe(body);
     return state;
   }
 
@@ -309,7 +327,8 @@ export class Deck {
     this.root.addEventListener('pointerdown', (event) => {
       if (this.busy || this.drag !== null) return;
       const target = event.target;
-      if (target instanceof Element && target.closest('[data-gesture="own"]') !== null) return;
+      // 超高页面的正文交给原生滚动，仍可从底部提示区域发起翻页。
+      if (target instanceof Element && target.closest('[data-gesture="own"], .page-scroll.is-scrollable') !== null) return;
       this.drag = {
         pointerId: event.pointerId,
         startX: event.clientX,
@@ -410,6 +429,7 @@ export class Deck {
 
   private bindKeys(): void {
     window.addEventListener('keydown', (event) => {
+      if (event.target instanceof Element && event.target.matches('.page-scroll.is-scrollable')) return;
       if (event.key === 'ArrowDown' || event.key === 'PageDown' || event.key === ' ') {
         event.preventDefault();
         this.next();

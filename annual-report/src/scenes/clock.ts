@@ -143,6 +143,8 @@ export function clockScene(user: UserReport, kicker: string): SceneSpec {
       };
       const complete = async () => {
         completed = true;
+        stopTurning();
+        dialWrap.removeAttribute('data-gesture');
         ctx.haptic('success');
         const target = (peak / 24) * 360;
         await play(hand, [{ transform: `rotate(${angleNow}deg)` }, { transform: `rotate(${target + 360 * Math.round((angleNow - target) / 360)}deg)` }], { duration: 700, easing: EASE.outBack });
@@ -162,9 +164,8 @@ export function clockScene(user: UserReport, kicker: string): SceneSpec {
         }
       };
 
-      onDrag(dialWrap, {
+      const stopTurning = onDrag(dialWrap, {
         onMove(point) {
-          if (completed) return;
           const box = dialWrap.getBoundingClientRect();
           const dx = point.x - box.width / 2;
           const dy = point.y - box.height / 2;

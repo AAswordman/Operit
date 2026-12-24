@@ -27,8 +27,6 @@ export function scratchCard(options: ScratchOptions): ScratchCard {
   const ratio = window.devicePixelRatio;
   canvas.width = Math.round(options.width * ratio);
   canvas.height = Math.round(options.height * ratio);
-  canvas.style.width = `${options.width}px`;
-  canvas.style.height = `${options.height}px`;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (ctx === null) throw new Error('无法创建刮刮乐画布');
   ctx.scale(ratio, ratio);
@@ -86,14 +84,13 @@ export function scratchCard(options: ScratchOptions): ScratchCard {
     return total === 0 ? 0 : cleared / total;
   };
 
-  const point = (event: PointerEvent) => {
-    const rect = canvas.getBoundingClientRect();
-    return { x: event.clientX - rect.left, y: event.clientY - rect.top };
-  };
-
   const scrape = (event: PointerEvent) => {
     if (done) return;
-    const current = point(event);
+    // 涂层在窄屏会缩小，擦除仍使用画布原始的逻辑坐标。
+    const current = {
+      x: (event.offsetX / canvas.clientWidth) * options.width,
+      y: (event.offsetY / canvas.clientHeight) * options.height,
+    };
     ctx.globalCompositeOperation = 'destination-out';
     ctx.lineWidth = brush;
     ctx.lineCap = 'round';
