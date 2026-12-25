@@ -97,6 +97,8 @@ internal class ToolPkgJsAiProviderService(
      */
     internal var mainHookRunnerOverride: ToolPkgMainHookRunner? = null
 
+    internal var basePayloadBuilderOverride: (suspend (Context?) -> JSONObject)? = null
+
     override suspend fun getModelsList(context: Context): Result<List<ModelOption>> {
         return runCatching {
             val decoded =
@@ -130,13 +132,31 @@ internal class ToolPkgJsAiProviderService(
     ): Stream<String> = com.ai.assistance.operit.util.stream.stream {
         var hasIntermediateTextChunk = false
         var hasLegacyUsage = false
+        val basePayload =
+            try {
+                buildBasePayload(context)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: com.ai.assistance.operit.core.auth.OAuthLoginRequired) {
+                onNonFatalError(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Sign in to this provider in model settings"
+                )
+                throw error
+            } catch (error: IllegalStateException) {
+                onNonFatalError(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "OAuth authentication failed"
+                )
+                throw error
+            }
         val decoded =
             invokeProviderFunction(
                 functionName = provider.sendMessageFunctionName,
                 functionSource = provider.sendMessageFunctionSource,
                 event = TOOLPKG_EVENT_AI_PROVIDER_SEND_MESSAGE,
                 eventPayload =
-                    buildBasePayload(context).apply {
+                    basePayload.apply {
                         put("chatHistory", JSONArray(chatHistory.map(::serializePromptTurn)))
                         put("modelParameters", JSONArray(modelParameters.map(::serializeModelParameter)))
                         put(
@@ -302,6 +322,7 @@ internal class ToolPkgJsAiProviderService(
     }
 
     private suspend fun buildBasePayload(context: Context?): JSONObject {
+        basePayloadBuilderOverride?.let { return it(context) }
         val payload = jsonObjectOf(
             "providerId" to provider.providerId,
             "providerDisplayName" to provider.displayName,
