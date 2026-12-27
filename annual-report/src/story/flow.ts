@@ -17,7 +17,13 @@ export interface Direction {
 }
 
 /** 滚动条是真正的时间轴。原生触屏和滚轮保留惯性，拖拽只补充桌面鼠标与横向观察。 */
-export function connectFlow(scroller: HTMLElement, distance: HTMLElement, world: World, direction: Direction) {
+export function connectFlow(
+  scroller: HTMLElement,
+  distance: HTMLElement,
+  world: World,
+  panel: HTMLDialogElement,
+  direction: Direction,
+) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const info: FrameInfo = { time: 0, position: 0, speed: 0, width: 0, height: 0, reduced: reduce.matches };
   let unit = 1;
@@ -57,6 +63,13 @@ export function connectFlow(scroller: HTMLElement, distance: HTMLElement, world:
   const tick = (now: number) => {
     raf = 0;
     if (suspended || document.hidden || !scroller.isConnected) return;
+    // 查阅详情期间保留背景这一帧。尺寸改变后重绘一次，避免让倒影和粒子一直占用 GPU。
+    if (panel.open) {
+      cancel();
+      if (dirty) draw();
+      dirty = false;
+      return;
+    }
     const elapsed = last === 0 ? 16 : now - last;
     // 运动时至多每屏幕刷新一次，画面停稳时限制到约 24 帧。减少动态效果时只响应输入。
     if (elapsed < 15 || (!dirty && elapsed < 39 && !trip && Math.abs(info.speed) < 0.035)) {
@@ -109,6 +122,10 @@ export function connectFlow(scroller: HTMLElement, distance: HTMLElement, world:
     invalidate();
   });
   observer.observe(scroller);
+  panel.addEventListener('close', () => {
+    last = 0;
+    invalidate();
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (raf) cancelAnimationFrame(raf);
@@ -165,12 +182,11 @@ export function connectFlow(scroller: HTMLElement, distance: HTMLElement, world:
     if (origin.axis === 'y' && e.pointerType === 'mouse') scroller.scrollTop = origin.scroll - dy;
     if (origin.axis === 'x') {
       const ax = ((e.clientX - origin.prevX) / info.width) * 4;
-      const ay = ((e.clientY - origin.prevY) / info.height) * 4;
       if (info.position > 4.3 && info.position < 6.3) {
         spin += ax;
         world.stars.turn(spin);
       }
-      if (info.position > 15.43 && info.position < 16.63) world.personal?.tree?.drag(ax, ay);
+      if (info.position > 15.43 && info.position < 16.63) world.personal?.tree?.drag(ax);
     }
     origin.prevX = e.clientX;
     origin.prevY = e.clientY;
@@ -191,7 +207,7 @@ export function connectFlow(scroller: HTMLElement, distance: HTMLElement, world:
     aimX = aimY = 0;
   });
   window.addEventListener('keydown', (e) => {
-    if (suspended || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (suspended || e.defaultPrevented || panel.open) return;
     if (e.target instanceof Element && e.target.closest('input,textarea,summary,button,select')) return;
     if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(limit);

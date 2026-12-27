@@ -77,13 +77,14 @@ function spline(i: number, col: number, t: number): number {
   return lerp(b[col], c[col], s * s * (3 - 2 * s)) + s * (1 - s) * ((1 - s) * tangent(a, b, c) - s * tangent(b, c, d));
 }
 
-export function shoot(camera: PerspectiveCamera, t: number, pointerX: number, pointerY: number) {
+export function shoot(camera: PerspectiveCamera, t: number, pointerX: number, pointerY: number, viewportHeight: number) {
   let i = 0;
   while (i < keys.length - 2 && t > keys[i + 1][0]) i++;
   const at = (col: number) => spline(i, col, t);
   const freedom = phase(t, 0.18, 0.86) * (1 - phase(t, 16, 17.8)) * (1 - band(t, 5.95, 6.35, 7.85, 8.42));
-  const pan = pointerX * freedom;
-  const tilt = pointerY * freedom;
+  const treeStill = 1 - band(t, 15.51, 15.92, 16.15, 16.58);
+  const pan = pointerX * freedom * treeStill;
+  const tilt = pointerY * freedom * treeStill;
   const fov = clamp(0.236 / camera.aspect, 0.5, 0.685);
   const wide = phase(camera.aspect, 0.86, 1.72);
   const closer = Math.max(
@@ -113,6 +114,15 @@ export function shoot(camera: PerspectiveCamera, t: number, pointerX: number, po
       band(t, 12.59, 12.94, 16.23, 16.81),
     );
   camera.projectionMatrix.elements[8] = -0.155 * framing;
+  // 短竖屏要给靠上的旁白和查看详情入口留出空间，镜头和点选共用调整后的投影。
+  const tight = (1 - phase(viewportHeight, 580, 826)) * (1 - phase(camera.aspect, 0.74, 1.12));
+  const drop = Math.max(
+    0.19 * band(t, 9.43, 9.9, 10.16, 10.56),
+    0.132 * band(t, 11.49, 11.86, 12.07, 12.33),
+    0.151 * band(t, 13.47, 13.95, 14.14, 14.54),
+    0.133 * band(t, 14.5, 14.92, 15.11, 15.39),
+  );
+  camera.projectionMatrix.elements[9] = drop * tight;
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   camera.updateMatrixWorld();
 }

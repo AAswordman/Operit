@@ -1,160 +1,72 @@
-import { lastDate, monthDay, releasesIn } from '../data/dates.ts';
-import { compactCount, daysBetween, localDate, localTime, pad2, percentText } from '../data/format.ts';
+import { lastDate, monthDay } from '../data/dates.ts';
+import { localDate, localTime, pad2, percentText } from '../data/format.ts';
 import { loadPersonalMarket } from '../data/load.ts';
 import type { ProjectReport, UserReport } from '../data/types.ts';
 import { el } from '../sketch/svg.ts';
 import type { World } from '../world/world.ts';
 import { ledger } from './ledger.ts';
-import { calendar, count, crossings, peakHour, stampDate, type Observations } from './numbers.ts';
-import { button, note, rows, sub, type Reader } from './reading.ts';
+import { clockChart, almanac } from './charts.ts';
+import { count, stampDate, type Observations } from './numbers.ts';
+import {
+  button,
+  link,
+  chapter,
+  note,
+  quote,
+  rank,
+  rows,
+  smallPrint,
+  stats,
+  sub,
+  segments,
+  type Reader,
+} from './reading.ts';
 
-function heatmap(data: number[][]) {
-  const chart = el('div', 'heatmap');
-  const names = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-  const readout = note('点按方格查阅时段');
-  const peak = Math.max(1, ...data.flat());
-  chart.append(el('span'));
-  for (let h = 0; h < 24; h++) chart.append(el('span', '', [h % 4 === 0 ? pad2(h) : '']));
-  data.forEach((hours, day) => {
-    chart.append(el('span', '', [names[day]]));
-    hours.forEach((n, h) => {
-      const text = `${names[day]} ${pad2(h)} 时 · ${count(n)} 次提交`;
-      const square = button(
-        '',
-        () => {
-          readout.textContent = text;
-        },
-        'heat',
-      );
-      square.setAttribute('aria-label', text);
-      square.style.setProperty('--value', String(n / peak));
-      chart.append(square);
+export function creations(user: UserReport) {
+  const { characterCards, workflows } = user.creations;
+  const total = characterCards + workflows;
+  const values = chapter(
+    sub('亲手创造', `合计 ${count(total)} 件`),
+    stats(['新角色卡', count(characterCards)], ['新工作流', count(workflows)]),
+  );
+  if (total > 0) {
+    const distribution = el('div', 'split');
+    const parts = [characterCards, workflows].map((n) => {
+      const item = el('i');
+      item.style.flexGrow = String(n);
+      return item;
     });
-  });
-  return el('div', '', [chart, readout]);
-}
-
-export function projectArchive(reader: Reader, p: ProjectReport, stars: Observations) {
-  const { commits, codeFrequency, market, contributors } = p;
-  const cutoff = monthDay(lastDate(p.window));
-  return {
-    commits() {
-      const monthly = rows(
-        commits.byMonth.slice(0, lastDate(p.window).month).map((n, i) => [`${i + 1} 月`, `${count(n)} 次`]),
-      );
-      reader.show(
-        '灯火里的代码',
-        note(`截至 ${cutoff}，主分支按作者时间统计的非合并提交。每盏窗灯代表一次提交。`),
-        rows([
-          ['新增代码行', count(codeFrequency.additions)],
-          ['删除代码行', count(codeFrequency.deletions)],
-          ['凌晨 0 至 5 时', `${count(commits.lateNight)} 次`],
-          ['最忙的一天', `${monthDay(localDate(commits.busiestDay.date))} · ${commits.busiestDay.count} 次`],
-        ]),
-        sub('星期与小时 · 北京时间'),
-        heatmap(commits.weekdayHour),
-        sub('月度分布'),
-        monthly,
-      );
-    },
-    releases() {
-      const list = releasesIn(p, p.window);
-      const days = daysBetween(localDate(p.window.start), lastDate(p.window)) + 1;
-      const n = list.length + p.releases.patchCount;
-      const copy = n > 0 ? `统计期内，平均每 ${(days / n).toFixed(1)} 天发布一次更新。` : '统计期内还没有发布记录。';
-      reader.show(
-        '一座拱门，一个版本',
-        note(copy),
-        sub('正式版 · 北京时间'),
-        rows(list.map((r) => [r.tag, monthDay(r.date)])),
-        sub(`补丁版本 · ${count(p.releases.patchCount)} 个`),
-        rows(p.releases.patchByMonth.flatMap((v, i): [string, string][] => (v > 0 ? [[`${i + 1} 月`, `${v} 个`]] : []))),
-      );
-    },
-    authors() {
-      const names = el('div', 'byline');
-      contributors.logins.forEach((name) => names.append(el('span', '', [`@${name}`])));
-      reader.show(
-        '共同署名',
-        note(`${contributors.total} 位贡献者，按账号字母顺序排列。${contributors.newcomers.length} 位在今年第一次提交。`),
-        names,
-        rows([
-          ['合并 PR', count(p.pullRequests.merged)],
-          ['新建 Issue', count(p.issues.opened)],
-          ['关闭 Issue', count(p.issues.closed)],
-        ]),
-        note(
-          `新贡献者中有 ${stars.firstFans} 位，在首次提交日期之前就点亮了星标。只比较本次快照里的留存星标，同日不计。`,
-        ),
-      );
-    },
-    market() {
-      const breakdown = market.newEntries;
-      const originals = Object.values(market.originals).reduce((sum, v) => sum + v, 0);
-      const popular = market.topEntries.map(
-        (entry) => [`${entry.title} · @${entry.author}`, `${count(entry.downloads)} 次`] satisfies [string, string],
-      );
-      reader.show(
-        '沿岸集市',
-        note(
-          `截至 ${cutoff}，${count(market.publishers)} 位发布者的公开作品累计获得 ${count(market.downloads)} 次下载。`,
-        ),
-        rows([
-          ['本年新增发布者', count(market.newPublishers)],
-          ['新上架原创条目', count(originals)],
-        ]),
-        sub('本年上架'),
-        rows([
-          ['脚本', count(breakdown.script)],
-          ['工具包', count(breakdown.package)],
-          ['Skill', count(breakdown.skill)],
-          ['MCP', count(breakdown.mcp)],
-        ]),
-        sub('新上架作品中的下载前三'),
-        rows(popular),
-      );
-    },
-    stars() {
-      const peak = stars.peak;
-      const events: HTMLElement[] = [
-        note(
-          `截至 ${cutoff} 仍保留的星标。年初 ${count(p.stars.atStart)} 颗，期内新增 ${count(p.stars.atEnd - p.stars.atStart)} 颗。`,
-        ),
-      ];
-      if (stars.streak > 0)
-        events.push(
-          sub(`最长连续 ${stars.streak} 天，每天都有新星`),
-          note(`${monthDay(peak.date)} 最多，一天点亮了 ${peak.value} 颗。`),
-        );
-      if (stars.milestone > p.stars.atStart) {
-        const day = stars.history.find((item) => item.total >= stars.milestone);
-        if (day) events.push(note(`按留存名单排序，第 ${count(stars.milestone)} 颗星在 ${monthDay(day.date)} 亮起。`));
-      }
-      reader.show(
-        '星光档案',
-        ...events,
-        rows(stars.months.map((m, i) => [`${i + 1} 月`, `+${count(m.to - m.from)} · 累计 ${count(m.to)}`])),
-      );
-    },
-  };
+    distribution.append(...parts);
+    values.append(
+      distribution,
+      smallPrint(
+        `角色卡占 ${percentText(characterCards, total)}，工作流占 ${percentText(workflows, total)}。按今年创建的记录统计。`,
+        'layers',
+      ),
+    );
+  }
+  return values;
 }
 
 export function personalArchive(reader: Reader, p: ProjectReport, user: UserReport, stars: Observations, world: World) {
-  const { conversation, messages, tokens, hours, tools, aiWork, creations } = user;
-  const series = calendar(user);
-  const meeting = crossings(p, user);
-  const localMarket = el('div', '');
+  const { conversation, messages, tokens, tools, aiWork } = user;
+  const personal = world.personal;
+  if (personal === null) throw new Error('个人篇尚未装入');
+  const dial = personal.meeting;
+  const meeting = dial.entries;
+  const localMarket = el('div', 'personal-market');
   const ask = async () => {
     localMarket.replaceChildren(note('正在读取公开作品…'));
     try {
       const m = await loadPersonalMarket();
+      const titles = el(
+        'ul',
+        'works',
+        m.titles.map((s) => el('li', '', [s])),
+      );
       localMarket.replaceChildren(
-        rows([
-          ['发布作品', count(m.entries)],
-          ['累计下载', count(m.downloads)],
-          ['收到喜欢', count(m.likes)],
-        ]),
-        note(m.titles.join('、')),
+        stats(['发布作品', count(m.entries)], ['累计下载', count(m.downloads)], ['收到喜欢', count(m.likes)]),
+        titles,
       );
     } catch (error) {
       console.error('[annual-report] 市场请求失败', error);
@@ -164,207 +76,362 @@ export function personalArchive(reader: Reader, p: ProjectReport, user: UserRepo
       );
     }
   };
-  localMarket.append(button('联网查询我的公开作品', () => void ask()));
-  return {
-    time() {
-      const peak = peakHour(hours.byHour);
-      const chart = el('div', 'hour-meter');
-      const label = note('');
-      const select = (i: number) => {
-        label.textContent = `${pad2(i)}:00 – ${pad2(i)}:59 · ${count(hours.byHour[i])} 条 · ${percentText(hours.byHour[i], messages.user)}`;
-        Array.from(chart.children).forEach((b, k) => b.setAttribute('aria-pressed', String(i === k)));
-      };
-      hours.byHour.forEach((n, i) => {
-        const b = button('', () => select(i), 'hour');
-        b.setAttribute('aria-label', `${i} 时 ${n} 条`);
-        const bar = el('i');
-        bar.style.height = `${(n / Math.max(...hours.byHour)) * 100}%`;
-        b.append(bar);
-        chart.append(b);
-      });
-      select(peak.hour);
-      const content: HTMLElement[] = [note('每一格是一小时，按本地时间从零点排到深夜。'), chart, label];
-      if (hours.latestNight !== null) {
-        const { hour, minute } = localTime(hours.latestNight);
-        content.push(
-          note(
-            `在凌晨 0 至 5 时的消息里，最晚的一条落在 ${monthDay(localDate(hours.latestNight))} ${pad2(hour)}:${pad2(minute)}。`,
-          ),
-        );
-      }
-      reader.show('昼夜刻度', ...content);
-    },
-    calendar() {
-      const track = el('div', 'year-dots');
-      const selected = note('');
-      const cursor = el('input', 'day-cursor');
-      cursor.type = 'range';
-      cursor.setAttribute('aria-label', '回看日期');
-      cursor.min = '0';
-      cursor.max = String(series.days.length - 1);
-      const max = Math.max(1, ...series.days.map((d) => d.messages));
-      const focus = (i: number) => {
-        const day = series.days[i];
-        cursor.value = String(i);
-        selected.textContent =
-          `${monthDay(day.date)}  ·  ${count(day.messages)} 条消息` +
-          (day.tokens > 0 ? `  ·  ${compactCount(day.tokens)} Token` : '');
-        cursor.setAttribute('aria-valuetext', selected.textContent);
-        Array.from(track.children).forEach((b, k) => b.classList.toggle('picked', i === k));
-      };
-      series.days.forEach((d, i) => {
-        const b = button('', () => focus(i), 'day-dot');
-        b.tabIndex = -1;
-        b.setAttribute('aria-label', monthDay(d.date));
-        b.style.setProperty('--value', String(Math.sqrt(d.messages / max)));
-        track.append(b);
-      });
-      cursor.addEventListener('input', () => focus(cursor.valueAsNumber));
-      focus(series.peak);
-      const jump = el('div', 'inline-actions', [button('最热闹的一天', () => focus(series.peak))]);
-      const contents: HTMLElement[] = [
-        note('每格一天。点亮的格子记录你发出的消息。'),
-        track,
-        selected,
-        cursor,
-        jump,
-        note(
-          '山脊上的灯对应有对话的日子，灯的大小取决于当天的消息量。山势取当天和前后各两天的加权平均，离当天越近，权重越高。',
-        ),
-      ];
-      if (series.pause > 0) {
-        jump.append(button('重逢的日子', () => focus(series.reunion)));
-        contents.push(
-          note(
-            `最长的一次停顿，隔了 ${series.pause} 个没有消息的日子。${monthDay(series.days[series.reunion].date)}，你又来了。`,
-          ),
-        );
-      }
-      const streak = user.activity.longestStreak;
-      if (streak !== null)
-        contents.push(
-          note(
-            `${monthDay(localDate(streak.start))} 至 ${monthDay(localDate(streak.end))}，连续对话 ${streak.days} 天。`,
-          ),
-        );
-      reader.show('日历中的你', ...contents);
-    },
-    words() {
-      const sections: HTMLElement[] = [];
-      if (user.firstMessage !== null)
-        sections.push(
-          sub(`第一句话 · ${stampDate(localDate(user.firstMessage.at))}`),
-          note(user.firstMessage.text),
-          note(`「${user.firstMessage.chatTitle}」`),
-        );
-      if (conversation !== null) {
-        sections.push(
-          sub('文字里的回声'),
-          rows([
-            ['文字消息', count(conversation.textMessages)],
-            ['字符', count(conversation.characters)],
-            ['平均每条', `${count(conversation.characters / conversation.textMessages)} 个字符`],
-            ['最长的一条', `${count(conversation.longest)} 个字符`],
-            [
-              '带有问号',
-              `${count(conversation.questions)} 条 · ${percentText(conversation.questions, conversation.textMessages)}`,
-            ],
-          ]),
-        );
-        if (conversation.phrases.length)
-          sections.push(
-            sub('反复出现的短句'),
-            rows(conversation.phrases.map((phrase) => [phrase.text, `${count(phrase.count)} 次`])),
-          );
-        sections.push(note('文字分析在本机进行，去除了附件和引用，并剔除可识别的分支继承消息。'));
+  localMarket.append(link('联网查询我的公开作品', () => void ask()));
+  function letter() {
+    const m = user.firstMessage;
+    if (m === null) return;
+    const date = localDate(m.at),
+      t = localTime(m.at);
+    const page = el('section', 'first-letter', [
+      el('div', 'salutation', [
+        el('span', '', ['Operit']),
+        el('time', '', [`${stampDate(date)}   ${pad2(t.hour)}:${pad2(t.minute)}`]),
+      ]),
+      el('blockquote', '', [m.text]),
+      el('footer', '', [el('small', '', [m.chatTitle]), el('strong', '', ['初见'])]),
+    ]);
+    reader.show(
+      {
+        motif: 'letter',
+        title: '第一封信',
+        value: `${pad2(date.month)}.${pad2(date.day)}`,
+        unit: '今年的第一句',
+        series: [],
+      },
+      page,
+      smallPrint('这段内容只在本机展示，不印在分享海报上。', 'lock'),
+      link('翻到对话回声', words),
+    );
+  }
+  function words() {
+    const sections: HTMLElement[] = [];
+    if (conversation !== null) {
+      const m = conversation;
+      const phrases = el('ol', 'phrases');
+      for (const phrase of m.phrases) {
+        const term = el('li', 'phrase', [
+          el('strong', '', [`「${phrase.text}」`]),
+          el('span', '', [`${count(phrase.count)} 次`]),
+        ]);
+        const size = (100 * phrase.count) / Math.max(1, ...m.phrases.map((p) => p.count));
+        term.style.setProperty('--fraction', size + '%');
+        phrases.append(term);
       }
       sections.push(
-        sub('对话记录'),
+        stats(
+          ['文字消息', count(m.textMessages)],
+          ['平均字数', m.textMessages > 0 ? count(m.characters / m.textMessages) : '—'],
+          ['最长一条', count(m.longest)],
+        ),
+      );
+      if (m.phrases.length) sections.push(chapter(sub('常说的几句话', '重复次数'), phrases));
+      sections.push(
+        chapter(
+          sub('提问的痕迹', `占文字消息 ${percentText(m.questions, m.textMessages)}`),
+          note(`你发出的 ${count(m.textMessages)} 条文字消息里，有 ${count(m.questions)} 条带着问号。`),
+        ),
+      );
+    }
+    const total = messages.user + messages.ai;
+    const split = el('div', 'split');
+    const left = el('i'),
+      right = el('i');
+    left.style.flexGrow = String(messages.user);
+    right.style.flexGrow = String(messages.ai);
+    split.append(left, right);
+    sections.push(
+      chapter(
+        sub('对话往来', `共 ${count(total)} 条消息`),
+        split,
+        stats(['你发出的', count(messages.user)], ['AI 回复', count(messages.ai)]),
         rows([
           ['新对话', count(messages.chatsCreated)],
-          ['你发出的消息', count(messages.user)],
-          ['AI 消息', count(messages.ai)],
           ['重新生成', count(messages.regenerations)],
           ['收藏', count(messages.favorites)],
         ]),
+      ),
+    );
+    if (user.longestChat)
+      sections.push(quote(user.longestChat.title, `消息最多的对话 · ${count(user.longestChat.messages)} 条消息`));
+    if (user.topCharacter)
+      sections.push(
+        quote(
+          user.topCharacter.name,
+          `常聊角色 · ${count(user.topCharacter.chats)} 段对话 · ${count(user.topCharacter.messages)} 条消息`,
+        ),
       );
-      if (user.longestChat)
-        sections.push(note(`消息最多的对话「${user.longestChat.title}」有 ${count(user.longestChat.messages)} 条消息。`));
-      if (user.topCharacter)
+    if (conversation !== null)
+      sections.push(smallPrint('文字分析在本机完成，剔除了附件、引用和可识别的分支继承消息。', 'lock'));
+    if (user.firstMessage !== null) sections.push(link('再读第一封信', letter));
+    reader.show(
+      {
+        motif: 'echo',
+        title: '对话回声',
+        value: count(conversation === null ? messages.user : conversation.characters),
+        unit: conversation === null ? '条发出消息' : '个字符',
+        series: [messages.user, messages.ai],
+      },
+      ...sections,
+    );
+  }
+  function models() {
+    const data = tokens.topModels;
+    const byVolume = data.some((m) => m.tokens > 0);
+    const sections: HTMLElement[] = [];
+    const list = el('div', 'model-list');
+    const totalByModel = data.reduce((n, m) => n + m.tokens, 0);
+    const countByModel = data.reduce((n, m) => n + m.requests, 0);
+    function compare(calls: boolean) {
+      const unit = calls ? '次调用' : 'Token';
+      const total = calls ? tokens.requests : tokens.total;
+      const active = total - (calls ? countByModel : totalByModel);
+      const values = data.map((m) => ({
+        title: m.model,
+        value: calls ? m.requests : m.tokens,
+        display: percentText(calls ? m.requests : m.tokens, total),
+        label: calls
+          ? `${count(m.requests)} 次调用`
+          : m.tokens
+            ? `${count(m.tokens)} Token · ${count(m.requests)} 次调用`
+            : '用量未记录',
+      }));
+      list.replaceChildren(
+        rank(
+          values.sort((a, b) => b.value - a.value),
+          total,
+        ),
+      );
+      if (active > 0) list.append(rows([['其他模型', `${count(active)} ${unit}`]]));
+    }
+    compare(!byVolume);
+    const models = chapter(sub('模型占比', byVolume ? '按已知用量入选' : '按调用次数'));
+    if (byVolume) models.append(segments(['按用量', '按调用'], (i) => compare(i === 1)));
+    models.append(list);
+    sections.push(models);
+    if (byVolume && data.length > 1) {
+      const lead = data[0];
+      const fraction = lead.requests / tokens.requests;
+      const part = lead.tokens / tokens.total;
+      const comparison = part > fraction ? '每次调用平均用量高于整体。' : '每次调用平均用量低于整体。';
+      if (!tokens.incomplete && Math.abs(part - fraction) > 0.01)
         sections.push(
-          note(
-            `和「${user.topCharacter.name}」的 ${count(user.topCharacter.chats)} 段对话，留下了 ${count(user.topCharacter.messages)} 条消息。`,
+          quote(
+            lead.model,
+            `占已知 Token 的 ${percentText(part, 1)}，占总调用的 ${percentText(fraction, 1)}。${comparison}`,
           ),
         );
-      reader.show('本地对话分析', ...sections);
-    },
-    tokens() {
-      const lines: HTMLElement[] = [
-        ledger(user, (index) => {
-          if (index === null) world.personal?.tokens?.reset();
-          else world.personal?.tokens?.select(index);
-        }),
-      ];
-      if (tokens.topModels.length) {
-        lines.push(
-          sub('模型 · 按已知用量排序'),
-          rows(
-            tokens.topModels.map((model) => [
-              model.model,
-              `${count(model.requests)} 次` +
-                (model.tokens > 0
-                  ? ` · ${compactCount(model.tokens)} Token · ${percentText(model.tokens, tokens.total)}`
-                  : ''),
-            ]),
-          ),
-        );
+    }
+    if (tokens.incomplete)
+      sections.push(
+        smallPrint(
+          byVolume
+            ? '部分调用没有用量记录，Token 占比仅按已知用量计算。'
+            : '没有可统计的 Token 记录，图中显示的是模型调用次数占比。',
+        ),
+      );
+    sections.push(link('查看逐月用量', usage));
+    reader.show(
+      {
+        motif: 'planets',
+        title: '同行的模型',
+        value: byVolume ? percentText(data[0].tokens, tokens.total) : count(tokens.requests),
+        unit: byVolume ? '首位模型用量占比' : '次模型调用',
+        series: data.map((m) => (byVolume ? m.tokens : m.requests)),
+      },
+      ...sections,
+    );
+  }
+  function resetUsage() {
+    world.personal?.tokens?.reset();
+  }
+  function usage() {
+    const content: HTMLElement[] = [
+      ledger(user, (index) => {
+        if (index === null) world.personal?.tokens?.reset();
+        else world.personal?.tokens?.select(index);
+      }),
+    ];
+    if (tokens.topModels.length) content.push(link('查看各模型用量', models));
+    reader.panel.addEventListener('close', resetUsage, { once: true });
+    const measured = tokens.total > 0,
+      split = tokens.cacheRate !== null && !tokens.incomplete;
+    const series = measured
+      ? split
+        ? [tokens.input - tokens.cachedInput, tokens.cachedInput, tokens.output]
+        : [tokens.input, 0, tokens.output]
+      : [tokens.requests];
+    const active = tokens.monthDetails.filter((m) => m.requests > 0).length;
+    reader.show({ motif: 'stream', title: '用量手账', value: count(active), unit: '个月有模型调用', series }, ...content);
+  }
+  function work() {
+    const top = tools.top;
+    const sections: HTMLElement[] = [];
+    if (top.length) {
+      const rest = tools.total - top.reduce((n, t) => n + t.count, 0);
+      const bar = el('div', 'tool-stack');
+      const history = top.map((t) => t.count);
+      if (rest > 0) history.push(rest);
+      for (const n of history) {
+        const part = el('i');
+        part.style.flexGrow = String(n);
+        bar.append(part);
       }
-      reader.panel.addEventListener('close', () => world.personal?.tokens?.reset(), { once: true });
-      reader.show('用量手账', ...lines);
-    },
-    work() {
-      const content: HTMLElement[] = [
-        rows([
-          ['工具调用', count(tools.total)],
-          ['新记忆', count(creations.memories)],
-          ['新角色卡', count(creations.characterCards)],
-          ['新工作流', count(creations.workflows)],
-        ]),
-      ];
-      if (tools.top.length > 0)
-        content.push(
-          sub('最常用的工具'),
-          rows(tools.top.map((tool) => [tool.name, `${count(tool.count)} 次 · ${percentText(tool.count, tools.total)}`])),
+      const list = rank(
+        top.map((t) => ({
+          title: t.name,
+          label: `${count(t.count)} 次`,
+          display: percentText(t.count, tools.total),
+          value: t.count,
+        })),
+        tools.total,
+      );
+      sections.push(chapter(sub('常用工具', '占全部调用的比例'), bar, list));
+      if (rest > 0) sections.push(rows([['其余工具合计', `${count(rest)} 次`]]));
+    }
+    if (aiWork.durationMs > 0) sections.push(link('AI 时间记录', hourglass));
+    reader.show(
+      { motif: 'tools', title: '工具协作', value: count(tools.total), unit: '次调用', series: top.map((t) => t.count) },
+      ...sections,
+    );
+  }
+  function hourglass() {
+    const seconds = aiWork.durationMs / 1000;
+    const hours = Math.floor(seconds / 3600),
+      minutes = Math.floor(seconds / 60) % 60;
+    const portions = [
+      ['小时', hours],
+      ['分钟', minutes],
+      ['秒', Math.floor(seconds) % 60],
+    ] as const;
+    const time = el(
+      'div',
+      'timepieces',
+      portions.map(([unit, n]) => el('div', '', [el('strong', '', [pad2(n)]), el('span', '', [unit])])),
+    );
+    const content = [
+      chapter(
+        sub('等待与输出的总时长'),
+        time,
+        smallPrint('耗时按每次等待和输出累计，包含重新生成的版本。显示到整秒。', 'clock'),
+      ),
+    ];
+    const records: [string, string][] = [];
+    if (aiWork.coverageStart !== null) records.push(['开始记录', stampDate(localDate(aiWork.coverageStart))]);
+    if (aiWork.longestReplyTokens > 0) records.push(['最长单次回复', `${count(aiWork.longestReplyTokens)} Token`]);
+    if (records.length) content.push(chapter(sub('记录范围'), rows(records)));
+    if (tools.total) content.push(link('查看工具协作', work));
+    reader.show(
+      {
+        motif: 'sand',
+        title: '沙漏里的时间',
+        value: seconds < 60 ? '不到 1' : count(hours > 0 ? hours : minutes),
+        unit: hours > 0 ? '小时' : '分钟',
+        series: [],
+      },
+      ...content,
+    );
+  }
+  function sameDay() {
+    const sections: HTMLElement[] = [];
+    if (meeting.length) {
+      const list = el('ol', 'chronicle');
+      for (const [i, d] of meeting.entries()) {
+        const readDay = button(
+          '',
+          () => {
+            dial.index = i;
+            reader.panel.close();
+          },
+          'read-day',
         );
-      if (aiWork.durationMs > 0)
-        content.push(note(`AI 等待与输出耗时共 ${count(aiWork.durationMs / 1000)} 秒，包含重新生成的版本。`));
-      if (aiWork.coverageStart !== null)
-        content.push(note(`耗时记录始于 ${monthDay(localDate(aiWork.coverageStart))}。`));
-      if (aiWork.longestReplyTokens > 0)
-        content.push(note(`最长的一次回复写下 ${count(aiWork.longestReplyTokens)} 个 Token。`));
-      reader.show('这一年的协作', ...content);
-    },
-    sameDay() {
-      const sections: HTMLElement[] = [];
-      if (meeting.length)
-        sections.push(
-          sub('你发消息的那天，Operit 发布了正式版'),
-          rows(meeting.map((d) => [monthDay(d.date), `${d.tags.join('、')} · ${count(d.messages)} 条消息`])),
-          note('发布时间按本机时区换算。同日发布多个版本计作一天。'),
+        readDay.append(
+          el('time', '', [monthDay(d.date)]),
+          el('strong', '', [d.tags.join('、')]),
+          el('small', '', [`${count(d.messages)} 条消息`]),
         );
-      if (user.github !== null) {
-        const login = user.github.login;
-        const me = stars.identity(login);
-        sections.push(sub(`@${login}`));
-        if (me !== null) {
-          sections.push(note(`${stampDate(me.date)}，你点亮了快照中的第 ${count(me.rank)} 颗星。`));
-          if (me.peers > 0) sections.push(note(`同一天，还有 ${count(me.peers)} 人点亮了星星。`));
-        } else sections.push(note(`截至 ${monthDay(lastDate(p.window))}，项目星标快照中没有你的名字。`));
-        if (p.contributors.logins.some((name) => name.toLowerCase() === login.toLowerCase()))
-          sections.push(note(`今年的 ${p.contributors.total} 位贡献者里也有你。`));
-        sections.push(localMarket);
+        if (i === dial.index) readDay.setAttribute('aria-current', 'date');
+        list.append(el('li', 'release-entry', [readDay]));
       }
-      reader.show('我们的交汇', ...sections);
+      sections.push(
+        chapter(
+          sub('对话与发布同日', '点日期回到年轮'),
+          list,
+          smallPrint('按设备时区换算正式版发布时间，同一日的多个版本合并计算。', 'calendar'),
+        ),
+      );
+    }
+    if (user.github !== null) {
+      const login = user.github.login;
+      const me = stars.identity(login);
+      const membership = chapter(sub('你的 GitHub 星标'), el('strong', 'handle', ['@' + login]));
+      if (me !== null) {
+        membership.append(note(`${stampDate(me.date)}，你点亮了快照中的第 ${count(me.rank)} 颗星。`));
+        if (me.peers > 0) membership.append(note(`同一天，还有 ${count(me.peers)} 人点亮了星星。`));
+      } else membership.append(note(`截至 ${monthDay(lastDate(p.window))}，快照中没有你的星标。`));
+      if (p.contributors.logins.some((name) => name.toLowerCase() === login.toLowerCase()))
+        membership.append(note(`今年的 ${p.contributors.total} 位贡献者中也有你。`));
+      sections.push(membership, chapter(sub('我发布的作品'), localMarket));
+    }
+    reader.show(
+      {
+        motif: 'meeting',
+        title: '我们的交汇',
+        value: count(meeting.length),
+        unit: '个交汇日',
+        series: meeting.map((m) => m.messages),
+      },
+      ...sections,
+    );
+    const active = reader.panel.querySelector<HTMLElement>('[aria-current="date"]');
+    if (active !== null) reader.reveal(active);
+  }
+  return {
+    calendar() {
+      const calendar = almanac(user, reader.top);
+      reader.show(
+        {
+          motif: 'hills',
+          title: '对话日历',
+          value: count(user.activity.activeDays),
+          unit: '天有对话',
+          series: calendar.series,
+        },
+        ...calendar.sections,
+      );
     },
+    time() {
+      const diary = personal.diaryWorld;
+      if (diary === null) throw new Error('昼夜表盘尚未装入');
+      const { sections, peak } = clockChart(user, diary.selected, (index) => diary.choose(index));
+      reader.show(
+        {
+          motif: 'dial',
+          title: '昼夜刻度',
+          value: `${pad2(peak.hour)}:00`,
+          unit: '最常开口的时段',
+          series: user.hours.byHour,
+        },
+        ...sections,
+      );
+    },
+    create() {
+      reader.show(
+        {
+          motif: 'craft',
+          title: '我的创作',
+          value: count(user.creations.characterCards + user.creations.workflows),
+          unit: '件创作',
+          series: [user.creations.characterCards, user.creations.workflows],
+        },
+        creations(user),
+      );
+    },
+    letter,
+    words,
+    tokens: usage,
+    models,
+    work,
+    hourglass,
+    sameDay,
   };
 }

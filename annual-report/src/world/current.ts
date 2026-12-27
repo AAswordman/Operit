@@ -202,8 +202,13 @@ export function diary(scene: Scene, u: Uniforms, user: UserReport) {
   const peak = peakHour(hours).hour;
   const { dial, pointer, open } = clockDial(u, hours, peak);
   scene.add(mountain, dial);
+  let selected = peak;
   return {
+    get selected() {
+      return selected;
+    },
     choose(hour: number) {
+      selected = hour;
       pointer.rotation.z = (-hour * TAU) / 24;
     },
     hourAt(x: number, y: number, w: number, h: number, camera: PerspectiveCamera) {

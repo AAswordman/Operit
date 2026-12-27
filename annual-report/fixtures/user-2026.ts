@@ -186,6 +186,80 @@ export const userReport: UserReport = {
   creations: { memories: memoryMap.stars.length, characterCards: 6, workflows: 9 },
 };
 
+// 只模拟画幅与节点密度，不使用设备上的记忆标题、日期或关系。
+function withMemories(n: number, pairs: number[][]): UserReport {
+  const stars = Array.from({ length: n }, (_, i) => ({
+    title: i === 0 ? '在旧相册里找回那次沿着海岸线的旅行计划' : memoryMap.stars[i % memoryMap.stars.length].title,
+    date: `2026-${pad(1 + Math.floor((i * 12) / n))}-${pad(1 + ((i * 7) % 23))}`,
+    neighbors: 0,
+  }));
+  const edges = pairs.map(([a, b]) => {
+    const from = Math.min(a, b),
+      to = Math.max(a, b);
+    stars[from].neighbors++;
+    stars[to].neighbors++;
+    return { from, to };
+  });
+  return {
+    ...userReport,
+    creations: { ...userReport.creations, memories: n },
+    memoryMap: { stars, edges, totalLinks: edges.length },
+  };
+}
+
+export const sparseReport = withMemories(7, [
+  [0, 1],
+  [0, 2],
+  [0, 3],
+  [4, 5],
+]);
+export const singleReport = withMemories(1, []);
+export const denseReport = withMemories(
+  160,
+  Array.from({ length: 160 }, (_, i) => [
+    [i, (i + 1) % 160],
+    [i, (i + 16) % 160],
+  ]).flat(),
+);
+
+// 星图只包含 160 条。图外 40 条中有一条和首条相连。
+export const limitedReport: UserReport = {
+  ...denseReport,
+  creations: { ...denseReport.creations, memories: 200 },
+  memoryMap: {
+    ...denseReport.memoryMap,
+    stars: denseReport.memoryMap.stars.map((star, i) => ({ ...star, neighbors: star.neighbors + Number(i === 0) })),
+    totalLinks: denseReport.memoryMap.totalLinks + 1,
+  },
+};
+
+// 同一天的多条长标题与无记忆的创作者，分别检查日期辨识和独立的创作入口。
+export const journalReport: UserReport = {
+  ...sparseReport,
+  memoryMap: {
+    ...sparseReport.memoryMap,
+    stars: sparseReport.memoryMap.stars.map((s, i) => ({
+      ...s,
+      date: '2026-12-17',
+      title: [
+        '事件：把散落在旧相册里的海岸旅行路线整理成下一次出发前能用的清单',
+        '事件：核对最终的路线图与返程时间',
+        '偏好：在海边找人少的地方看日落',
+        '计划：把几天的照片装订成小册子',
+        '整理访谈记录',
+        '准备论文答辩',
+        '读完一本小说',
+      ][i],
+    })),
+  },
+};
+
+export const creatorReport: UserReport = {
+  ...userReport,
+  creations: { memories: 0, characterCards: 6, workflows: 9 },
+  memoryMap: { stars: [], edges: [], totalLinks: 0 },
+};
+
 export const guestUserReport: UserReport = { ...userReport, github: null };
 
 export const emptyUserReport: UserReport = {

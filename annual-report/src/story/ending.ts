@@ -7,7 +7,7 @@ import type { Imprint } from '../world/atlas.ts';
 import type { World } from '../world/world.ts';
 import type { Flow } from './flow.ts';
 import { calendar, peakHour } from './numbers.ts';
-import { button, note, type Reader } from './reading.ts';
+import { button, chapter, sub, smallPrint, type Reader } from './reading.ts';
 
 function printData(project: ProjectReport, user: UserReport, hourly: boolean, names: boolean): Imprint {
   const { tokens, messages, tools, activity } = user;
@@ -88,7 +88,7 @@ export function ending(
   actions.dataset.control = '';
   const toast = el('p', 'notice');
   toast.setAttribute('role', 'status');
-  const option = (label: string, checked: boolean, change: (yes: boolean) => void) => {
+  const option = (label: string, caption: string, checked: boolean, change: (yes: boolean) => void) => {
     const check = el('input');
     check.type = 'checkbox';
     check.checked = checked;
@@ -96,25 +96,50 @@ export function ending(
       change(check.checked);
       print();
     });
-    return el('label', 'option', [label, check]);
+    return el('label', 'option', [el('span', '', [el('strong', '', [label]), el('small', '', [caption])]), check]);
   };
   const edit = () => {
-    const settings: HTMLElement[] = [];
+    const preview = printData(project, user, hourly, names);
+    const previewText = el('p', 'note');
+    const curve = el('div', 'print-chart');
+    const extra = el('p', 'note');
+    const sync = () => {
+      const data = printData(project, user, hourly, names);
+      const peak = Math.max(1, ...data.wave);
+      curve.replaceChildren(
+        ...data.wave.map((n) => {
+          const line = el('i');
+          line.style.height = `${(n * 100) / peak}%`;
+          if (n === peak) line.className = 'high';
+          return line;
+        }),
+      );
+      previewText.textContent = data.caption;
+      extra.textContent = data.notes.join('\n');
+      extra.hidden = !extra.textContent;
+    };
+    sync();
+    const settings = [chapter(sub('海报上的曲线'), curve, previewText, extra)];
     if (user.activity.activeDays > 0)
       settings.push(
-        option('改用 24 小时曲线', hourly, (yes) => {
+        option('按小时显示', '关闭后显示每天发出的消息量', hourly, (yes) => {
           hourly = yes;
+          sync();
         }),
       );
     if (user.longestChat !== null || user.topCharacter !== null || user.tokens.topModels.some((m) => m.tokens > 0)) {
       settings.push(
-        option('展示模型名、聊天标题与角色名', names, (yes) => {
+        option('展示名称', '包括有记录的模型名、聊天标题和角色名', names, (yes) => {
           names = yes;
+          sync();
         }),
       );
     }
-    settings.push(note('画面上这张纸就是将要分享的内容。记忆标题、对话短句和第一句话不会印在海报上。'));
-    reader.show('给这一年落款', ...settings);
+    settings.push(
+      smallPrint('记忆标题、对话短句和第一句话始终保密。关闭此页即可查看要分享的海报。', 'lock'),
+      button('查看海报', () => reader.panel.close(), 'primary-action'),
+    );
+    reader.show({ motif: 'print', title: '海报装帧', value: preview.name, unit: '', series: preview.wave }, ...settings);
   };
   const capture = async (action: PosterAction) => {
     if (capturing) return;

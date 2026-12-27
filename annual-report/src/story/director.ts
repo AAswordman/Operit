@@ -11,7 +11,7 @@ import { observatory } from './observatory.ts';
 import { ending } from './ending.ts';
 import { connectFlow, type FrameInfo } from './flow.ts';
 import { count, type Observations } from './numbers.ts';
-import { reader, button } from './reading.ts';
+import { reader, button, note } from './reading.ts';
 import { memoryNavigator, privateScript, projectScript, type Cue } from './script.ts';
 
 function verse(cue: Cue) {
@@ -47,7 +47,7 @@ export function director(
   p: ProjectReport,
   records: Observations,
 ) {
-  const book = reader(root);
+  const book = reader(root, p.year);
   const cues = projectScript(book, p, records);
   const ink = el('div', 'story-ink');
   const layers = cues.map(verse);
@@ -92,6 +92,7 @@ export function director(
     lastStarCount = -1;
     chosenMonth = v;
     month.value = String(v);
+    month.style.setProperty('--period', (100 * v) / records.months.length + '%');
     world.stars.select(v === 0 ? null : records.months[v - 1]);
     flow.invalidate();
   };
@@ -108,6 +109,7 @@ export function director(
         }
         chosenMonth = 0;
         month.value = '0';
+        month.style.setProperty('--period', '0%');
         featured = caption;
         world.stars.select({ from: start, to: end, caption });
         sky.stat.textContent = count(end);
@@ -156,11 +158,31 @@ export function director(
         },
         'stop',
       );
-      row.append(el('small', '', [pad2(i + 1)]), cue.name);
+      const summary =
+        cue.at === 0
+          ? String(p.year)
+          : cue.at === 18
+            ? '海报'
+            : cue.at === 8
+              ? cue.tag.split('   /')[0]
+              : `${cue.headline} ${cue.unit}`.trim();
+      row.append(el('small', '', [pad2(i + 1)]), el('strong', '', [cue.name]), el('span', 'route-fact', [summary]));
+      if (i === 0 || cue.at === 7) items.append(el('h3', 'route-group', [i === 0 ? '项目篇' : '我的这一年']));
       if (i === lastIndex) row.setAttribute('aria-current', 'location');
       items.append(row);
     });
-    book.show('航线', items);
+    book.show(
+      {
+        motif: 'chart',
+        title: '航线',
+        value: pad2(lastIndex + 1),
+        unit: `/  ${pad2(cues.length)}   ${cues[lastIndex].name}`,
+        series: [],
+      },
+      items,
+    );
+    const active = items.querySelector<HTMLElement>('[aria-current]');
+    if (active !== null) book.reveal(active);
   }
   const updatePins = (f: FrameInfo) => {
     const t = f.position;
@@ -231,7 +253,7 @@ export function director(
       index.textContent = pad2(nearest + 1);
     }
     updatePins(frame);
-    instruments?.update(t);
+    instruments?.update(frame);
     if ((chosenMonth || featured) && (t < 4.5 || t > 5.66)) setMonth(0);
     orbitUI.hidden = t < 4.55 || t > 5.62;
     if (!orbitUI.hidden) {
@@ -257,18 +279,13 @@ export function director(
       const visibility = band(t, 15.45, 15.72, 16.27, 16.55);
       memory.field.style.opacity = String(visibility);
       memory.field.inert = visibility < 0.5;
+      memory.place(frame.width, frame.height, visibility);
     }
-    const personal = world.personal;
     const star = t > 5.19 && t < 6.48 ? world.stars.pin() : null;
-    const pin =
-      growing && memory !== null && personal !== null && personal.tree !== null
-        ? personal.tree.point(memory.current)
-        : star === null
-          ? null
-          : world.project(star);
+    const pin = star === null ? null : world.project(star);
     anchor.hidden = pin === null || Math.abs(pin.x) > 0.95 || Math.abs(pin.y) > 0.94 || Math.abs(pin.z) > 1;
     if (pin !== null && !anchor.hidden) {
-      const label = !growing && t > 5.52 ? badge : '';
+      const label = t > 5.52 ? badge : '';
       if (anchor.textContent !== label) anchor.textContent = label;
       anchor.classList.toggle('point-left', pin.x > 0.08);
       anchor.style.transform = `translate3d(${(pin.x + 1) * frame.width * 0.5}px,${(1 - pin.y) * frame.height * 0.5}px,0) translate(-50%,-50%)`;
@@ -280,9 +297,12 @@ export function director(
     instruments?.point(x, y, f);
     if (memory === null || memory.field.hidden || world.personal === null || world.personal.tree === null) return;
     const pin = world.personal.tree.nearest(x, y, f.width, f.height);
-    if (pin >= 0) memory.select(pin);
+    if (pin >= 0) {
+      if (pin === memory.current) memory.read();
+      else memory.select(pin);
+    }
   };
-  const flow = connectFlow(scroller, spacer, world, { update, point });
+  const flow = connectFlow(scroller, spacer, world, book.panel, { update, point });
   help.textContent = '正在本机整理你的手记…';
   function seek(id: string) {
     const positions = new Map<string, string>([
@@ -319,19 +339,19 @@ export function director(
         if (me !== null) badge = `你 · 第 ${count(me.rank)} 颗星`;
       }
       lastPosition = -1;
-      const added = privateScript(book, p, records, user, world);
+      if (user.memoryMap.stars.length) {
+        memory = memoryNavigator(book, world, user, flow.invalidate);
+        memory.field.hidden = true;
+        stage.append(memory.pins, memory.field);
+      }
+      const added = privateScript(book, p, records, user, world, memory);
       for (const cue of added) {
         const view = verse(cue);
         layers.push(view);
         cues.push(cue);
         ink.append(view.node);
       }
-      if (user.memoryMap.stars.length) {
-        memory = memoryNavigator(book, world, user, flow.invalidate);
-        memory.field.hidden = true;
-        stage.append(memory.field);
-      }
-      instruments = observatory(stage, world, user, layers);
+      instruments = observatory(stage, world, user, layers, flow.invalidate);
       finale = ending(stage, p, user, world, flow, book);
       waiting = false;
       flow.extend(cues.map((cue) => cue.at));

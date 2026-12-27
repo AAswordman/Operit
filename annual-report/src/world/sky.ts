@@ -26,7 +26,7 @@ export function atmosphere(scene: Scene, u: Uniforms, camera: PerspectiveCamera)
     vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
     fragmentShader: `
       varying vec2 v;
-      uniform float uTime,uStory,uAspect,uLight,horizon,space,night;
+      uniform float uTime,uStory,uAspect,uLight,uGrove,horizon,space,night;
       uniform vec3 uFog;
       ${grain}
       void main(){
@@ -67,6 +67,43 @@ export function atmosphere(scene: Scene, u: Uniforms, camera: PerspectiveCamera)
         float seed=hash(id);
         float lamp=step(.915,seed)*exp(-dot(pt,pt)*330.);
         col+=vec3(1.,.88,.68)*lamp*(.38+.32*sin(uTime*1.2+seed*96.))*(.3+.7*space);
+        if(uGrove>.001){
+          float wide=smoothstep(.92,1.63,uAspect);
+          vec2 m=vec2((v.x-.5)*uAspect,v.y);
+          vec2 moon=vec2((.34-.087*wide)*uAspect,.702+.084*wide);
+          vec2 lunar=m-moon;
+          float glow=length(lunar);
+          float lakeY=.34+.052*wide;
+          float t=m.y-lakeY;
+          vec3 dusk=mix(vec3(.014,.028,.087),vec3(.12,.192,.38),exp(-abs(t)*4.96));
+          float sweep=.94*m.x+.021*uTime;
+          vec2 drift=vec2(sweep,m.y*3.03+.63*cos(m.x*3.9+uStory*.68));
+          float veil=noise(drift*2.4)*.6+.29*noise(drift*6.1)+.11*noise(drift*15.);
+          dusk+=vec3(.091,.123,.222)*exp(-4.2*abs(t-.125))*veil;
+          dusk+=vec3(.045,.237,.263)*exp(-15.*abs(t+.015+.08*sin(3.8*m.x)))*(.43+veil);
+          dusk+=vec3(.47,.221,.29)*exp(-15.*abs(t-.083+.073*cos(5.45*m.x)))*veil;
+          dusk+=vec3(.21,.431,.541)*exp(-abs(t)*26.)*(veil+.29);
+          float orbit=length(lunar+vec2(.011,-.006));
+          float crescent=(1.-smoothstep(.022,.0235,glow))*smoothstep(.021,.023,orbit);
+          dusk+=vec3(.992,.842,.582)*crescent+vec3(.81,.584,.29)*.22*exp(-glow*24.);
+          dusk+=vec3(.71,.48,.26)*.38*(1.-smoothstep(.0001,.001,abs(glow-.03)));
+          vec2 grid=m*57.;
+          vec2 starId=floor(grid);
+          float seed=hash(starId);
+          vec2 star=fract(grid)-.5+.62*(vec2(seed,hash(starId+5.3))-.5);
+          dusk+=vec3(.81,.91,1.)*step(.72,seed)*exp(-dot(star,star)*407.)*(.52+.32*sin(seed*128.+uTime));
+          for(int i=0;i<4;i++){
+            float k=float(i);
+            float x=m.x*8.+k*6.81+.13*uStory;
+            float ridges=noise(vec2(x,2.*k))*.069+noise(vec2(x*3.,k))*.023+noise(vec2(x*14.,1.+k))*.009;
+            float cliff=(ridges+.024)*smoothstep(.0,.27,abs(m.x-.07*wide))-.029*k;
+            float mountain=1.-smoothstep(cliff-.003,cliff+.001,t);
+            vec3 pigment=mix(vec3(.124,.231,.362),vec3(.014,.066,.125),k/3.);
+            dusk=mix(dusk,pigment+vec3(.107,.245,.253)*.39*exp(-32.*abs(t+.02*k)),mountain*.91);
+          }
+          dusk=mix(vec3(.011,.033,.08),dusk,smoothstep(.02,.294,m.y));
+          col=mix(col,dusk,uGrove);
+        }
         float desk=max(1.-smoothstep(.12,.63,uStory),smoothstep(17.35,17.94,uStory));
         float r=length(p*vec2(.97,1.1));
         float ring=abs(fract(r*16.+.1*sin(atan(p.y,p.x)*7.+uTime*.12))-.5);

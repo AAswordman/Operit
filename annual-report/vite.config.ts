@@ -37,6 +37,12 @@ function devReportData(): Plugin {
           }
           let exportName = 'userReport';
           if (fixture === 'empty') exportName = 'emptyUserReport';
+          if (fixture === 'sparse') exportName = 'sparseReport';
+          if (fixture === 'single') exportName = 'singleReport';
+          if (fixture === 'dense') exportName = 'denseReport';
+          if (fixture === 'limited') exportName = 'limitedReport';
+          if (fixture === 'journal') exportName = 'journalReport';
+          if (fixture === 'creator') exportName = 'creatorReport';
           if (fixture === 'guest') exportName = 'guestUserReport';
           if (fixture === 'unmetered') exportName = 'unmeteredUserReport';
           if (fixture === 'year-end') exportName = 'yearEndUserReport';

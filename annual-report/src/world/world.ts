@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Texture } from 'three';
 import type { ProjectReport, UserReport } from '../data/types.ts';
 import { crossings, type Observations } from '../story/numbers.ts';
 import { bazaar } from './bazaar.ts';
@@ -13,7 +13,8 @@ import { Preparation } from './preparation.ts';
 import { riverReflection } from './reflections.ts';
 import { atmosphere } from './sky.ts';
 import { heavens } from './stars.ts';
-import { memoryTree, yearRings } from './tree.ts';
+import { memoryTree } from './tree.ts';
+import { yearRings } from './rings.ts';
 import { echoes, hourglass } from './work.ts';
 
 function personalWorld(
@@ -23,6 +24,7 @@ function personalWorld(
   camera: PerspectiveCamera,
   project: ProjectReport,
   report: UserReport,
+  mirror: Texture,
 ) {
   const letter = report.firstMessage !== null ? prep.plan(6.82, 8.52, () => firstLetter(scene, u, report)) : null;
   const tokens = report.tokens.total > 0 ? prep.plan(7.88, 10.7, () => tokenCurrent(scene, u, report)) : null;
@@ -30,11 +32,16 @@ function personalWorld(
   const words =
     report.messages.user > 0 || report.tools.total > 0 ? prep.plan(11.75, 14.74, () => echoes(scene, u, report)) : null;
   const glass = report.aiWork.durationMs > 0 ? prep.plan(14.115, 15.99, () => hourglass(scene, u, report)) : null;
-  const tree = report.memoryMap.stars.length > 0 ? memoryTree(scene, u, camera, report, prep) : null;
+  const tree = report.memoryMap.stars.length > 0 ? memoryTree(scene, u, camera, report, prep, mirror) : null;
   const shared = crossings(project, report);
   const rings = shared.length ? prep.plan(16.23, 17.49, () => yearRings(scene, u, report, shared)) : null;
+  const meeting = { entries: shared, index: 0 };
   return {
     tree,
+    meeting,
+    get rings() {
+      return rings === null ? null : rings.get();
+    },
     dispose() {
       glass?.created?.dispose();
     },
@@ -51,7 +58,7 @@ function personalWorld(
       words?.at(t)?.(t, time);
       glass?.at(t)?.paint(t, time);
       tree?.frame(t, time, delta, reduced);
-      rings?.at(t)?.(t);
+      rings?.at(t)?.frame(t, delta, reduced, meeting.index);
     },
   };
 }
@@ -77,6 +84,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
   const scratch = new Vector3();
   let personal: ReturnType<typeof personalWorld> | null = null;
   let pxHeight = 0;
+  let viewportHeight = 0;
   const display = {
     stars,
     land,
@@ -88,7 +96,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
       return personal;
     },
     add(report: UserReport) {
-      personal = personalWorld(prep, scene, u, camera, project, report);
+      personal = personalWorld(prep, scene, u, camera, project, report, reflection.target.texture);
       if (report.github !== null) {
         const owner = records.identity(report.github.login);
         if (owner !== null) stars.focus(owner.rank);
@@ -97,6 +105,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
     resize(w: number, h: number) {
       const ratio = Math.min(devicePixelRatio, 2, Math.sqrt(1_720_000 / (w * h)));
       renderer.setDrawingBufferSize(w, h, ratio);
+      viewportHeight = h;
       pxHeight = h * ratio;
       reflection.resize(w * ratio, pxHeight);
       camera.aspect = w / h;
@@ -122,7 +131,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
     render(t: number, time: number, dt: number, x: number, y: number, reduced: boolean) {
       u.uStory.value = t;
       u.uTime.value = time;
-      shoot(camera, t, x, y);
+      shoot(camera, t, x, y, viewportHeight);
       u.uPixels.value = pxHeight * camera.projectionMatrix.elements[5] * 0.5;
       sky(t);
       boat(t, time);
@@ -131,7 +140,8 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
       port.at(t)?.(t);
       stars.frame(t, time);
       personal?.paint(t, time, dt, reduced);
-      reflection.paint(t);
+      const lake = personal === null || personal.tree === null ? null : personal.tree.level();
+      reflection.paint(t, lake);
       renderer.render(scene, camera);
     },
   };

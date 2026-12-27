@@ -85,6 +85,7 @@ docs/doc-src/dev-core/
 8. [DONE] [星河手记与互动数据](8_starry_journal.md)
 9. [DONE] [沉浸式连续镜头](9_continuous_journey.md)
 10. [DONE] [近景造型与材质](10_materials.md)
+11. [DONE] [记忆星图与详情重排](11_memory_and_reader.md)
 
 ## 待办
 

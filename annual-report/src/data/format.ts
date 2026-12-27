@@ -76,7 +76,12 @@ export function share(part: number, total: number): number {
 }
 
 export function percentText(part: number, total: number): string {
-  return `${Math.round(share(part, total) * 100)}%`;
+  // 极少的真实记录也要与零分开，接近全量的记录同理。
+  const value = share(part, total) * 100;
+  if (value > 0 && value < 0.01) return '<0.01%';
+  if (value > 99.99 && value < 100) return '>99.99%';
+  if ((value > 0 && value < 1) || (value > 99 && value < 100)) return `${trimDecimal(value, 2)}%`;
+  return `${Math.round(value)}%`;
 }
 
 export function money(value: number, currency: 'CNY' | 'USD'): string {

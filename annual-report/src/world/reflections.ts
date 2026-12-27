@@ -22,8 +22,10 @@ export function riverReflection(renderer: WebGLRenderer, scene: Scene, camera: P
       const ratio = Math.min(0.65, Math.sqrt(215_000 / (w * h)));
       target.setSize(Math.round(w * ratio), Math.round(h * ratio));
     },
-    paint(t: number) {
-      if (t <= 0.61 || t >= 4.43) return;
+    paint(t: number, lake: number | null) {
+      const city = t > 0.61 && t < 4.43;
+      if (!city && (lake === null || t <= 15.46 || t >= 16.92)) return;
+      flip.elements[13] = lake === null ? 0 : 2 * lake;
       const mask = camera.layers.mask;
       const alpha = renderer.getClearAlpha();
       const pixels = u.uPixels.value;
@@ -33,7 +35,7 @@ export function riverReflection(renderer: WebGLRenderer, scene: Scene, camera: P
       const view = world.elements,
         projection = camera.projectionMatrix.elements;
       const horizon = ((view[9] + Math.abs(view[1] / projection[0])) * projection[5]) / view[5];
-      const height = t < 0.8 ? 1 : clamp(0.55 + 0.5 * horizon, 0, 1);
+      const height = !city || t < 0.8 ? 1 : clamp(0.55 + 0.5 * horizon, 0, 1);
       target.scissor.set(0, 0, target.width, Math.ceil(target.height * height));
       camera.matrixWorldAutoUpdate = false;
       camera.layers.set(waterLayer);

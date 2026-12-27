@@ -23,6 +23,7 @@ export function makeUniforms() {
     uPixels: { value: 1 },
     uFog: { value: new Vector3() },
     uAspect: { value: 1 },
+    uGrove: { value: 0 },
     uLight: { value: document.documentElement.dataset.theme === 'light' ? 1 : 0 },
   };
 }
