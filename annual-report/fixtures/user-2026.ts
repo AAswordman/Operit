@@ -24,7 +24,7 @@ function buildDays(): DailyActivity[] {
   const next = random(2026);
   const days: DailyActivity[] = [];
   const start = Date.UTC(2026, 0, 1);
-  const end = Date.UTC(2026, 10, 5);
+  const end = Date.UTC(2026, 11, 27);
   for (let time = start; time <= end; time += 86_400_000) {
     const date = new Date(time);
     const key = `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
@@ -63,6 +63,11 @@ function summarize(days: DailyActivity[]) {
 
 const days = buildDays();
 const summary = summarize(days);
+const messageTotal = days.reduce((sum, day) => sum + day.messages, 0);
+const hourlyWeight = [62, 31, 14, 6, 2, 1, 4, 18, 96, 210, 302, 288, 196, 240, 318, 342, 300, 268, 230, 346, 498, 612, 704, 410];
+const weightTotal = hourlyWeight.reduce((a, b) => a + b, 0);
+const byHour = hourlyWeight.map(weight => Math.round(messageTotal * weight / weightTotal));
+byHour[22] += messageTotal - byHour.reduce((a, b) => a + b, 0);
 const tokenByMonth = Array.from({ length: 12 }, () => 0);
 for (const day of days) {
   const month = Number(day.date.slice(5, 7)) - 1;
@@ -118,8 +123,8 @@ const memoryMap = buildMemoryMap();
 export const userReport: UserReport = {
   schemaVersion: 1,
   year: 2026,
-  generatedAt: '2026-11-05T21:30:00+08:00',
-  window: { start: '2026-01-01T00:00:00+08:00', end: '2026-11-05T21:30:00+08:00', timeZone: 'Asia/Shanghai' },
+  generatedAt: '2026-12-27T22:09:15+08:00',
+  window: { start: '2026-01-01T00:00:00+08:00', end: '2026-12-27T22:09:15+08:00', timeZone: 'Asia/Shanghai' },
   install: { firstInstallAt: '2025-08-14T21:37:12+08:00' },
   github: { login: 'luojiaping', id: 10000001 },
   tokens: {
@@ -144,9 +149,9 @@ export const userReport: UserReport = {
       { model: 'claude-sonnet-4.5', tokens: Math.round(tokenTotal * 0.12), requests: 640 },
     ],
   },
-  messages: { user: 6840, ai: 7412, chatsCreated: 486, regenerations: 214, favorites: 37 },
+  messages: { user: messageTotal, ai: 7412, chatsCreated: 486, regenerations: 214, favorites: 37 },
   conversation: {
-    textMessages: 6318, characters: 186427, longest: 2834, questions: 1362,
+    textMessages: Math.round(messageTotal * .92), characters: 186427, longest: 2834, questions: 1362,
     phrases: [{ text: '继续', count: 186 }, { text: '再想想', count: 72 }, { text: '帮我整理一下', count: 49 }],
   },
   memoryMap,
@@ -157,7 +162,7 @@ export const userReport: UserReport = {
     busiestDay: summary.busiest,
   },
   hours: {
-    byHour: [62, 31, 14, 6, 2, 1, 4, 18, 96, 210, 302, 288, 196, 240, 318, 342, 300, 268, 230, 346, 498, 612, 704, 410],
+    byHour,
     latestNight: '2026-03-14T03:42:18+08:00',
   },
   firstMessage: {
@@ -212,6 +217,35 @@ export const emptyUserReport: UserReport = {
   aiWork: { durationMs: 0, longestReplyTokens: 0, coverageStart: null },
   tools: { total: 0, top: [] },
   creations: { memories: 0, characterCards: 0, workflows: 0 },
+};
+
+// 只有调用记录，服务商没有返回用量，也没有定价。
+const unmetered = {
+  input: 0, output: 0, cachedInput: 0, requests: 19, cacheRate: null, incomplete: true,
+  cost: { currency: 'CNY', known: 0, unpricedRequests: 19 },
+} satisfies Omit<TokenMonth, 'leadingModel'>;
+
+export const unmeteredUserReport: UserReport = {
+  ...emptyUserReport,
+  tokens: {
+    ...emptyUserReport.tokens,
+    ...unmetered,
+    coverageStart: '2026-12-04T08:38:00+08:00',
+    topModels: [{ model: 'demo-model', tokens: 0, requests: 19 }],
+    monthDetails: emptyUserReport.tokens.monthDetails.map((m, i) =>
+      i === 11 ? { ...unmetered, leadingModel: null } : m),
+  },
+  activity: {
+    ...emptyUserReport.activity,
+    days: [{ date: '2026-12-04', messages: 0, tokens: 0 }],
+  },
+};
+
+export const yearEndUserReport: UserReport = {
+  ...userReport,
+  generatedAt: '2027-01-03T08:00:00+08:00',
+  install: { firstInstallAt: '2026-01-01T05:00:00+08:00' },
+  window: { ...userReport.window, end: '2027-01-01T00:00:00+08:00' },
 };
 
 export const personalMarket: PersonalMarket = {

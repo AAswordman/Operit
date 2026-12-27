@@ -1,6 +1,6 @@
 # 年度报告开发说明
 
-年度报告是一本可以翻页的手绘手账：项目篇讲 Operit 这一年，个人篇讲用户自己的这一年。页面是打包进 APK 的本地 HTML，图形和手写字全部由代码绘制，不使用位图素材和字体文件。入口是侧边栏头部品牌名右侧的手绘徽章，到解锁时刻才会出现，在那之前从关于页的开发测试入口进入。
+年度报告《星河手记》以纸船贯穿项目篇和个人篇。项目篇讲 Operit 这一年，个人篇讲用户自己的这一年。页面是打包进 APK 的本地 HTML，图形和手写字全部由代码绘制，不使用位图素材和字体文件。入口是侧边栏头部品牌名右侧的手绘徽章，到解锁时刻才会出现，在那之前从关于页的开发测试入口进入。
 
 数据口径和计划见 [年度报告计划](../../TODO/annual_report_20261105/index.md)，字段以 [数据契约](../../TODO/annual_report_20261105/1_data_contract.md) 为准。
 
@@ -14,13 +14,11 @@ annual-report/
 	scripts/
 	src/
 		data/
-		deck/
 		interact/
-		motion/
-		scenes/
 		sketch/
+		story/
 		styles/
-		ui/
+		world/
 app/src/main/java/com/ai/assistance/operit/
 	data/annualreport/
 	ui/features/annualreport/
@@ -31,9 +29,10 @@ app/src/main/java/com/ai/assistance/operit/
 - `annual-report/data/`：提交进仓库的年度快照，构建时打包
 - `annual-report/fixtures/`：只给开发服务器用的模拟用户数据和模拟原生桥，不进入构建产物
 - `annual-report/scripts/`：同步构建产物到 assets、生成入口徽章
-- `annual-report/src/sketch/`：手绘渲染层，包括 rough.js 画笔、手写字形、涂鸦和纸张
-- `annual-report/src/deck/`：翻页本，负责翻页手势、揭晓门槛和进度
-- `annual-report/src/scenes/`：每一页一个模块
+- `annual-report/src/world/` 用 Three.js、WebGL 2 和着色器构造地形、摄像机、纸船、城市、星系、沙漏和记忆树。二维题字、航图和信纸由本地 Canvas 绘制，作为三维场景里的纹理
+- `annual-report/src/story/` 编排滚动节奏、旁白、木刻、与场景对应的读数、详情与海报
+- `annual-report/src/sketch/` 保留入口徽章所需字形、随机种子、图标轮廓与 SVG 元素工具
+- `annual-report/src/data/` 加载、校验和格式化快照与个人记录
 - `data/annualreport/`：在本机只读聚合用户数据
 - `ui/features/annualreport/`：全屏宿主 Activity、WebView 配置和原生桥；`entry/` 是侧边栏的入口徽章和关于页的开发测试入口
 
@@ -50,44 +49,90 @@ npm --prefix annual-report run dev
 http://127.0.0.1:5180/?theme=light&year=2026
 ```
 
-调试用的查询参数只在开发服务器里生效：
+主题由宿主传入，`theme=dark` 可查看深色界面。以下参数只用于开发服务器。
 
-- `theme=dark`：深色手账
-- `fixture=empty`：今年没有任何对话的用户
-- `fixture=guest`：没有登录 GitHub 的用户，不出现缘分页
-- `fixture=error`：用户数据生成失败，检查过渡页的错误提示和重试
-- `market=error`：个人插件市场数据请求失败
-- `delay=3000`：用户数据延迟返回的毫秒数
+- `fixture=empty` 没有对话与用量，个人篇会缩短，海报展示项目数值
+- `fixture=guest` 未登录 GitHub，个人篇仍可展示本机记录与同日发布
+- `fixture=unmetered` 只有调用记录，缺少用量和定价
+- `fixture=year-end` 在 2026 年 1 月 1 日安装，报告窗口到次年元旦零点，相伴天数应为 365
+- `fixture=error` 本机数据读取失败，查看星系之后的提示与重试
+- `market=error` 个人插件市场请求失败。须主动点开公开作品查询
+- `delay=3000` 延迟 3 秒返回个人数据
+- `scene=stars` 直接定位到有名字的段落。当前记录不包含指定段落时显示原因
+- `at=4.6` 定位到从 0 到 18 之间的连续镜头坐标，便于调整转场中间帧
 
-建议用手机尺寸的视口预览，例如 390 × 844。每一页的数据都要先完成交互才会出现，上滑翻页在揭晓之前会被拦下。
+### 直达与手动检查
 
-用 320 × 568 和 360 × 740 的触屏视口复查窄屏。正文超高时可以滚动查看，揭晓后从底部的提示区上滑继续。打开系统的「减少动态效果」再检查一次便利贴出现时的滚动位置。
+从[开场航图](http://127.0.0.1:5180/?theme=light&year=2026)开始，连续向上滑动，或在桌面滚动鼠标滚轮。拖动鼠标也可推进，反向滚动可以原路返回。点击右上角「航线」定位到任一已载入的段落。上下方向键、空格、PageUp 和 PageDown 在相邻停留点之间移动。详情可以独立滚动，收起后仍在原来的镜头位置。
 
-- 星空页的起止星数和单位应完整显示，插件人气榜的作品名和作者名应留在各自的便利贴内
-- 刮刮卡的擦除位置应跟随手指，日历涂完和时钟拨完后可以在图上滑动正文。点按日历首列、末列和顶部日期检查提示位置
-- 聊天便利贴最后一排可以翻开。盖章后检查海报、保存、分享和从头再看按钮，再用 `fixture=empty` 查看空数据页和海报
+- [代码之城](http://127.0.0.1:5180/?theme=light&year=2026&scene=commits) 可查阅月度提交与星期、小时分布
+- [檐下水面](http://127.0.0.1:5180/?theme=light&year=2026&at=1.28) 看窗格和拱门的倒影。[集市灯会](http://127.0.0.1:5180/?theme=dark&year=2026&at=4) 能同时看到灯笼、瓦顶和四类作品的灯流
+- [穿过表心](http://127.0.0.1:5180/?theme=light&year=2026&at=12.49) 与[掠过镶嵌顶盖](http://127.0.0.1:5180/?theme=light&year=2026&at=15.348) 适合检查最近的曲面、轮廓与线头
+- [机芯](http://127.0.0.1:5180/?theme=dark&year=2026&at=14) 向前滚到[沙漏](http://127.0.0.1:5180/?theme=dark&year=2026&at=15)，注意齿侧、轮轴、后柱的折射和上下两仓的砂面。反向滚动观察砂堆高度
+- [回程](http://127.0.0.1:5180/?theme=light&year=2026&at=17) 观察纸船从年轮回到纸面。手动回滚到树根，确认星点和关联线跟着树冠旋转
+- [升空](http://127.0.0.1:5180/?theme=light&year=2026&at=4.6) 查看沿岸集市的灯流和纸船进入星空的过程
+- [项目星河](http://127.0.0.1:5180/?theme=dark&year=2026&scene=stars) 横向旋转，拖动月份，点峰值日和整万颗星的纪念点
+- [二维木刻](http://127.0.0.1:5180/?theme=light&year=2026&scene=meet) 向前滚动，观察日轮、远山和飞鸟如何接上第一封信
+- [用量手账](http://127.0.0.1:5180/?theme=light&year=2026&scene=tokens) 点「逐月解析用量」，划过月份并切换用量、调用与花费
+- [行星](http://127.0.0.1:5180/?theme=light&year=2026&scene=models) 与[钟面](http://127.0.0.1:5180/?theme=dark&year=2026&scene=clock) 可直接点选。点钟面中心定位高峰时段
+- [日历](http://127.0.0.1:5180/?theme=light&year=2026&scene=calendar) 可回看单日消息与最长停顿。[对话回声](http://127.0.0.1:5180/?theme=light&year=2026&scene=conversation) 可查阅文字统计、重复短句和对话摘要
+- [记忆树](http://127.0.0.1:5180/?theme=dark&year=2026&scene=memory-sky) 横向转动树冠，点星点或按日期切换。点标题展开关联列表
+- [同一天](http://127.0.0.1:5180/?theme=dark&year=2026&scene=crossings) 可查看正式发布与个人消息交汇的日期、GitHub 星标身份及可选的市场查询
+- [纪念海报](http://127.0.0.1:5180/?theme=light&year=2026&scene=poster) 点「装帧」切换曲线与名称开关。开发桥只模拟成功回调，真实保存与系统分享需在 App 内检查
 
-### 个人篇的交互数据
+开发演示中的个人记录为模拟值。真实对话、用量和记忆在设备上生成，口径见[数据契约](../../TODO/annual_report_20261105/1_data_contract.md)。
 
-默认模拟数据可预览 22 页。用量手账在 Token 刮刮卡之后，点月份看当月的输入、输出、缓存读取、模型、调用和花费，点「全年」回到合计。对话回声页点磁带查看短句和文字统计。罐子之后的记忆星图可以点星星或左右切换，查看创建日期、记忆标题和相连的星星。
+### 画面生命周期
 
-请用 `fixture=empty` 复查空数据，用 `fixture=guest` 复查未登录时的个人篇。对话分析和星图在设备上生成。年度窗口、分支去重和记忆连线的定义见[数据契约](../../TODO/annual_report_20261105/1_data_contract.md)。
+整个旅程使用一个 WebGL 2 上下文、一台透视相机和一个滚动容器。屏幕上的二维木刻、标注与三维物件共用同一个位置参数。编辑 `world/path.ts` 时要一起检查俯仰、焦距、近裁面和两侧留白。`story/pace.ts` 根据实际记录压缩空白区的距离，项目篇的坐标保持固定。
+
+`story/flow.ts` 负责可见性、动画帧、交互与尺寸变化。开启减少动态效果后只响应输入和尺寸变化。画布最高两倍像素密度，绘制缓冲区限制在约 172 万物理像素。WebView 需要提供 WebGL 2，初始化失败时在页面显示错误。建议优先在 320 × 568 和 390 × 844 下检查，还应检查横屏。
+
+终点收拢成纸张后，`story/ending.ts` 冻结镜头并隐藏所有界面，等待两帧，再将纸张角点投影到视口，交给原生 `PixelCopy`。名称与标题默认隐藏。记忆标题、短句和第一句话不进入海报。
+
+### 近景与数据映射
+
+- `world/surface.ts` 批量生成曲面、旋转体和沿轨迹延伸的管线。连续曲面共享顶点法线，材质交界单独分面。金属与玻璃的反射光都在 `world/metal.ts` 定义
+- `world/waterfront.ts` 组合屋面、柱、窗格与纸灯。沿河主楼每排六扇侧窗和四扇正窗，按月度提交数逐格点亮。路灯和摊位灯只用于照明。月门按正式版发布日期沿河放置，每个贡献者有一盏空中灯，市场的四股灯流按四类新增作品数生成
+- `world/reflections.ts` 只在河城段用同一台相机的镜像矩阵绘制倒影，离屏纹理上限约 21.5 万像素。临水物件用 `reflectInWater` 加入倒影层。纸面、水面与天空不进该层。调整河道时一起检查岸线、桩头和倒影
+- `world/current.ts` 的光带和粒子共用一组用量占比。缓存读取只从输入中拆出，已知用量的模型按份额平方根确定行星半径。星环与环影在 `world/planet.ts` 里共用平面
+- `world/ranges.ts` 每月一条山脊。五日窗口以当天为中心，权重从前至后为 1、2、3、2、1，窗口边缘只使用报告期内日期并按实际权重归一化。灯的大小取自单日消息数，零消息不点灯。日历详情仍列原始日值。表盘的亮条按小时消息数从同一半径向外延伸
+- `world/clockwork.ts` 把调用次数最多的工具放在主轴，其余工具的齿数随相对调用量变化，转速取决于啮合齿数。`world/hourglass.ts` 用内壁截面积积分计算上下两仓的装砂高度，靠滚动位置推进。外壁绘制前根据投影包围盒与色散范围，从当前帧拷贝所需矩形，模拟对后柱、砂面和星空的折射
+- `world/grove.ts` 只负责树干、叶簇和水面。可点选的星与连线由 `world/tree.ts` 读取 `memoryMap`，点选与屏幕标记共享投影。年轮的亮点表示同日发消息与正式发布，纸船和年轮在 `world/path.ts` 共享回程坐标
+
+`world/preparation.ts` 通过 `requestIdleCallback` 分批生成离屏模型。航线跳转直接准备所需对象，已经生成的对象继续接收位置更新。改变可见时间时，一起更新 `world/world.ts` 里的准备区间和对应模块的可见区间。纸面平整时只用四角绘制，卷入山谷后沿用同一份顶点和纹理坐标，切换为完整地形索引。绘制海报、切换方向和退出页面时尤其要留意纹理尺寸及释放时机。
 
 ## 更新项目快照
 
-项目数据只取线上来源：GitHub API 和插件市场的静态接口，不读本地仓库。快照时刻放在发版时 `dev` 同步到 `main` 之后：
+项目数据取自 GitHub API 与插件市场的静态接口。2026 年 12 月 27 日的中途快照覆盖到北京时间 22:09:15。发版时等 `dev` 同步到 `main`，再用实际采集时间更新两份数据。
 
 ```bash
-GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot 2026-12-10T00:00:00+08:00
+GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+```
+
+在 PowerShell 中可以用以下命令读取 GitHub CLI 当前登录账号并刷新快照。
+
+```powershell
+$previousToken = $env:GH_TOKEN
+try {
+    $env:GH_TOKEN = gh auth token --hostname github.com
+    $snapshot = Get-Date -Format "yyyy-MM-ddTHH:mm:sszzz"
+    npm --prefix annual-report run collect:project -- --year 2026 --snapshot $snapshot
+} finally {
+    $env:GH_TOKEN = $previousToken
+    Remove-Variable previousToken
+}
 ```
 
 产物是 `annual-report/data/project-2026.json` 和 `annual-report/data/stargazers-2026.json`，提交进仓库，数字可以在 PR 里审阅。脚本会打印窗口内没有关联 GitHub 账号的提交作者，这些提交不计入贡献者，需要时由维护者补充邮箱关联后重新采集。
 
 脚本只对传输层错误重试同一个请求，HTTP 错误、分页不完整或数据校验失败都会直接退出，不写出不完整的文件。
 
+两份文件需要一起更新。浏览器首次使用名单时会核对仓库、账号唯一性、日期范围与顺序、年初星数、逐月累计和总数。星河、留言簿和个人缘分页共用校验后的名单。
+
 ## 入口徽章
 
-徽章由脚本绘制：rough.js 画纸片、胶带和涂鸦，手写字形与报告页共用 `src/sketch/glyphPath.ts`。同一张图用三组随机种子各画一遍，App 里低帧率轮换，形成线条微微颤动的手绘动画。
+徽章由脚本绘制。Rough.js 画纸片、胶带和涂鸦，手写字形使用 `src/sketch/glyphPath.ts`。同一张图用三组随机种子各画一遍，App 里低帧率轮换，形成线条微微颤动的手绘动画。
 
 ```bash
 npm --prefix annual-report run generate:badge -- --year 2026
@@ -116,7 +161,7 @@ npm --prefix annual-report run generate:badge -- --year 2026
 
 - 页面通过 `https://appassets.androidplatform.net/annual-report/index.html` 加载，只开放 `assets/annual-report/` 目录
 - `/report-data/user.json` 返回 `AnnualReportCollector` 生成的用户数据；Activity 创建时就开始采集，页面读到个人篇时通常已经完成
-- `/report-data/market.json` 返回登录用户在插件市场的作品，需要联网，只在用户点开对应卡片时请求
+- `/report-data/market.json` 返回登录用户在插件市场的作品，需要联网，只在用户点开公开作品查询时请求
 - 其他任何请求都会被拦截并返回 403，页面没有联网能力
 - 原生桥 `OperitAnnualReport` 只有三个方法：关闭、触感反馈、截取海报
 
@@ -124,11 +169,9 @@ npm --prefix annual-report run generate:badge -- --year 2026
 
 数据契约在三处保持一致：`annual-report/src/data/types.ts`、`data/annualreport/AnnualReportModels.kt` 和契约文档。页面加载数据时会逐字段校验，字段漂移会直接报错并显示在错误页上。
 
-## 手写字形
+## 题字与入口徽章
 
-数字、少量汉字和 `Operit` 的笔画骨架定义在 `src/sketch/glyphs.ts`。数字都按 `src/data/format.ts` 的规则格式化成字形表里有的字符，例如千分位逗号、小数点、万和亿。新增字形时按书写顺序列出每一笔的控制点，坐标范围是 0 到 100，基线在 100。
-
-其余文字使用系统字体，加上逐字微倾斜和墨迹滤镜做成艺术字，所以动态文本，比如对话标题和模型名，不受字形表限制。
+航图的「星河手记」在 `src/world/lettering.ts` 定义笔画轮廓，`src/world/atlas.ts` 在本地画布上绘制。动态文本使用系统字体。入口徽章仍使用 `src/sketch/glyphs.ts` 和 `glyphPath.ts` 描绘数字及手写字。
 
 ## 新增一年
 
@@ -136,26 +179,21 @@ npm --prefix annual-report run generate:badge -- --year 2026
 2. 在 `src/data/load.ts` 的两个加载表里加上新的年份
 3. 把 `AnnualReportEdition.YEAR` 改成新的年份，`AnnualReportEdition.UNLOCK_AT` 改成新一年计划的解锁时刻
 4. 重新生成入口徽章，确认徽章上的年份
-5. 检查各页文案里与年份相关的描述
+5. 检查各段文案里与年份相关的描述
 
 ## 1 月上线接手清单
 
 2027 年 1 月上线时按这个顺序做，细节见上文对应章节。
 
 1. 等 `dev` 同步到 `main`，运行采集脚本更新项目快照，提交 `annual-report/data/` 下的两个文件。快照时刻晚于 2027-01-01 00:00+08:00 时，窗口会截止到年底
-2. 处理下面的已知问题，即完整年份窗口的右端点
+2. 核对完整年份右端点、项目星标留存数以及个人篇与项目篇不同的日期口径
 3. 运行 `npm --prefix annual-report run typecheck`，GitHub 的 PR 检查也会运行该步骤；类型检查与生产构建分别执行
 4. 在真机上用开发测试入口走一遍，重点看相识天数，日历是否满 365 格，以及版本之路和星空上的数字
 5. 发版，让带着最终快照的安装包在 `UNLOCK_AT` 之前到达用户手里。已经装了含入口的旧版而没有更新的用户，到点同样会解锁，看到的是旧版自带的快照
 6. 到点之后入口自动出现，不需要再发版或改配置
 
-### 已知问题：完整年份窗口的右端点
+### 报告期与日期
 
-窗口左闭右开。年还没过完时，右端点是生成时刻，当天算在窗口内；过了年底，右端点被截到次年 1 月 1 日 0 点，这一天不在窗口内。前端有几处把右端点的日期当成最后一天用，完整年份时会差一天：
+统计窗口左闭右开。`src/data/dates.ts` 的 `lastDate` 把午夜右端点换算成前一个日历日。完整的 2026 年报告应截止于 12 月 31 日，相识天数不含次年元旦。报告结束之后才安装的设备显示实际安装日期，不显示负天数。
 
-- `scenes/meet.ts` 和 `scenes/poster.ts` 的相识天数多算了 1 天
-- `scenes/github.ts` 的「截至 M 月 D 日」会显示成 1 月 1 日，应当是 12 月 31 日
-
-`scenes/calendar.ts` 按完整日期比较，`scenes/releases.ts` 的进度比例有上限，这两处不受影响。
-
-用户侧的右端点在 `AnnualReportCollector.windowOf`，项目侧的在 `collector/collect-project.ts` 里生成窗口的地方，两边口径一致。修的时候可以让前端取右端点前一刻的日期，也可以让采集端直接写最后一秒，改完同步 [数据契约](../../TODO/annual_report_20261105/1_data_contract.md) 里的窗口描述。
+项目篇按上海时区定位正式发布日。个人篇的「同一天」只比较实际落在用户统计窗口内的正式发布与用户消息，发布时间按设备时区换算。项目快照与本机采集时间各自标注。
