@@ -1211,6 +1211,8 @@ open class GeminiProvider(
 
                 val call = client.newCall(request)
                 activeCall = call
+                kotlin.coroutines.coroutineContext[com.ai.assistance.operit.core.chat.SamplingInterrupt]
+                    ?.bindAbort { call.cancel() }
 
                 emitConnectionStatus(context.getString(R.string.gemini_connecting))
 
@@ -1282,6 +1284,7 @@ open class GeminiProvider(
                 return@stream
             } catch (e: Exception) {
                 lastException = e
+                kotlin.coroutines.coroutineContext[com.ai.assistance.operit.core.chat.SamplingInterrupt]?.throwIfInterrupted()
                 retryCount = handleRetryableError(
                     context = context,
                     exception = e,
@@ -2021,6 +2024,16 @@ open class GeminiProvider(
             if (parts == null || parts.length() == 0) {
                 logDebug("未找到parts数组或为空")
                 return GeminiContentExtractionResult("", usage, completionConfirmed)
+            }
+
+            // Yield only before a new non-thought part. Previous chunks (including metadata)
+            // have been emitted; no function-call arguments from this chunk have been consumed.
+            val firstPart = parts.optJSONObject(0)
+            if (responseState.isInThinkingMode && firstPart != null &&
+                !firstPart.optBoolean("thought", false) &&
+                (firstPart.optString("text", "").isNotEmpty() || firstPart.has("functionCall") ||
+                    firstPart.has("inlineData") || firstPart.has("inline_data"))) {
+                kotlin.coroutines.coroutineContext[com.ai.assistance.operit.core.chat.SamplingInterrupt]?.checkpoint()
             }
 
             // 遍历parts，提取text内容和functionCall
