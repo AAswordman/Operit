@@ -2016,18 +2016,6 @@ internal fun renderWebViewNode(
 
             webChromeClient =
                 object : WebChromeClient() {
-                    // Popups are not hosted by this Compose DSL WebView yet. Chromium
-                    // rejects a WebView that is asked to host its own popup, so report
-                    // the request as unhandled instead of handing the parent back.
-                    override fun onCreateWindow(
-                        view: WebView?,
-                        isDialog: Boolean,
-                        isUserGesture: Boolean,
-                        resultMsg: android.os.Message?
-                    ): Boolean {
-                        return false
-                    }
-
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                         if (!disposedRef.get() && consoleMessage != null) {
                             emitAction(
@@ -2254,8 +2242,7 @@ internal fun renderWebViewNode(
             databaseEnabled = props.bool("databaseEnabled", true)
             javaScriptCanOpenWindowsAutomatically =
                 props.bool("javaScriptCanOpenWindowsAutomatically", true)
-            // Multiple windows stay off until a dedicated popup surface exists:
-            // window.open() then does nothing instead of crashing the app.
+            // Use WebChromeClient's default popup rejection. The parent cannot host its own popup.
             setSupportMultipleWindows(props.bool("supportMultipleWindows", false))
             allowFileAccess = props.bool("allowFileAccess", true)
             allowContentAccess = props.bool("allowContentAccess", true)
