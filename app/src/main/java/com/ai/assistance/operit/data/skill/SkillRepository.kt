@@ -17,7 +17,6 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -30,6 +29,7 @@ class SkillRepository private constructor(private val context: Context) {
         private const val CONNECT_TIMEOUT = 15_000
         private const val READ_TIMEOUT = 30_000
         private const val BUFFER_SIZE = 64 * 1024
+        private val COMMIT_SHA = Regex("[0-9a-fA-F]{40}")
         private val SKILL_ID_PATTERN = Regex("^[A-Za-z0-9._-]+$")
 
         fun getInstance(context: Context): SkillRepository {
@@ -42,8 +42,6 @@ class SkillRepository private constructor(private val context: Context) {
     private val skillManager by lazy { SkillManager.getInstance(context) }
 
     private val skillVisibilityPreferences by lazy { SkillVisibilityPreferences.getInstance(context) }
-
-    private val defaultBranchCache = ConcurrentHashMap<String, String>()
 
     private data class GitHubSkillTarget(
         val owner: String,
@@ -93,49 +91,19 @@ class SkillRepository private constructor(private val context: Context) {
 
             val owner = target.owner
             val repoName = target.repo
-            val repoKey = "$owner/$repoName"
-            val ref = target.ref
-                ?: defaultBranchCache[repoKey]
-                ?: getGithubDefaultBranch(owner, repoName)?.also { defaultBranchCache[repoKey] = it }
-                ?: return@withContext SkillRepoImportResult(context.getString(R.string.skill_cannot_determine_default_branch, "$owner/$repoName"), null)
-
-            val encodedRef = encodePathSegment(ref)
-            val zipUrl = "https://codeload.github.com/$owner/$repoName/zip/$encodedRef"
-            val repoRefKey = "$owner/$repoName@$ref"
-            val pooledZip = SkillRepoZipPoolManager.getOrDownloadZip(repoRefKey) { outFile ->
-                downloadFromUrl(zipUrl, outFile)
-            }
-
-            val suffix = (target.subDir ?: "repo")
-                .replace('/', '_')
-                .take(60)
-            val fallbackTempFile = File(context.cacheDir, "skill_${owner}_${repoName}_$suffix.zip")
-            if (pooledZip == null) {
-                if (fallbackTempFile.exists()) fallbackTempFile.delete()
-            }
-
             try {
-                val zipFile = if (pooledZip != null) {
-                    pooledZip
-                } else {
-                    val downloaded = downloadFromUrl(zipUrl, fallbackTempFile)
-                    if (!downloaded || !fallbackTempFile.exists() || fallbackTempFile.length() <= 0L) {
-                        if (fallbackTempFile.exists()) fallbackTempFile.delete()
-                        return@withContext SkillRepoImportResult(context.getString(R.string.skill_download_zip_failed), null)
-                    }
-                    fallbackTempFile
-                }
+                // Resolve a moving ref once so the cache key and the archive refer to the same commit.
+                val commit = resolveCommit(owner, repoName, target.ref)
+                val zipFile = SkillRepoZipPoolManager.getOrDownloadZip("$owner/$repoName@$commit") { outFile ->
+                    downloadFromUrl("https://codeload.github.com/$owner/$repoName/zip/$commit", outFile)
+                } ?: return@withContext SkillRepoImportResult(context.getString(R.string.skill_download_zip_failed), null)
 
                 val result = skillManager.importSkillFromZipDetailed(zipFile, target.subDir)
-
-                if (pooledZip == null) {
-                    runCatching { fallbackTempFile.delete() }
-                }
-
                 SkillRepoImportResult(result.message, result.installedDir)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Failed to import skill from GitHub repo", e)
-                if (pooledZip == null && fallbackTempFile.exists()) fallbackTempFile.delete()
                 SkillRepoImportResult(context.getString(R.string.skill_import_failed, e.message ?: "Unknown error"), null)
             }
         }
@@ -390,49 +358,37 @@ class SkillRepository private constructor(private val context: Context) {
             )
         }
 
-        connection.connect()
-        if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-            AppLogger.e(TAG, "Download failed, HTTP ${connection.responseCode}")
-            return false
-        }
-
-        BufferedInputStream(connection.inputStream).use { input ->
-            FileOutputStream(outFile).use { output ->
-                val buffer = ByteArray(BUFFER_SIZE)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read <= 0) break
-                    output.write(buffer, 0, read)
-                }
-                output.flush()
+        return try {
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                AppLogger.e(TAG, "Download failed, HTTP ${connection.responseCode}")
+                return false
             }
+            BufferedInputStream(connection.inputStream).use { input ->
+                FileOutputStream(outFile).use { output -> input.copyTo(output, BUFFER_SIZE) }
+            }
+            true
+        } finally {
+            connection.disconnect()
         }
-
-        return true
     }
 
-    private fun getGithubDefaultBranch(owner: String, repoName: String): String? {
-        val apiUrl = "https://api.github.com/repos/$owner/$repoName"
+    private fun resolveCommit(owner: String, repo: String, ref: String?): String {
+        if (ref != null && COMMIT_SHA.matches(ref)) return ref.lowercase()
+        val query = if (ref == null) "" else "&sha=${encodePathSegment(ref)}"
+        val url = URL("https://api.github.com/repos/$owner/$repo/commits?per_page=1$query")
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = CONNECT_TIMEOUT
+            readTimeout = READ_TIMEOUT
+            useCaches = false
+            setRequestProperty("Accept", "application/vnd.github+json")
+        }
         return try {
-            val url = URL(apiUrl)
-            val connection = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/vnd.github.v3+json")
-                connectTimeout = CONNECT_TIMEOUT
-                readTimeout = READ_TIMEOUT
-            }
-
-            if (connection.responseCode == HttpURLConnection.HTTP_OK) {
-                val response = connection.inputStream.bufferedReader().use { it.readText() }
-                val jsonObject = JsonParser.parseString(response).asJsonObject
-                jsonObject.get("default_branch")?.asString
-            } else {
-                AppLogger.e(TAG, "GitHub API failed, HTTP ${connection.responseCode}")
-                null
-            }
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "Failed to fetch GitHub default branch", e)
-            null
+            val commits = connection.inputStream.bufferedReader().use { JsonParser.parseReader(it).asJsonArray }
+            val sha = commits[0].asJsonObject.get("sha").asString
+            require(COMMIT_SHA.matches(sha)) { "Invalid GitHub commit SHA" }
+            sha
+        } finally {
+            connection.disconnect()
         }
     }
 }
