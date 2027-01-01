@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.api.chat.llmprovider
 
 import android.content.Context
+import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.model.ToolParameterSchema
 import com.ai.assistance.operit.data.model.ToolPrompt
@@ -93,6 +94,27 @@ object ModelConfigConnectionTester {
         ).toPromptTurns()
     }
 
+    internal suspend fun probeToolCall(
+        provider: ApiProviderType,
+        send: suspend (List<PromptTurn>) -> String
+    ): ModelConnectionTestOutcome {
+        if (provider != ApiProviderType.GOOGLE && provider != ApiProviderType.GEMINI_GENERIC) {
+            send(buildToolCallProbeHistory("echo"))
+            return ModelConnectionTestOutcome.PASSED
+        }
+
+        // Gemini requires the original part's thought signature to replay a function call.
+        // Start a fresh turn and inspect the emitted call without executing the tool.
+        val response = send(listOf(PromptTurn(PromptTurnKind.USER, "Call the echo tool with the text \"ping\".")))
+        val calledEcho = ChatMarkupRegex.toolCallPattern.findAll(response).any { call ->
+            call.groupValues[2] == "echo" &&
+                ChatMarkupRegex.toolParamPattern.findAll(call.groupValues[3]).any { param ->
+                    param.groupValues[1] == "text" && param.groupValues[2] == "ping"
+                }
+        }
+        return if (calledEcho) ModelConnectionTestOutcome.PASSED else ModelConnectionTestOutcome.UNVERIFIED
+    }
+
     suspend fun run(
         context: Context,
         modelConfigManager: ModelConfigManager,
@@ -116,13 +138,17 @@ object ModelConfigConnectionTester {
         try {
             val parameters = modelConfigManager.getModelParametersForConfig(configForTest.id)
 
-            suspend fun collectResponse(history: List<PromptTurn>): String {
+            suspend fun collectResponse(
+                history: List<PromptTurn>,
+                availableTools: List<ToolPrompt>? = null
+            ): String {
                 val buffer = StringBuilder()
                 service.sendMessage(
                     context,
                     history,
                     parameters,
                     stream = false,
+                    availableTools = availableTools,
                     enableRetry = false,
                     recordTokenUsage = false,
                 ).collect { chunk -> buffer.append(chunk) }
@@ -174,19 +200,9 @@ object ModelConfigConnectionTester {
                             )
                         )
 
-                    suspend fun runToolCallTest(toolName: String) {
-                        service.sendMessage(
-                            context,
-                            buildToolCallProbeHistory(toolName),
-                            parameters,
-                            stream = false,
-                            availableTools = availableTools,
-                            enableRetry = false,
-                            recordTokenUsage = false,
-                        ).collect { }
+                    probeToolCall(configForTest.apiProviderType) { history ->
+                        collectResponse(history, availableTools)
                     }
-                    runToolCallTest("echo")
-                    ModelConnectionTestOutcome.PASSED
                 }
             }
 
