@@ -19,6 +19,9 @@ import com.ai.assistance.operit.ui.features.packages.market.resolveMarketLocalIn
 import com.ai.assistance.operit.ui.features.packages.market.toRankMetric
 import com.ai.assistance.operit.util.AppLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -82,7 +85,7 @@ class UnifiedMarketBrowseViewModel(
     private val _isLoadingMore = MutableStateFlow(false)
     val isLoadingMore: StateFlow<Boolean> = _isLoadingMore.asStateFlow()
 
-    private val _hasMore = MutableStateFlow(true)
+    private val _hasMore = MutableStateFlow(false)
     val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
 
     private val _errorMessage = MutableStateFlow<String?>(null)
@@ -137,11 +140,12 @@ class UnifiedMarketBrowseViewModel(
             initialValue = emptyList()
         )
 
-    private var currentPage = 1
-    private var totalPages = 1
+    private var entriesJob: Job? = null
+    private var currentPage = 0
     private var hasLoadedEntries = false
     fun onSearchQueryChanged(query: String) {
         _searchQuery.value = query
+        if (query.isNotBlank() && hasLoadedEntries) loadMoreEntries()
     }
 
     fun onSortOptionChanged(option: MarketSortOption) {
@@ -170,36 +174,10 @@ class UnifiedMarketBrowseViewModel(
     }
 
     fun loadEntries() {
-        viewModelScope.launch {
-            _isLoading.value = true
-            _isLoadingMore.value = false
-            _hasMore.value = false
-            _errorMessage.value = null
-            currentPage = 1
-            totalPages = 1
-
-            try {
-                loadPage(page = 1).fold(
-                    onSuccess = { page ->
-                        currentPage = page.page
-                        totalPages = page.totalPages.coerceAtLeast(1)
-                        val loadedEntries = page.items.map { it.entry }.orderedForCurrentSort()
-                        _entries.value = loadedEntries
-                        refreshLocalInstallStates(loadedEntries)
-                        _hasMore.value = currentPage < totalPages
-                    },
-                    onFailure = { error ->
-                        _entries.value = emptyList()
-                        _hasMore.value = false
-                        _errorMessage.value = error.message ?: "Failed to load market list"
-                        AppLogger.e(TAG, "Failed to load market list", error)
-                    }
-                )
-            } finally {
-                hasLoadedEntries = true
-                _isLoading.value = false
-            }
-        }
+        entriesJob?.cancel()
+        _hasMore.value = false
+        currentPage = 0
+        loadEntryPages()
     }
 
     fun loadEntriesIfNeeded() {
@@ -213,33 +191,47 @@ class UnifiedMarketBrowseViewModel(
     }
 
     fun loadMoreEntries() {
-        if (_searchQuery.value.isNotBlank() || _isLoading.value || _isLoadingMore.value || !_hasMore.value) {
-            return
-        }
+        if (entriesJob?.isActive == true || !_hasMore.value) return
+        loadEntryPages()
+    }
 
-        viewModelScope.launch {
-            _isLoadingMore.value = true
+    // Browse one page at a time. A search must also inspect pages with no matches so far.
+    private fun loadEntryPages() {
+        entriesJob = viewModelScope.launch {
+            _isLoading.value = currentPage == 0
+            _isLoadingMore.value = currentPage > 0
+            _errorMessage.value = null
             try {
-                loadPage(page = currentPage + 1).fold(
-                    onSuccess = { page ->
-                        currentPage = page.page
-                        totalPages = page.totalPages.coerceAtLeast(1)
-                        val loadedEntries =
-                            (_entries.value + page.items.map { it.entry })
-                                .distinctBy { it.id }
-                                .orderedForCurrentSort()
-                        _entries.value = loadedEntries
-                        refreshLocalInstallStates(loadedEntries)
-                        _hasMore.value = currentPage < totalPages
-                    },
-                    onFailure = { error ->
-                        _hasMore.value = false
-                        _errorMessage.value = error.message ?: "Failed to load more market entries"
-                        AppLogger.e(TAG, "Failed to load more market entries", error)
+                do {
+                    val next = currentPage + 1
+                    val result = loadPage(next)
+                    ensureActive()
+                    val error = result.exceptionOrNull()
+                    if (error != null) {
+                        if (next == 1) _entries.value = emptyList()
+                        refreshLocalInstallStates(_entries.value)
+                        _hasMore.value = currentPage > 0
+                        _errorMessage.value = error.message ?: "Failed to load market list"
+                        AppLogger.e(TAG, "Failed to load market page $next", error)
+                        break
                     }
-                )
+                    val page = result.getOrThrow()
+                    currentPage = next
+                    val previous = if (next == 1) emptyList() else _entries.value
+                    _entries.value = (previous + page.items.map { it.entry })
+                        .distinctBy { it.id }
+                        .orderedForCurrentSort()
+                    _hasMore.value = currentPage < page.totalPages
+                    if (!_hasMore.value || _searchQuery.value.isBlank()) {
+                        refreshLocalInstallStates(_entries.value)
+                    }
+                } while (_searchQuery.value.isNotBlank() && _hasMore.value)
             } finally {
-                _isLoadingMore.value = false
+                if (isActive) {
+                    hasLoadedEntries = true
+                    _isLoading.value = false
+                    _isLoadingMore.value = false
+                }
             }
         }
     }
