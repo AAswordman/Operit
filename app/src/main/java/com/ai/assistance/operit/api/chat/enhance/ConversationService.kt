@@ -37,7 +37,7 @@ import com.ai.assistance.operit.data.repository.AvatarRepository
 import com.ai.assistance.operit.util.ChatMarkupRegex
 import com.ai.assistance.operit.util.ChatUtils
 import com.ai.assistance.operit.core.tools.ToolProgressBus
-import com.ai.assistance.operit.util.stream.collectRevisionAppliedText
+import com.ai.assistance.operit.util.stream.applyCollectedRevisions
 import com.ai.assistance.operit.util.streamnative.NativeXmlSplitter
 import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
@@ -251,11 +251,11 @@ class ConversationService(
                 )
             )
 
-            val progressText = StringBuilder()
+            val content = StringBuilder()
             var lastStageIndex = -1
-            fun updateStageIfNeeded(chunk: String) {
+            fun updateStageIfNeeded() {
                 if (lastStageIndex + 1 >= stages.size) return
-                val snapshot = progressText.append(chunk).toString()
+                val snapshot = content.toString()
                 while (lastStageIndex + 1 < stages.size) {
                     val next = stages[lastStageIndex + 1]
                     val matched = next.matchers.any { it(snapshot) }
@@ -279,7 +279,11 @@ class ConversationService(
                     )
 
             // 进度跟随实时输出，保存的摘要只保留回滚后仍有效的内容。
-            val summary = stream.collectRevisionAppliedText { updateStageIfNeeded(it) }
+            stream.collect { chunk ->
+                content.append(chunk)
+                updateStageIfNeeded()
+            }
+            val summary = stream.applyCollectedRevisions(content.toString())
 
             ToolProgressBus.update(
                 ToolProgressBus.SUMMARY_PROGRESS_TOOL_NAME,
