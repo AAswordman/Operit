@@ -5,6 +5,7 @@ import android.net.Uri
 import com.ai.assistance.operit.util.AppLogger
 import android.view.MotionEvent
 import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -120,6 +121,7 @@ private fun WorkspaceMarkdownPreview(
     content: String,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
     Box(
@@ -150,7 +152,19 @@ private fun WorkspaceMarkdownPreview(
                         .padding(horizontal = 28.dp, vertical = 24.dp),
                     textColor = MaterialTheme.colorScheme.onSurface,
                     backgroundColor = MaterialTheme.colorScheme.surface,
-                    onLinkClick = { url -> uriHandler.openUri(url) }
+                    onLinkClick = { url ->
+                    try {
+                        uriHandler.openUri(url)
+                    } catch (e: RuntimeException) {
+                        // Compose wraps an unavailable target in IllegalArgumentException.
+                        if (e !is IllegalArgumentException && e !is SecurityException) throw e
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.open_link_failed, url),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 )
             }
         }
