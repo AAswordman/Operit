@@ -95,9 +95,10 @@ object ModelConfigConnectionTester {
     }
 
     internal suspend fun probeToolCall(
-        provider: ApiProviderType,
+        config: ModelConfigData,
         send: suspend (List<PromptTurn>) -> String
     ): ModelConnectionTestOutcome {
+        val provider = ApiProviderType.fromProviderTypeId(config.apiProviderTypeId)
         if (provider != ApiProviderType.GOOGLE && provider != ApiProviderType.GEMINI_GENERIC) {
             send(buildToolCallProbeHistory("echo"))
             return ModelConnectionTestOutcome.PASSED
@@ -200,7 +201,7 @@ object ModelConfigConnectionTester {
                             )
                         )
 
-                    probeToolCall(configForTest.apiProviderType) { history ->
+                    probeToolCall(configForTest) { history ->
                         collectResponse(history, availableTools)
                     }
                 }

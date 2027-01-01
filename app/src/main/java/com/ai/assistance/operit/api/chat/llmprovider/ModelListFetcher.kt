@@ -74,8 +74,17 @@ object ModelListFetcher {
                     ApiProviderType.OPENAI_LOCAL -> "${extractBaseUrl(apiEndpoint)}/v1/models"
                     ApiProviderType.ANTHROPIC,
                     ApiProviderType.ANTHROPIC_GENERIC -> "${extractBaseUrl(apiEndpoint)}/v1/models"
-                    ApiProviderType.GOOGLE,
                     ApiProviderType.GEMINI_GENERIC -> {
+                        val url = apiEndpoint.toHttpUrl()
+                        val path = url.encodedPath.substringBefore("/models/").trimEnd('/')
+                        val modelsPath = when {
+                            path.endsWith("/models") -> path
+                            path.endsWith("/v1") || path.endsWith("/v1beta") -> "$path/models"
+                            else -> "$path/v1beta/models"
+                        }
+                        url.newBuilder().encodedPath(modelsPath).build().toString()
+                    }
+                    ApiProviderType.GOOGLE -> {
                         // 对于Gemini API，直接使用提供的端点或默认端点
                         if (apiEndpoint.contains("generativelanguage.googleapis.com")) {
                             // 如果端点已经是模型列表URL，直接使用
@@ -446,15 +455,20 @@ object ModelListFetcher {
         }
     }
 
+    private fun modelListPayload(context: Context, body: String): JSONObject {
+        val payload = JSONObject(body)
+        if (!payload.isNull("error")) {
+            throw JSONException(context.getString(R.string.modellist_error_fetch_failed))
+        }
+        return payload
+    }
+
     /** 解析OpenAI格式的模型响应 格式: {"data": [{"id": "model-id", "object": "model", ...}, ...]} */
     private fun parseOpenAIModelResponse(context: Context, jsonResponse: String): List<ModelOption> {
         val modelList = mutableListOf<ModelOption>()
 
         try {
-            val jsonObject = JSONObject(jsonResponse)
-            if (!jsonObject.isNull("error")) {
-                throw JSONException(context.getString(R.string.modellist_error_fetch_failed))
-            }
+            val jsonObject = modelListPayload(context, jsonResponse)
             if (!jsonObject.has("data")) {
                 AppLogger.e(TAG, "OpenAI响应格式错误: 缺少'data'字段")
                 throw JSONException(context.getString(R.string.modellist_error_missing_data))
@@ -482,7 +496,7 @@ object ModelListFetcher {
         val modelList = mutableListOf<ModelOption>()
 
         try {
-            val jsonObject = JSONObject(jsonResponse)
+            val jsonObject = modelListPayload(context, jsonResponse)
             val modelsArray = when {
                 jsonObject.has("data") -> jsonObject.getJSONArray("data")
                 jsonObject.has("models") -> jsonObject.getJSONArray("models")
@@ -522,7 +536,7 @@ object ModelListFetcher {
         val modelList = mutableListOf<ModelOption>()
 
         try {
-            val jsonObject = JSONObject(jsonResponse)
+            val jsonObject = modelListPayload(context, jsonResponse)
 
             // 检查是否包含"models"字段（Gemini API格式）
             if (jsonObject.has("models")) {

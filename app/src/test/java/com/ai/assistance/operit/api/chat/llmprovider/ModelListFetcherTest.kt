@@ -37,11 +37,10 @@ class ModelListFetcherTest {
         AppLogger.enableFileLogging = previousFileLog
     }
 
-    private fun fetch(body: String) = runBlocking {
+    private fun fetch(body: String, provider: ApiProviderType = ApiProviderType.OPENAI_GENERIC) = runBlocking {
         server.enqueue(MockResponse().setBody(body))
-        ModelListFetcher.getModelsList(
-            context, "fixture", server.url("/team/v1/chat/completions").toString(), ApiProviderType.OPENAI_GENERIC
-        )
+        val path = if (provider == ApiProviderType.GEMINI_GENERIC) "/team/v1beta" else "/team/v1/chat/completions"
+        ModelListFetcher.getModelsList(context, "fixture", server.url(path).toString(), provider)
     }
 
     @Test
@@ -64,5 +63,27 @@ class ModelListFetcherTest {
         val request = server.takeRequest()
         assertEquals("/team/v1/models", request.path)
         assertEquals("Bearer fixture", request.getHeader("Authorization"))
+    }
+
+    @Test
+    fun `Anthropic does not publish rows from an error response`() {
+        val body = """{"error":{"message":"private detail"},"data":[{"id":"stale"}]}"""
+        assertEquals("Catalog unavailable", fetch(body, ApiProviderType.ANTHROPIC_GENERIC).exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `Gemini does not publish rows from an error response`() {
+        val body = """{"error":{"message":"private detail"},"models":[{"name":"models/stale"}]}"""
+        assertEquals("Catalog unavailable", fetch(body, ApiProviderType.GEMINI_GENERIC).exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `Gemini discovery stays on the configured gateway and accepts a null error`() {
+        val body = """{"error":null,"models":[{"name":"models/example","displayName":"Example"}]}"""
+        val rows = fetch(body, ApiProviderType.GEMINI_GENERIC).getOrThrow()
+        assertEquals(listOf("example"), rows.map { it.id })
+        val url = server.takeRequest().requestUrl!!
+        assertEquals("/team/v1beta/models", url.encodedPath)
+        assertEquals("fixture", url.queryParameter("key"))
     }
 }

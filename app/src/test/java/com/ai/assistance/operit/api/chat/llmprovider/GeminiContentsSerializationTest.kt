@@ -4,6 +4,7 @@ import android.content.Context
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
 import com.ai.assistance.operit.data.model.ApiProviderType
+import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.model.ModelParameter
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.ImagePoolManager
@@ -63,11 +64,16 @@ class GeminiContentsSerializationTest {
         AppLogger.enableFileLogging = previousFileLogEnabled
     }
 
+    private fun probeConfig(provider: ApiProviderType) = ModelConfigData(
+        id = "test", name = "Test", apiProviderType = ApiProviderType.OPENAI_GENERIC,
+        apiProviderTypeId = provider.name
+    )
+
     @Test
     fun `connection probe asks Gemini for a fresh echo without replaying a synthetic function call`() = runBlocking {
         for (provider in listOf(ApiProviderType.GOOGLE, ApiProviderType.GEMINI_GENERIC)) {
             var requests = 0
-            val outcome = ModelConfigConnectionTester.probeToolCall(provider) { history ->
+            val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(provider)) { history ->
                 requests++
                 val contents = buildContents(history, enableToolCall = true)
                 assertEquals(listOf("user"), roles(contents))
@@ -90,14 +96,14 @@ class GeminiContentsSerializationTest {
             """<tool_result name="echo"><content>pong</content></tool_result>"""
         )
         for (reply in replies) {
-            val outcome = ModelConfigConnectionTester.probeToolCall(ApiProviderType.GOOGLE) { reply }
+            val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(ApiProviderType.GOOGLE)) { reply }
             assertEquals(ModelConnectionTestOutcome.UNVERIFIED, outcome)
         }
     }
 
     @Test
     fun `translation gateways still receive the paired call and tool result`() = runBlocking {
-        val outcome = ModelConfigConnectionTester.probeToolCall(ApiProviderType.OPENAI_GENERIC) { history ->
+        val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(ApiProviderType.OPENAI_GENERIC)) { history ->
             assertEquals(
                 listOf(PromptTurnKind.SYSTEM, PromptTurnKind.USER, PromptTurnKind.ASSISTANT, PromptTurnKind.TOOL_RESULT),
                 history.map { it.kind }
