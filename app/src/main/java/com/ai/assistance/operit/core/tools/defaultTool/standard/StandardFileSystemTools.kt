@@ -142,7 +142,9 @@ open class StandardFileSystemTools(protected val context: Context) {
 
     private fun restoreNativeRipgrepResultPath(path: String, environment: String?): String =
         if (PathMapper.isLinuxEnvironment(environment)) {
-            PathMapper.unmapLinuxPath(context, path) ?: path
+            requireNotNull(PathMapper.unmapLinuxPath(context, path)) {
+                "Linux grep result is outside the Ubuntu root"
+            }
         } else {
             path
         }
