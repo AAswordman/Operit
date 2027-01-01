@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.data.model
 
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -22,6 +23,9 @@ object ChatMessageTimestampAllocator {
     }
 
     fun observe(timestamp: Long) {
+        // A damaged history row must not advance the process-wide clock for every chat.
+        if (timestamp > System.currentTimeMillis() + TimeUnit.HOURS.toMillis(1)) return
+
         while (true) {
             val previous = lastIssuedTimestamp.get()
             if (timestamp <= previous) {
