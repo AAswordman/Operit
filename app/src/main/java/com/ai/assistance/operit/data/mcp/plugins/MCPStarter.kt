@@ -36,9 +36,8 @@ class MCPStarter(private val context: Context) {
     private val starterDispatcher = Dispatchers.IO.limitedParallelism(6)
     private val starterScope = CoroutineScope(starterDispatcher + SupervisorJob())
     private val terminal = Terminal.getInstance(context)
-    // Cached positive probe result. Failures stay uncached so a later call retries once the
-    // terminal is ready; caching a failed probe blocked every later bridge start (issue #1433).
-    private var pnpmInstalled: Boolean? = null
+    // A failed probe can mean the shared terminal is still starting.
+    private var pnpmInstalled = false
 
     /** Plugin initialization status enum */
     enum class PluginInitStatus {
@@ -82,7 +81,7 @@ class MCPStarter(private val context: Context) {
 
     /** Check if pnpm is installed in terminal */
     private suspend fun isPnpmInstalled(): Boolean {
-        if (pnpmInstalled == true) return true
+        if (pnpmInstalled) return true
 
         val sessionId = getOrCreateSharedSession()
         if (sessionId == null) {
