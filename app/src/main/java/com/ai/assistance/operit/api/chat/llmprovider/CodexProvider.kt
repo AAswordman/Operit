@@ -51,6 +51,8 @@ class CodexProvider(
     thinkingConfigurations = thinkingConfigurations,
     thinkingOptionId = thinkingOptionId,
 ) {
+    private val sessionId = UUID.randomUUID().toString()
+
     override fun applyAuthenticationHeaders(builder: Request.Builder, currentApiKey: String) {
         super.applyAuthenticationHeaders(builder, currentApiKey)
         val accountId = authManager.currentAccountId()
@@ -58,7 +60,7 @@ class CodexProvider(
         builder.header("ChatGPT-Account-ID", accountId)
         builder.header("originator", "operit")
         builder.header("User-Agent", "Operit/${BuildConfig.VERSION_NAME}")
-        builder.header("session-id", UUID.randomUUID().toString())
+        builder.header("session-id", sessionId)
         authManager.currentResidency()?.let { residency ->
             builder.header("x-openai-internal-codex-residency", residency)
         }

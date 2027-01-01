@@ -112,7 +112,8 @@ open class OpenAIResponsesProvider(
     }
 
     private fun shouldAttachPromptCacheKey(): Boolean {
-        return responsesProviderType == ApiProviderType.OPENAI_RESPONSES
+        return responsesProviderType == ApiProviderType.OPENAI_RESPONSES ||
+            responsesProviderType == ApiProviderType.OPENAI_CODEX
     }
 
     private fun buildPromptCacheKey(
