@@ -84,11 +84,6 @@ object AIMessageManager {
     /** 用户主动取消操作时的取消原因；系统触发的取消路径必须传入各自的真实原因。 */
     const val CANCELLATION_REASON_USER = "User cancelled"
 
-    /**
-     * 测试缝：替换 ToolPkg 执行取消的最终落地调用，使 [cancelOperation] 的 reason 透传
-     * 可在 JVM 测试中验证；生产为 null（走真实 [PackageManager]）。
-     */
-    internal var toolPkgCancelOverride: ((chatKey: String, reason: String) -> Unit)? = null
     // 聊天总结的消息数量阈值 - 移除硬编码，改用动态设置
     // private const val SUMMARY_CHUNK_SIZE = 4
 
@@ -656,6 +651,16 @@ object AIMessageManager {
     }
 
     fun cancelOperation(chatId: String, reason: String = CANCELLATION_REASON_USER) {
+        cancelOperation(chatId, reason) { key, cause ->
+            packageManager.cancelToolPkgExecutionsForChat(key, cause)
+        }
+    }
+
+    internal fun cancelOperation(
+        chatId: String,
+        reason: String = CANCELLATION_REASON_USER,
+        cancelTools: (String, String) -> Unit
+    ) {
         val chatKey = chatId.ifBlank { DEFAULT_CHAT_KEY }
         AppLogger.d(TAG, "请求取消AI操作: chatId=$chatKey, reason=$reason")
 
@@ -670,15 +675,8 @@ object AIMessageManager {
         }
 
         if (chatId.isNotBlank()) {
-            val cancelOverride = toolPkgCancelOverride
-            if (cancelOverride != null) {
-                cancelOverride(chatKey, reason)
-            } else {
-                runCatching {
-                    packageManager.cancelToolPkgExecutionsForChat(chatKey, reason)
-                }.onFailure { error ->
-                    AppLogger.e(TAG, "取消ToolPkg JS执行失败: chatId=$chatKey, reason=$reason", error)
-                }
+            runCatching { cancelTools(chatKey, reason) }.onFailure { error ->
+                AppLogger.e(TAG, "取消ToolPkg JS执行失败: chatId=$chatKey, reason=$reason", error)
             }
         }
 
