@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.util
 
+import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPlugin
@@ -15,6 +16,35 @@ import org.junit.Assume.assumeNoException
 import org.junit.Test
 
 class WaifuMessageProcessorTest {
+    @Test
+    fun isRenderableWaifuXmlBlock_keepsOnlyCompleteEmotionTags() {
+        assertTrue(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<emotion>happy</emotion>"))
+        assertTrue(WaifuMessageProcessor.isRenderableWaifuXmlBlock("  <EMOTION>sad</EMOTION>\n"))
+
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<status>busy</status>"))
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<tool name=\"x\">y</tool>"))
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<emotion>happy"))
+    }
+
+    @Test
+    fun buildRenderableContentForWaifu_preservesEmotionXmlAndDropsControlXml() {
+        requireNativeStreamSplitter()
+        val content = "开头<status>busy</status><emotion>happy</emotion><tool name=\"x\">hidden</tool>结尾"
+        assertEquals(
+            "开头<emotion>happy</emotion>结尾",
+            WaifuMessageProcessor.buildRenderableContentForWaifu(content)
+        )
+    }
+
+    @Test
+    fun snapshotPreservesClosedEmotionAndFiltersControlXml() {
+        val xml = "<emotion>happy</emotion>"
+        val content = xml + "<status>busy</status>"
+        val type = MarkdownProcessorType.XML_BLOCK.ordinal
+        val blocks = intArrayOf(type, 0, xml.length, -1, 0, 0, type, xml.length, content.length)
+        assertEquals(xml, WaifuMessageProcessor.buildRenderableSnapshot(content, true, blocks))
+    }
+
     @Test
     fun removeFencedCodeBlocks_preservesInlineBackticksAndFollowingText() {
         val content = "停止条件比如 ``` 收尾，后面还有 ``` 标记。\n后续正文。"
