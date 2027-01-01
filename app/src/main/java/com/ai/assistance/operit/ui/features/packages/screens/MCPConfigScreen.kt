@@ -41,6 +41,7 @@ import androidx.lifecycle.lifecycleScope
 import com.ai.assistance.operit.data.mcp.MCPLocalServer
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import com.ai.assistance.operit.data.mcp.plugins.MCPDeployer
+import com.ai.assistance.operit.data.mcp.plugins.MCPStarter
 import com.ai.assistance.operit.ui.features.packages.components.dialogs.MCPServerDetailsDialog
 import com.ai.assistance.operit.ui.features.packages.dialogs.MCPPackageDetailsDialog
 import com.ai.assistance.operit.ui.features.packages.screens.mcp.components.MCPCommandsEditDialog
@@ -75,7 +76,8 @@ fun MCPConfigScreen(
     val context = LocalContext.current
     val activity = context as? androidx.activity.ComponentActivity
     val mcpLocalServer = remember { MCPLocalServer.getInstance(context) }
-    val mcpRepository = remember { MCPRepository(context) }
+    val mcpRepository = remember { MCPRepository(context.applicationContext) }
+    val starter = remember { MCPStarter(context.applicationContext, mcpRepository) }
 
     val scope = rememberCoroutineScope()
 
@@ -124,6 +126,7 @@ fun MCPConfigScreen(
     var isRefreshing by remember { mutableStateOf(false) }
     var isToolsLoading by remember { mutableStateOf(true) }
     var pendingPluginId by remember { mutableStateOf<String?>(null) }
+    val pluginActionInProgress by MCPStarter.changingPlugins.collectAsState()
     var toolRefreshTrigger by remember { mutableStateOf(0) }
 
     // Freeze list order within this screen session (avoid jumping when status changes)
@@ -1325,11 +1328,8 @@ fun MCPConfigScreen(
                                         }
                                     },
                                     isEnabled = pluginEnabledState.value,
-                                    onEnabledChange = { isChecked ->
-                                        scope.launch {
-                                            mcpLocalServer.setServerEnabled(pluginId, isChecked)
-                                        }
-                                    },
+                                    isActionInProgress = pluginId in pluginActionInProgress,
+                                    onEnabledChange = { enabled -> starter.setPluginEnabled(pluginId, enabled) },
                                     isRunning = pluginRunningState.value,
                                     isDeployed = deploySuccessState.value,
                                     isConfigValid = isRemote || deploySuccessState.value,
@@ -1533,6 +1533,7 @@ private fun PluginListItem(
     onEdit: () -> Unit,
     isEnabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
+    isActionInProgress: Boolean = false,
     isRunning: Boolean = false,
     isDeployed: Boolean = false,
     isConfigValid: Boolean = true,
@@ -1695,11 +1696,20 @@ private fun PluginListItem(
                     }
                 }
 
+                // Show progress while the runtime is being started or stopped.
+                if (isActionInProgress) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
+
                 // 紧凑的开关
                 Switch(
                     checked = isEnabled,
                     onCheckedChange = onEnabledChange,
-                    enabled = isConfigValid,
+                    enabled = isConfigValid && !isActionInProgress,
                     modifier = Modifier.scale(0.8f),
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.primary,

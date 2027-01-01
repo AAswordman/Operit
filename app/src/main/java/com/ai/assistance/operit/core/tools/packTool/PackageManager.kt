@@ -4006,7 +4006,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
         sb.appendLine()
         sb.appendLine("Available tools:")
 
-        toolPackage.tools.forEach { tool ->
+        toolPackage.tools.sortedBy { it.name }.forEach { tool ->
             // 使用 serverName:toolName 格式
             sb.appendLine("- $serverName:${tool.name}: ${tool.description.resolve(context)}")
             if (tool.parameters.isNotEmpty()) {

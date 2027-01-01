@@ -1194,14 +1194,14 @@ class MCPRepository(private val context: Context) {
      * 注册由多个生命周期节点触发（启动校验、MCP 管理页的远程发现），所以这里必须幂等：
      * 已注册的工具会被跳过，重复调用不会产生重复注册。
      */
-    fun registerToolsForPlugin(pluginId: String) {
+    fun registerToolsForPlugin(pluginId: String): Boolean {
         try {
             AppLogger.d(TAG, "正在为插件 $pluginId 注册工具...")
 
             val pluginMetadata = mcpLocalServer.getPluginMetadata(pluginId)
             if (pluginMetadata == null) {
                 AppLogger.w(TAG, "在MCPLocalServer中找不到插件 $pluginId 的元数据")
-                return
+                return false
             }
 
             val mcpManager = MCPManager.getInstance(context)
@@ -1224,7 +1224,7 @@ class MCPRepository(private val context: Context) {
 
             if (toolsToRegister.isEmpty()) {
                 AppLogger.w(TAG, "插件 $pluginId 没有可注册的工具")
-                return
+                return false
             }
 
             // 统一注册工具
@@ -1252,8 +1252,10 @@ class MCPRepository(private val context: Context) {
                 AppLogger.i(TAG, "成功注册工具: $prefixedToolName")
             }
             AppLogger.d(TAG, "插件 $pluginId 的工具注册完成，共 ${toolsToRegister.size} 个")
+            return true
         } catch (e: Exception) {
             AppLogger.e(TAG, "为插件 $pluginId 注册工具时发生异常", e)
+            return false
         }
     }
 
