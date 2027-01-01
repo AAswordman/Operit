@@ -21,6 +21,7 @@ import com.ai.assistance.operit.data.model.StandardModelParameters
 import com.ai.assistance.operit.data.model.SummarySectionOverride
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ApiKeyInfo
+import com.ai.assistance.operit.data.model.clearPreviousProviderCredentials
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -752,7 +753,7 @@ class ModelConfigManager(
             enableToolCall: Boolean
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(
+            it.clearPreviousProviderCredentials(apiProviderTypeId).copy(
                     apiKey = apiKey,
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,

@@ -3535,6 +3535,11 @@
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter(다중 모델 허브)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">API 키 받기</string>
+    <string name="switch_model_provider">%1$s(으)로 전환할까요?</string>
+    <string name="switch_model_provider_credentials">엔드포인트가 초기화되고 API 키, 키 풀, 사용자 지정 헤더가 삭제됩니다. 기존 설정을 유지하려면 새 설정을 만드세요.</string>
+    <string name="switch_model_provider_confirm">삭제 후 전환</string>
     <string name="provider_4router">4Router</string>
     <string name="provider_nous_portal">Nous Portal</string>
     <string name="provider_infiniai">InfiniAI</string>

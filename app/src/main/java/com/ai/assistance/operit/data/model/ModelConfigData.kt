@@ -28,6 +28,7 @@ enum class ApiProviderType {
         IFLOW, // iFlow
         OPENROUTER, // OpenRouter (多模型聚合)
         OPENCODE, // OpenCode Zen/Go (按基础路径选择服务，按模型ID选择协议)
+        XINDU, // Xindu
         FOUR_ROUTER, // 4Router
         NOUS_PORTAL, // Nous Portal / Inference API
         INFINIAI, // 无问芯穹
@@ -220,6 +221,20 @@ fun getModelByIndex(modelName: String, index: Int): String {
     if (modelName.isEmpty()) return ""
     val models = modelName.split(",").map { it.trim() }.filter { it.isNotEmpty() }
     return if (index >= 0 && index < models.size) models[index] else models.getOrNull(0) ?: ""
+}
+
+internal fun ModelConfigData.hasProviderCredentials(key: String): Boolean =
+        key.isNotBlank() || apiKeyPool.isNotEmpty() || customHeaders.isNotBlank() && customHeaders.trim() != "{}"
+
+internal fun ModelConfigData.clearPreviousProviderCredentials(nextProviderId: String): ModelConfigData {
+        if (apiProviderTypeId == nextProviderId) return this
+        return copy(
+                apiKey = "",
+                useMultipleApiKeys = false,
+                apiKeyPool = emptyList(),
+                currentKeyIndex = 0,
+                customHeaders = "{}"
+        )
 }
 
 /** 获取模型列表 */

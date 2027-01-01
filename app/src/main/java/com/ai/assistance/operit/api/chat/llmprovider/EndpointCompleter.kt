@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.api.chat.llmprovider
 
+import com.ai.assistance.operit.data.collects.ApiProviderConfigs
 import com.ai.assistance.operit.data.model.ApiProviderType
 import java.net.URL
 
@@ -7,6 +8,13 @@ import java.net.URL
  * 用于自动补全API端点URL的工具类。
  */
 object EndpointCompleter {
+
+    internal fun protocolForModel(provider: ApiProviderType, model: String): ApiProviderType =
+        if (provider == ApiProviderType.XINDU && model == ApiProviderConfigs.XINDU_RESPONSES_MODEL) {
+            ApiProviderType.OPENAI_RESPONSES_GENERIC
+        } else {
+            provider
+        }
 
     /**
      * 为类似OpenAI的服务自动补全API端点URL。

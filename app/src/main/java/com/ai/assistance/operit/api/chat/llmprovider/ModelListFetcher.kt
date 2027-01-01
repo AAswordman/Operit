@@ -45,13 +45,13 @@ object ModelListFetcher {
             listOf("kimi-for-coding")
 
     // 使用更长的超时时间
-    private val client =
-            UnsafeModelSsl.apply(
-                    OkHttpClient.Builder()
-                            .connectTimeout(30, TimeUnit.SECONDS)
-                            .readTimeout(30, TimeUnit.SECONDS)
-                            .writeTimeout(30, TimeUnit.SECONDS)
-            ).build()
+    private val platformClient =
+            OkHttpClient.Builder()
+                    .connectTimeout(30, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .writeTimeout(30, TimeUnit.SECONDS)
+                    .build()
+    private val legacyClient by lazy { UnsafeModelSsl.apply(platformClient.newBuilder()).build() }
 
     /**
      * 从API端点URL派生出模型列表URL
@@ -70,6 +70,7 @@ object ModelListFetcher {
                     ApiProviderType.OPENAI_RESPONSES,
                     ApiProviderType.OPENAI_RESPONSES_GENERIC,
                     ApiProviderType.OPENAI_GENERIC,
+                    ApiProviderType.XINDU,
                     ApiProviderType.OPENAI_LOCAL -> "${extractBaseUrl(apiEndpoint)}/v1/models"
                     ApiProviderType.ANTHROPIC,
                     ApiProviderType.ANTHROPIC_GENERIC -> "${extractBaseUrl(apiEndpoint)}/v1/models"
@@ -198,6 +199,10 @@ object ModelListFetcher {
             apiEndpoint: String,
             apiProviderType: ApiProviderType = ApiProviderType.OPENAI
     ): Result<List<ModelOption>> {
+        if (apiProviderType == ApiProviderType.XINDU && apiKey.isBlank()) {
+            return Result.failure(IllegalArgumentException(context.getString(R.string.onboarding_config_api_key_missing)))
+        }
+        val client = if (apiProviderType == ApiProviderType.XINDU) platformClient else legacyClient
         AppLogger.d(TAG, "开始获取模型列表: 端点=${sanitizeUrlForLog(apiEndpoint, apiKey)}, 提供商=${apiProviderType.name}")
 
         return withContext(Dispatchers.IO) {
@@ -361,6 +366,7 @@ object ModelListFetcher {
                                     ApiProviderType.OPENAI_RESPONSES_GENERIC,
                                     ApiProviderType.OPENAI_GENERIC,
                                     ApiProviderType.OPENAI_LOCAL,
+                                    ApiProviderType.XINDU,
                                     ApiProviderType.DEEPSEEK,
                                     ApiProviderType.MOONSHOT,
                                     ApiProviderType.MIMO,
@@ -446,6 +452,9 @@ object ModelListFetcher {
 
         try {
             val jsonObject = JSONObject(jsonResponse)
+            if (!jsonObject.isNull("error")) {
+                throw JSONException(context.getString(R.string.modellist_error_fetch_failed))
+            }
             if (!jsonObject.has("data")) {
                 AppLogger.e(TAG, "OpenAI响应格式错误: 缺少'data'字段")
                 throw JSONException(context.getString(R.string.modellist_error_missing_data))

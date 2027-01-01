@@ -3305,6 +3305,11 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (agregasi pelbagai model)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Dapatkan kunci</string>
+    <string name="switch_model_provider">Tukar ke %1$s?</string>
+    <string name="switch_model_provider_credentials">Alamat titik akhir akan ditetapkan semula. Kunci API, kumpulan kunci dan pengepala tersuai akan dipadamkan. Cipta konfigurasi berasingan untuk mengekalkan tetapan ini.</string>
+    <string name="switch_model_provider_confirm">Padam dan tukar</string>
     <string name="provider_infiniai">Infinigence-AI</string>
     <string name="provider_alipay_bailing">Model Bailing Alipay</string>
     <string name="provider_lmstudio">LM Studio (model tempatan)</string>

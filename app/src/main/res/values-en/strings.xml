@@ -4246,6 +4246,11 @@
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (Multi-model Hub)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Get API key</string>
+    <string name="switch_model_provider">Switch to %1$s?</string>
+    <string name="switch_model_provider_credentials">Switching resets the endpoint and clears the API key, key pool and custom headers. To keep these settings, create a separate configuration.</string>
+    <string name="switch_model_provider_confirm">Clear and switch</string>
     <string name="provider_4router">4Router</string>
     <string name="provider_nous_portal">Nous Portal</string>
     <string name="provider_infiniai">InfiniAI</string>

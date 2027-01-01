@@ -269,6 +269,11 @@
     <string name="token_stats_metric_tokens">トークン</string>
     <string name="token_stats_pricing_configuration">設定上の料金</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">キーを取得</string>
+    <string name="switch_model_provider">%1$s に切り替えますか？</string>
+    <string name="switch_model_provider_credentials">接続先がリセットされ、API キー、キープール、カスタムヘッダーが削除されます。残す場合は別の設定を作成してください。</string>
+    <string name="switch_model_provider_confirm">削除して切り替え</string>
     <string name="provider_minimax">MiniMax</string>
     <string name="token_activity_title">利用状況</string>
     <string name="token_activity_current_streak_badge">%1$d日連続</string>

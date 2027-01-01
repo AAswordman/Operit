@@ -3920,6 +3920,11 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (Agregarea mai multor modele)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Obține cheia</string>
+    <string name="switch_model_provider">Comuți la %1$s?</string>
+    <string name="switch_model_provider_credentials">Adresa va fi resetată, iar cheia API, grupul de chei și anteturile personalizate vor fi șterse. Creează o altă configurație pentru a păstra aceste setări.</string>
+    <string name="switch_model_provider_confirm">Șterge și comută</string>
     <string name="provider_4router">4Router</string>
     <string name="provider_nous_portal">Nous Portal</string>
     <string name="provider_infiniai">Fără întrebări despre cerul stelar</string>

@@ -195,24 +195,24 @@ private class LlmNetworkEventListener(
 }
 
 internal object SharedHttpClient {
-    val instance: OkHttpClient by lazy {
-        UnsafeModelSsl.apply(
-            OkHttpClient.Builder()
-                // Increase the connection timeout to handle slow networks better.
-                .connectTimeout(60, TimeUnit.SECONDS)
-                // Set long read/write timeouts for streaming responses.
-                .readTimeout(1000, TimeUnit.SECONDS)
-                .writeTimeout(1000, TimeUnit.SECONDS)
-                .eventListenerFactory(LlmNetworkEventListenerFactory)
-                // Use a connection pool to reuse connections, improving latency and reducing resource usage.
-                // Increased idle connections to 10 from the default of 5.
-                .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
-                // Explicitly enable HTTP/2, which is the default but good to have declared.
-                // OkHttp will use HTTP/2 if the server supports it, falling back to HTTP/1.1.
-                .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
-        )
+    val platform: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            // Increase the connection timeout to handle slow networks better.
+            .connectTimeout(60, TimeUnit.SECONDS)
+            // Set long read/write timeouts for streaming responses.
+            .readTimeout(1000, TimeUnit.SECONDS)
+            .writeTimeout(1000, TimeUnit.SECONDS)
+            .eventListenerFactory(LlmNetworkEventListenerFactory)
+            // Use a connection pool to reuse connections, improving latency and reducing resource usage.
+            // Increased idle connections to 10 from the default of 5.
+            .connectionPool(ConnectionPool(10, 5, TimeUnit.MINUTES))
+            // Explicitly enable HTTP/2, which is the default but good to have declared.
+            // OkHttp will use HTTP/2 if the server supports it, falling back to HTTP/1.1.
+            .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))
             .build()
     }
+
+    val instance: OkHttpClient by lazy { UnsafeModelSsl.apply(platform.newBuilder()).build() }
 }
 
 /** AI服务工厂，根据提供商类型创建相应的AIService实例 */
@@ -278,6 +278,7 @@ object AIServiceFactory {
             configId = config.id,
         )
     }
+
     private fun buildService(
         config: ModelConfigData,
         modelConfigManager: ModelConfigManager,
@@ -291,13 +292,24 @@ object AIServiceFactory {
             )
         }
 
-        val httpClient = SharedHttpClient.instance
+        return buildBuiltInService(config, modelConfigManager, context)
+    }
+
+    internal fun buildBuiltInService(
+        config: ModelConfigData,
+        modelConfigManager: ModelConfigManager,
+        context: Context
+    ): AIService {
+        val providerTypeId = config.apiProviderTypeId.trim()
         val customHeaders = parseCustomHeaders(config.customHeaders)
         val providerType =
             ApiProviderType.fromProviderTypeId(providerTypeId)
                 ?: throw IllegalArgumentException(
                     "AI provider type not found or not enabled: $providerTypeId"
                 )
+
+        val httpClient = if (providerType == ApiProviderType.XINDU) SharedHttpClient.platform else SharedHttpClient.instance
+        val protocol = EndpointCompleter.protocolForModel(providerType, config.modelName)
 
         // 根据配置决定使用单个API Key还是多API Key轮询
         val apiKeyProvider = if (config.useMultipleApiKeys) {
@@ -314,7 +326,7 @@ object AIServiceFactory {
         // Tool Call支持标志
         val enableToolCall = config.enableToolCall
 
-        return when (providerType) {
+        return when (protocol) {
             // OpenAI格式，支持原生和兼容OpenAI API的服务
             // xAI uses the OpenAI-compatible Chat Completions protocol.
             ApiProviderType.XAI ->
@@ -349,6 +361,7 @@ object AIServiceFactory {
                     includeUsageInStream = true,
                 )
 
+            ApiProviderType.XINDU,
             ApiProviderType.OPENAI_GENERIC,
             ApiProviderType.OPENAI_LOCAL ->
                 OpenAIProvider(
