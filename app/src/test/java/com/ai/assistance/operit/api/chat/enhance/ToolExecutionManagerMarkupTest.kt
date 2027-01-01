@@ -1,16 +1,37 @@
 package com.ai.assistance.operit.api.chat.enhance
 
+import com.ai.assistance.operit.data.model.ToolParameter
+import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.ChatMarkupRegex
+import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /**
  * Regression coverage for issue #1059: tool round markup was appended to the assistant stream
  * without a line break, so the XML block detector - which only opens a block at a line boundary -
  * treated the tool result as plain model text.
+ *
+ * Also covers tool markup quoted inside a think block: the splitter keeps the whole block as one
+ * think group, and extractToolInvocations must not turn that quote into an invocation.
  */
 class ToolExecutionManagerMarkupTest {
+
+    private var previousSystemLogEnabled = true
+
+    @Before
+    fun disableAndroidSystemLogForJvmTests() {
+        previousSystemLogEnabled = AppLogger.enableSystemLog
+        AppLogger.enableSystemLog = false
+    }
+
+    @After
+    fun restoreAndroidSystemLog() {
+        AppLogger.enableSystemLog = previousSystemLogEnabled
+    }
 
     private val toolResultMarkup =
         "<tool_result_Xy9Z name=\"zhipu_draw\" status=\"success\">" +
@@ -63,6 +84,37 @@ class ToolExecutionManagerMarkupTest {
     @Test
     fun ensureOwnLine_doesNotStackRedundantBlankLines() {
         assertEquals("\ndone\n", ToolExecutionManager.ensureOwnLine("\ndone\n"))
+    }
+
+    /**
+     * The quoted call sits inside a properly closed think block, so no tag-parsing defect is needed
+     * for it to surface; scanning think groups alone made it a real invocation.
+     */
+    @Test
+    fun extractToolInvocations_ignoresToolMarkupQuotedInsideThinkBlock() = runBlocking {
+        val quotedCall = "<tool name=\"read_file\"><param name=\"path\">secret.txt</param></tool>"
+        val quotedInReasoning = "<think>之前调用的是 $quotedCall，现在可以回答了。</think>\n最终答案。"
+        val quotedInFencedCodeInsideReasoning =
+            "<think>给用户看个示例：\n```\n$quotedCall\n```\n</think>\n答案。"
+
+        assertTrue(ToolExecutionManager.extractToolInvocations(quotedInReasoning).isEmpty())
+        assertTrue(
+            ToolExecutionManager.extractToolInvocations(quotedInFencedCodeInsideReasoning).isEmpty()
+        )
+    }
+
+    /** Skipping think groups must not swallow a real call: a top-level tool call is its own group. */
+    @Test
+    fun extractToolInvocations_stillExtractsTopLevelToolCall() = runBlocking {
+        val round =
+            "<think>用户要看文件，先读取。</think>\n" +
+                "<tool name=\"read_file\"><param name=\"path\">a.txt</param></tool>"
+
+        val invocations = ToolExecutionManager.extractToolInvocations(round)
+
+        assertEquals(1, invocations.size)
+        assertEquals("read_file", invocations.single().tool.name)
+        assertEquals(listOf(ToolParameter("path", "a.txt")), invocations.single().tool.parameters)
     }
 
     private fun assertToolResultOpensAtLineStart(round: String) {
