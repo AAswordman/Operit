@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -109,7 +110,7 @@ fun AttachmentSelectorPanel(
 
     // 文件/图片选择器启动器
     val imagePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetMultipleContents()
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             coroutineScope.launch {
@@ -177,7 +178,11 @@ fun AttachmentSelectorPanel(
                                 AttachmentPanelItem(
                                         icon = Icons.Default.Image,
                                         label = context.getString(R.string.attachment_photo),
-                                        onClick = { imagePickerLauncher.launch("image/*") }
+                                        onClick = {
+                                            imagePickerLauncher.launch(
+                                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                            )
+                                        }
                                 ),
                                 AttachmentPanelItem(
                                         icon = Icons.Default.PhotoCamera,
@@ -349,7 +354,7 @@ fun AttachmentSelectorPopupPanel(
     var showPackageDialog by remember { mutableStateOf(false) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.GetMultipleContents()
+            contract = ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             coroutineScope.launch {
@@ -383,7 +388,11 @@ fun AttachmentSelectorPopupPanel(
                     AttachmentPanelItem(
                             icon = Icons.Default.Image,
                             label = context.getString(R.string.attachment_photo),
-                            onClick = { imagePickerLauncher.launch("image/*") }
+                            onClick = {
+                                imagePickerLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
                     ),
                     AttachmentPanelItem(
                             icon = Icons.Default.PhotoCamera,
