@@ -124,7 +124,7 @@ fun <T> MarketBrowseList(
         initialFirstVisibleItemScrollOffset = initialFirstVisibleItemScrollOffset
     )
     val pullToRefreshState = rememberPullToRefreshState()
-    val showInitialLoading = isLoading && items.isEmpty()
+    val showInitialLoading = (isLoading || isLoadingMore) && items.isEmpty()
     val lastLoadMoreIndex = remember { mutableStateOf(-1) }
     val isRefreshing = isLoading && items.isNotEmpty() && searchQuery.isBlank()
 
