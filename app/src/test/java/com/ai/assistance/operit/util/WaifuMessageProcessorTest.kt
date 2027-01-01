@@ -179,6 +179,21 @@ class WaifuMessageProcessorTest {
     }
 
     @Test
+    fun streamedListMarkersDoNotCommitAnUnstablePrefix() {
+        requireNativeStreamSplitter()
+        for (marker in listOf("1.", "-")) {
+            val session = WaifuMessageProcessor.StreamingSession()
+            val prefix = "建议：\n$marker"
+            val complete = "$prefix 先喝水。\n最后休息。"
+            val emitted = session.collectStableSegments(prefix) +
+                session.collectStableSegments("$prefix 先喝") +
+                session.collectFinalSegments(complete)
+            assertEquals(WaifuMessageProcessor.splitMessageBySentences(complete), emitted)
+            assertTrue(emitted.joinToString("").contains("最后休息"))
+        }
+    }
+
+    @Test
     fun splitMessageBySentences_preservesDollarBlockLatex() {
         requireNativeStreamSplitter()
         val content = "早该说这句：$$\\colorbox{pink}{\\text{早该说这句}}$$ 就这样。"

@@ -37,6 +37,7 @@ object WaifuMessageProcessor {
         Regex("(?<=[。！？~～])(?![\"'”’」』])|(?<=[!?])(?![\"'”’」』])|(?<=\\.)(?![.\\d\"'”’」』])|(?<=\\.)$|(?<=\\.{3})|(?<=[…](?![…]))")
     private val SENTENCE_END_REGEX =
         Regex("(?:[。！？~～.!?…]|\\.{3})\\s*$")
+    private val LIST_MARKER = Regex("""(?:\d+\.|[-*+])(?:\s+.*)?""")
     private val HORIZONTAL_RULE_REGEX = Regex("^[-_*]{3,}$")
     private val MARKDOWN_ENTITY_REGEX = Regex("""!?\[[^\]]*?\]\([^)]*?\)""")
     private val BARE_URL_REGEX = Regex("""https?://$URL_CHARS+""")
@@ -225,7 +226,7 @@ object WaifuMessageProcessor {
                     session.destroy()
                 }
                 val segments = splitMessageBySentencesInternal(
-                    content = renderable,
+                    content = buildRenderableContentForWaifu(renderable),
                     removePunctuation = false,
                     includeTrailingIncomplete = final,
                     resolveEmoji = resolveEmoji,
@@ -724,8 +725,17 @@ object WaifuMessageProcessor {
         segment: Segment,
         hasFollowingStableBoundarySegment: Boolean,
     ): Boolean {
+        val lastLine = getLastVisibleLine(rawContent)
+        // A trailing "1." can still become a list marker when the next chunk starts with a space.
+        if (!hasFollowingStableBoundarySegment) {
+            val isList = segment.blockType == MarkdownProcessorType.ORDERED_LIST ||
+                segment.blockType == MarkdownProcessorType.UNORDERED_LIST
+            val startsWithMarker = LIST_MARKER.matches(lastLine)
+            if (startsWithMarker && lastLine.none { it.isWhitespace() }) return true
+            if (isList || startsWithMarker) return !hasStableSentenceEnding(cleanedContent)
+        }
         return !hasStableSentenceEnding(cleanedContent) &&
-            !lineAllowsStableWithoutSentenceEnding(getLastVisibleLine(rawContent)) &&
+            !lineAllowsStableWithoutSentenceEnding(lastLine) &&
             !segment.canUseBlockBoundaryAsStableEnding(
                 hasFollowingStableBoundarySegment = hasFollowingStableBoundarySegment
             )
@@ -949,11 +959,9 @@ object WaifuMessageProcessor {
             MarkdownProcessorType.UNORDERED_LIST,
             MarkdownProcessorType.BLOCK_LATEX,
             MarkdownProcessorType.TABLE,
-            MarkdownProcessorType.IMAGE -> true
+            MarkdownProcessorType.IMAGE,
+            MarkdownProcessorType.XML_BLOCK -> true
 
-            // buildRenderableContentForWaifu 已先把控制 XML 过滤掉，能进入句子分割的
-            // XML_BLOCK 只可能是已注册渲染标签（如 voice），它是稳定的可见原子段落。
-            MarkdownProcessorType.XML_BLOCK,
             MarkdownProcessorType.HORIZONTAL_RULE,
             MarkdownProcessorType.BOLD,
             MarkdownProcessorType.ITALIC,
