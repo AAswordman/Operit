@@ -1,3 +1,5 @@
+import { projection } from '../film/player.ts';
+import { screenplay, passages } from '../film/score.ts';
 import { bridge } from '../bridge.ts';
 import { monthDay } from '../data/dates.ts';
 import { pad2 } from '../data/format.ts';
@@ -53,15 +55,14 @@ export function director(
   const layers = cues.map(verse);
   ink.append(...layers.map((item) => item.node));
   const brand = el('div', 'wordmark', [foilLogo(), el('b', '', ['Operit']), el('span', '', [String(p.year)])]);
-  const summary = el('h1', 'spoken', [`星河手记 · Operit ${p.year} 年度报告`]);
+  const summary = el('h1', 'spoken', [`Operit ${p.year} 年度总结报告`]);
   const sample = el('span', 'sample', ['个人数据示例']);
   if (import.meta.env.DEV) brand.append(sample);
   const route = button('', () => openRoute(), 'route');
   route.append(compass(), el('span', '', ['航线']));
   const close = button('', () => bridge.close(), 'close');
-  close.setAttribute('aria-label', '关闭年度报告');
+  close.setAttribute('aria-label', '关闭年度总结报告');
   const bar = el('div', 'mast', [brand, route, close]);
-  const intro = el('div', 'embark', [el('i'), el('span', '', ['向上滑动，启程'])]);
   const index = el('span', 'index');
   const measure = el('div', 'measure');
   const progress = el('div', 'journey-progress', [measure, index]);
@@ -131,7 +132,7 @@ export function director(
   }
   const flare = el('div', 'passage');
   const print = woodcut();
-  stage.append(summary, flare, print.root, marks, ink, progress, intro, orbitUI, help, bar);
+  stage.append(summary, flare, print.root, marks, ink, progress, orbitUI, help, bar);
   let badge = records.milestone > 0 ? `第 ${count(records.milestone)} 颗星` : '';
   const anchor = document.createElement('div');
   anchor.className = 'beacon';
@@ -139,7 +140,10 @@ export function director(
   let instruments: ReturnType<typeof observatory> | null = null;
   let memory: ReturnType<typeof memoryNavigator> | null = null;
   let finale: ((t: number) => void) | null = null;
+  let projectionFrame: ReturnType<typeof projection> | null = null;
   let waiting = true;
+  const itinerary = () => [...cues, ...(waiting ? [] : passages)].sort((a, b) => a.at - b.at);
+  let routeStops = itinerary();
   let lastIndex = 0;
   let lastPosition = -1;
   let lastStarCount = -1;
@@ -149,7 +153,7 @@ export function director(
   progress.append(nameTag);
   function openRoute() {
     const items = el('nav', 'route-list');
-    cues.forEach((cue, i) => {
+    routeStops.forEach((cue, i) => {
       const row = button(
         '',
         () => {
@@ -159,13 +163,15 @@ export function director(
         'stop',
       );
       const summary =
-        cue.at === 0
-          ? String(p.year)
-          : cue.at === 18
-            ? '海报'
-            : cue.at === 8
-              ? cue.tag.split('   /')[0]
-              : `${cue.headline} ${cue.unit}`.trim();
+        'second' in cue
+          ? cue.tag
+          : cue.at === 0
+            ? String(p.year)
+            : cue.at === 18
+              ? '海报'
+              : cue.at === 8
+                ? cue.tag.split('   /')[0]
+                : `${cue.headline} ${cue.unit}`.trim();
       row.append(el('small', '', [pad2(i + 1)]), el('strong', '', [cue.name]), el('span', 'route-fact', [summary]));
       if (i === 0 || cue.at === 7) items.append(el('h3', 'route-group', [i === 0 ? '项目篇' : '我的这一年']));
       if (i === lastIndex) row.setAttribute('aria-current', 'location');
@@ -176,7 +182,7 @@ export function director(
         motif: 'chart',
         title: '航线',
         value: pad2(lastIndex + 1),
-        unit: `/  ${pad2(cues.length)}   ${cues[lastIndex].name}`,
+        unit: `/  ${pad2(routeStops.length)}   ${routeStops[lastIndex].name}`,
         series: [],
       },
       items,
@@ -213,9 +219,8 @@ export function director(
     const t = frame.position;
     const start = t < 0.62,
       end = t > 17.48;
-    intro.hidden = !start;
+    projectionFrame?.(frame);
     if (import.meta.env.DEV) sample.hidden = t < 6.65 || end;
-    intro.style.opacity = String(1 - phase(t, 0.025, 0.37));
     progress.hidden = start || end;
     measure.style.transform = `scaleY(${t / END})`;
     const flash = band(t, 6.18, 6.6, 6.63, 7.14);
@@ -224,10 +229,11 @@ export function director(
     print.update(t, frame.time);
     stage.classList.toggle('on-silk', t > 6.69 && t < 7.61);
     let nearest = 0;
+    for (let i = 1; i < routeStops.length; i++)
+      if (Math.abs(t - routeStops[i].at) < Math.abs(t - routeStops[nearest].at)) nearest = i;
     for (let i = 0; i < layers.length; i++) {
       const { cue, node } = layers[i];
       const offset = t - cue.at;
-      if (Math.abs(offset) < Math.abs(t - layers[nearest].cue.at)) nearest = i;
       if (cue.at === 0 || cue.at === END) continue;
       // 停留阅读时只有镜头内物体运动，避免每帧重写未变化的文字图层。
       if (t === lastPosition) continue;
@@ -249,7 +255,7 @@ export function director(
     if (nearest !== lastIndex) {
       if (!frame.reduced && Math.abs(frame.speed) < 4) bridge.haptic('tick');
       lastIndex = nearest;
-      nameTag.textContent = layers[nearest].cue.name;
+      nameTag.textContent = routeStops[nearest].name;
       index.textContent = pad2(nearest + 1);
     }
     updatePins(frame);
@@ -312,7 +318,7 @@ export function director(
       ['creations', 'memory-sky'],
       ['interlude', 'meet'],
     ]);
-    const target = cues.find((cue) => cue.id === id || cue.id === positions.get(id));
+    const target = routeStops.find((cue) => cue.id === id || cue.id === positions.get(id));
     if (!target) return false;
     flow.go(target.at, false);
     return true;
@@ -352,9 +358,11 @@ export function director(
         ink.append(view.node);
       }
       instruments = observatory(stage, world, user, layers, flow.invalidate);
+      projectionFrame = projection(stage, root, world, flow, screenplay(p, user, records));
       finale = ending(stage, p, user, world, flow, book);
       waiting = false;
-      flow.extend(cues.map((cue) => cue.at));
+      routeStops = itinerary();
+      flow.extend(routeStops.map((cue) => cue.at));
     },
   };
 }

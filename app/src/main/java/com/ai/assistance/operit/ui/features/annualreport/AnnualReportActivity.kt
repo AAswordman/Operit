@@ -171,7 +171,7 @@ class AnnualReportActivity : ComponentActivity() {
                             .setType("image/png")
                             .putExtra(Intent.EXTRA_STREAM, uri)
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    startActivity(Intent.createChooser(send, "分享年度报告"))
+                    startActivity(Intent.createChooser(send, "分享年度总结报告"))
                     notifyPoster(action, true, "已打开分享")
                 }
                 else -> {

@@ -1,9 +1,11 @@
+import { arrivals, cameraAt } from '../film/score.ts';
 import { clamp, END, lerp, phase } from '../world/path.ts';
 
 // 路线中的每一个坐标都能到达；没有该项记录时缩短行驶距离，避免长段空场。
 // 前六段固定，异步装入个人数据不会改变正在阅读的位置。
 const STEPS = 64;
 export function pace(anchors: number[]) {
+  const spans = arrivals.map((range) => range.map(cameraAt));
   const length = new Float64Array(STEPS * END + 1);
   for (let i = 1; i < length.length; i++) {
     const t = (i - 0.5) / STEPS;
@@ -14,6 +16,11 @@ export function pace(anchors: number[]) {
         const hold = at === 16 || at === 9 ? 1.29 : 1.04;
         density = Math.max(density, hold * (1 - phase(Math.abs(at - t), 0.32, 0.63)));
       }
+    }
+    // 在回信和人物镜头留出实际滚动距离。项目段与个人数据到达的先后无关。
+    for (const [a, b, c, d] of spans) {
+      const weight = phase(t, a, b) * (1 - phase(t, c, d));
+      density += weight * (a > 17 ? 5.2 : 3.65);
     }
     length[i] = length[i - 1] + density / STEPS;
   }

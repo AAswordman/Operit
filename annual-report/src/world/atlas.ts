@@ -1,6 +1,6 @@
 import { CanvasTexture, LinearMipmapLinearFilter } from 'three';
 import { createRandom } from '../sketch/random.ts';
-import { glyphs } from './lettering.ts';
+import { title } from './lettering.ts';
 import { TAU } from './path.ts';
 
 type Paint = CanvasRenderingContext2D;
@@ -223,25 +223,6 @@ function skyline(c: Paint, h: number, y: number, seed: number) {
   for (const t of [0.05, 0.18, 0.39, 0.55]) star(c, waterX(t), y + (h - y) * t, 6 + t * 18);
 }
 
-function title(c: Paint, y: number) {
-  c.save();
-  c.translate(91, y);
-  c.scale(1.28, 1.28);
-  const gold = c.createLinearGradient(0, 0, 0, 100);
-  gold.addColorStop(0, '#fffbd9');
-  gold.addColorStop(0.6, '#ffe3a8');
-  gold.addColorStop(1, '#ffbd68');
-  c.fillStyle = gold;
-  glyphs.forEach((lines, i) => {
-    c.save();
-    c.translate(i * 108, i % 2 === 0 ? 3 : -3);
-    c.transform(1, 0, -0.06, 1, 4, 0);
-    for (const line of lines) c.fill(new Path2D(line), 'evenodd');
-    c.restore();
-  });
-  c.restore();
-}
-
 function letterpress(c: Paint, h: number, year: number, print: Imprint | null) {
   const words = (text: string, y: number, size: number, fill: string, x = 360, width = 626) => {
     c.font = `500 ${size}px "Palatino Linotype", "Songti SC", "Noto Serif CJK SC", "Microsoft YaHei", serif`;
@@ -255,9 +236,9 @@ function letterpress(c: Paint, h: number, year: number, print: Imprint | null) {
   c.fillRect(538, h * 0.092, 78, 1);
   words(`O P E R I T     /     ${year}`, h * 0.092, 29, '#ffdf9a');
   if (print === null) {
-    title(c, h * 0.203 - 62);
-    words('年  度  报  告', h * 0.315, 28, '#ffefc7');
-    words('把 这 一 年   ·   折 成 一 只 纸 船', h * 0.912, 25, '#fff1cd');
+    title(c, h * 0.202);
+    words('一 封 没 有 署 名 的 信', h * 0.307, 27, '#ffefc7');
+    words('写 给   ·   今 年 的 你', h * 0.9, 24, '#fff1cd');
   } else {
     words(print.name, h * 0.168, 64, '#fff0c8');
     words(print.verse, h * 0.234, 26, '#fff1de');

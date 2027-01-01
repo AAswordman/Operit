@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "year": 2026,
-  "generatedAt": "2026-12-27T22:13:24+08:00",
+  "generatedAt": "2027-01-01T01:30:50+08:00",
   "window": {
     "start": "2026-01-01T00:00:00+08:00",
-    "end": "2026-12-27T22:09:15+08:00",
+    "end": "2027-01-01T00:00:00+08:00",
     "timeZone": "Asia/Shanghai"
   },
   "repository": {
@@ -443,60 +443,60 @@
     "merged": 220
   },
   "issues": {
-    "opened": 698,
-    "closed": 560
+    "opened": 701,
+    "closed": 563
   },
   "stars": {
-    "atStart": 2679,
-    "atEnd": 10462,
+    "atStart": 2677,
+    "atEnd": 10497,
     "byMonth": [
       357,
       267,
-      362,
-      552,
+      361,
+      550,
       535,
       508,
       892,
-      1109,
+      1108,
       845,
-      908,
-      868,
-      580
+      905,
+      865,
+      627
     ]
   },
   "market": {
     "newEntries": {
       "script": 185,
-      "package": 470,
+      "package": 486,
       "skill": 702,
       "mcp": 23
     },
     "originals": {
       "script": 185,
-      "package": 470,
+      "package": 486,
       "skill": 23,
       "mcp": 10
     },
-    "publishers": 374,
-    "newPublishers": 365,
-    "downloads": 1717676,
+    "publishers": 384,
+    "newPublishers": 375,
+    "downloads": 2256087,
     "topEntries": [
-      {
-        "title": "🌸温柔巡检",
-        "type": "package",
-        "downloads": 70018,
-        "author": "yanjun62"
-      },
       {
         "title": "久未回复主动联系工作流模板",
         "type": "package",
-        "downloads": 64784,
+        "downloads": 92629,
         "author": "FrancisVael"
+      },
+      {
+        "title": "🌸温柔巡检",
+        "type": "package",
+        "downloads": 80257,
+        "author": "yanjun62"
       },
       {
         "title": "Conversation lock",
         "type": "package",
-        "downloads": 52530,
+        "downloads": 65083,
         "author": "ruojie108"
       }
     ]

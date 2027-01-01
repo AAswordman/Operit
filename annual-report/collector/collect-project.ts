@@ -2,11 +2,11 @@
 // 协作者的 remote 配置各不相同，本地分支也可能包含尚未提交上游的改动。
 //
 // 用法：
-//   GH_TOKEN=$(gh auth token) node ./collector/collect-project.ts --year 2026 --snapshot 2026-12-10T00:00:00+08:00
+//   GH_TOKEN=$(gh auth token) node ./collector/collect-project.ts --year 2026 --snapshot 2027-01-01T00:00:00+08:00 --output-dir ./review
 //
 // 只对传输层错误重试同一个请求；HTTP 错误、分页不完整或数据校验失败时直接退出，不写出不完整的文件。
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type {
@@ -37,11 +37,13 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 interface CliOptions {
   year: number;
   snapshot: Date;
+  outputDir: string;
 }
 
 function parseArgs(argv: string[]): CliOptions {
   let year: number | null = null;
   let snapshot: Date | null = null;
+  let outputDir = resolve(projectRoot, 'data');
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     const value = argv[index + 1];
@@ -54,13 +56,23 @@ function parseArgs(argv: string[]): CliOptions {
       snapshot = new Date(value);
       if (Number.isNaN(snapshot.getTime())) throw new Error(`无法解析快照时间：${value}`);
       index += 1;
+    } else if (flag === '--output-dir') {
+      if (value === undefined || value.trim() === '') throw new Error('--output-dir 需要一个目录');
+      outputDir = resolve(value);
+      index += 1;
     } else {
       throw new Error(`未知参数：${flag}`);
     }
   }
   if (year === null || !Number.isInteger(year)) throw new Error('缺少 --year');
   if (snapshot === null) throw new Error('缺少 --snapshot');
-  return { year, snapshot };
+  return { year, snapshot, outputDir };
+}
+
+// 同一年即使再次指定相同截止时刻，留存名单和市场计数也会改变。
+function requireUnlocked({ outputDir, year }: CliOptions): void {
+  const lock = resolve(outputDir, `${year}.sha256`);
+  if (existsSync(lock)) throw new Error(`${year} 年快照已锁定：${lock}。复核请用 --output-dir 指定其他目录。`);
 }
 
 function requireToken(): string {
@@ -206,9 +218,10 @@ interface GitHubCommit {
   parents: { sha: string }[];
 }
 
-async function collectCommits(client: GitHubClient, window: Window) {
+async function collectCommits(client: GitHubClient, window: Window, revision: string) {
+  // 固定第一批请求看到的 main，避免翻页期间的新提交挤动各页边界。
   const commits = await client.paginate<GitHubCommit>(
-    `/repos/${OWNER}/${REPO}/commits?sha=${DEFAULT_BRANCH}&per_page=100`,
+    `/repos/${OWNER}/${REPO}/commits?sha=${revision}&per_page=100`,
   );
   const nonMerge = commits.filter((commit) => commit.parents.length === 1);
   const firstCommitByLogin = new Map<string, string>();
@@ -341,7 +354,10 @@ async function searchCount(client: GitHubClient, query: string): Promise<number>
 }
 
 function isoRange(window: Window): string {
-  return `${window.start.toISOString()}..${window.end.toISOString()}`;
+  // Search 的范围包含两端，精度为秒。不能把次年元旦零点的事件算进本年。
+  const last = new Date(window.end.getTime() - 1);
+  const second = (date: Date) => date.toISOString().slice(0, 19) + 'Z';
+  return `${second(window.start)}..${second(last)}`;
 }
 
 interface Stargazer {
@@ -350,10 +366,15 @@ interface Stargazer {
 }
 
 async function collectStars(client: GitHubClient, window: Window, repoCreatedAt: string) {
+  const { body: repo } = await client.getJson<{ stargazers_count: number }>(`/repos/${OWNER}/${REPO}`);
   const stargazers = await client.paginate<Stargazer>(
     `/repos/${OWNER}/${REPO}/stargazers?per_page=100`,
     'application/vnd.github.star+json',
   );
+  // 先核对完整分页，再排除次年点星。用户取消星标可能导致后面的页整体前移。
+  if (stargazers.length !== repo.stargazers_count) {
+    throw new Error(`星标分页数量变化：开始时 ${repo.stargazers_count}，实际 ${stargazers.length}`);
+  }
   const kept = stargazers.filter((item) => new Date(item.starred_at).getTime() < window.end.getTime());
   const byMonth = zeros(12);
   let atStart = 0;
@@ -378,6 +399,10 @@ async function collectStars(client: GitHubClient, window: Window, repoCreatedAt:
     }),
     days: ordered.map((item) => dayNumber(zoned(item.starred_at).date) - epochDay),
   };
+  if (new Set(snapshot.logins.map((login) => login.toLowerCase())).size !== kept.length) {
+    throw new Error('星标分页出现重复账号');
+  }
+  console.error(`星标共 ${stargazers.length}，窗口结束前 ${kept.length}`);
   return { stars: { atStart, atEnd: kept.length, byMonth }, snapshot };
 }
 
@@ -466,6 +491,7 @@ function writeJson(path: string, value: unknown): void {
 
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
+  requireUnlocked(options);
   const client = new GitHubClient(requireToken());
   const start = new Date(`${options.year}-01-01T00:00:00${ZONE_OFFSET}`);
   const nextYear = new Date(`${options.year + 1}-01-01T00:00:00${ZONE_OFFSET}`);
@@ -474,8 +500,10 @@ async function main(): Promise<void> {
   const window: Window = { start, end };
 
   const repository = (await client.getJson<{ created_at: string }>(`/repos/${OWNER}/${REPO}`)).body;
-  console.error('采集提交与贡献者…');
-  const commitData = await collectCommits(client, window);
+  const branch = `/repos/${OWNER}/${REPO}/commits/${DEFAULT_BRANCH}`;
+  const { body: head } = await client.getJson<{ sha: string }>(branch);
+  console.error(`采集提交与贡献者，${DEFAULT_BRANCH} @ ${head.sha}`);
+  const commitData = await collectCommits(client, window, head.sha);
   console.error('采集代码增删…');
   const codeFrequency = await collectCodeFrequency(client, window);
   console.error('采集版本…');
@@ -489,6 +517,9 @@ async function main(): Promise<void> {
   const starData = await collectStars(client, window, repository.created_at);
   console.error('采集插件市场…');
   const market = await collectMarket(window);
+  if ((await client.getJson<{ sha: string }>(branch)).body.sha !== head.sha) {
+    throw new Error('采集期间 main 已变化，请重新采集同一版本的项目统计');
+  }
 
   const toZonedIso = (date: Date): string => {
     const shifted = new Date(date.getTime() + 8 * 3_600_000).toISOString().slice(0, 19);
@@ -511,8 +542,10 @@ async function main(): Promise<void> {
     market,
   };
 
-  const reportPath = resolve(projectRoot, 'data', `project-${options.year}.json`);
-  const stargazerPath = resolve(projectRoot, 'data', `stargazers-${options.year}.json`);
+  // 全量分页耗时数分钟，写入前再确认期间没有封存这一批数据。
+  requireUnlocked(options);
+  const reportPath = resolve(options.outputDir, `project-${options.year}.json`);
+  const stargazerPath = resolve(options.outputDir, `stargazers-${options.year}.json`);
   writeJson(reportPath, report);
   writeJson(stargazerPath, starData.snapshot);
   console.error(`完成，共 ${client.requests} 次 GitHub 请求`);

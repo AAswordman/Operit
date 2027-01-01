@@ -1,6 +1,6 @@
 # 年度报告开发说明
 
-年度报告《星河手记》以纸船贯穿项目篇和个人篇。项目篇讲 Operit 这一年，个人篇讲用户自己的这一年。页面是打包进 APK 的本地 HTML，图形和手写字全部由代码绘制，不使用位图素材和字体文件。入口是侧边栏头部品牌名右侧的手绘徽章，到解锁时刻才会出现，在那之前从关于页的开发测试入口进入。
+《Operit 年度总结报告》以纸船和机械信使贯穿项目篇和个人篇，短片副题为「一封没有署名的信」。项目篇讲 Operit 这一年，个人篇讲用户自己的这一年。页面是打包进 APK 的本地 HTML，场景与题字由代码绘制。信使立绘和短片音轨随前端资源一起打包。入口是侧边栏头部品牌名右侧的手绘徽章，到解锁时刻才会出现，在那之前从关于页的开发测试入口进入。
 
 数据口径和计划见 [年度报告计划](../../TODO/annual_report_20261105/index.md)，字段以 [数据契约](../../TODO/annual_report_20261105/1_data_contract.md) 为准。
 
@@ -14,6 +14,7 @@ annual-report/
 	scripts/
 	src/
 		data/
+		film/
 		interact/
 		sketch/
 		story/
@@ -30,7 +31,7 @@ app/src/main/java/com/ai/assistance/operit/
 - `annual-report/fixtures/`：只给开发服务器用的模拟用户数据和模拟原生桥，不进入构建产物
 - `annual-report/scripts/`：同步构建产物到 assets、生成入口徽章
 - `annual-report/src/world/` 用 Three.js、WebGL 2 和着色器构造地形、摄像机、纸船、城市、星系、沙漏和记忆树。二维题字、航图和信纸由本地 Canvas 绘制，作为三维场景里的纹理
-- `annual-report/src/story/` 编排滚动节奏、旁白、木刻、与场景对应的读数、详情与海报
+- `annual-report/src/story/` 编排滚动节奏、叙事文字、木刻、与场景对应的读数、详情与海报
 - `annual-report/src/sketch/` 保留入口徽章所需字形、随机种子、图标轮廓与 SVG 元素工具
 - `annual-report/src/data/` 加载、校验和格式化快照与个人记录
 - `data/annualreport/`：在本机只读聚合用户数据
@@ -86,6 +87,16 @@ http://127.0.0.1:5180/?theme=light&year=2026
 
 开发演示中的个人记录为模拟值。真实对话、用量和记忆在设备上生成，口径见[数据契约](../../TODO/annual_report_20261105/1_data_contract.md)。
 
+### 年度短片与自由滚动
+
+封面上的「播放年度短片」打开 2 分 46 秒的纯配乐短片。点击画面收起或调出控制栏。暂停、拖动、静音与退出均在本机完成。页面进入后台后暂停，回到前台需手动继续。退出时回到对应的滚动镜头，结尾直接进入海报。普通滑动不会启动声音。
+
+- `film/score.ts` 用配乐时间和原有相机位置做双向映射。`story/pace.ts` 在接信、飞越河城、拆信、设备接续和投递处延长手动滚动距离。两种观看方式共用相机轨迹与 5 个插叙点
+- `film/theater.ts` 在同一 WebGL 上下文中绘制立绘、信封和设备，`film/titles.ts` 负责中文文字层。`film/logbook.ts` 记录四个 2026 年开发节点及其提交号。时间按代码提交月份标注，正式发布使用项目快照的标签日期。Operit2 是约 6 秒的预览方向介绍
+- `film/player.ts` 在用户点播后解码唯一的本地器乐音轨 `score.mp3`，用 Web Audio 时钟同步镜头和中文叙事文字。个人数据只进入本地画面与字幕。缺少记录时省去相应文字，配乐保持连续。首条消息、短句和记忆标题可能在播放中可见，海报仍沿用独立的分享边界
+- `pilot.webp`、`sky.webp`、`fold.webp`、`gift.webp` 为原创透明立绘，与音轨均由 Vite 的静态导入收集。`AnnualReportWebSupport.kt` 中的资源类型映射需与实际扩展名一致。更换音轨时同时调整时间表、字幕和时长
+- 预览可用 `scene=post`、`scene=hands`、`scene=open`、`scene=beyond`、`scene=reply` 检查插叙，也可以在放映中定位到第 8、42、62、145、155 秒。项目数据刷新后再检查数字和长标题的排布
+
 ### 详情阅读与交互
 
 `story/reading.ts` 管理一个原生对话框与阅读历史。手机竖屏上封面和正文纵向滚动，横屏与宽屏将封面留在左侧、正文放在右侧。返回上一层保留已选月份、目录筛选、焦点和滚动位置。`story/plate.ts` 根据章节和数值在 Canvas 上绘制插图。
@@ -119,27 +130,54 @@ http://127.0.0.1:5180/?theme=light&year=2026
 
 ## 更新项目快照
 
-项目数据取自 GitHub API 与插件市场的静态接口。2026 年 12 月 27 日的中途快照覆盖到北京时间 22:09:15。发版时等 `dev` 同步到 `main`，再用实际采集时间更新两份数据。
+2026 年快照已于北京时间 2027 年 1 月 1 日 01:30:50 封存。全年统计到 12 月 31 日，次年元旦零点不计入。提交统计取自 GitHub `main` 的 `5311d673a`。分支差异、市场列表日期与各项数字见[封存记录](../../TODO/annual_report_20261105/13_snapshot_2026.md)。
+
+### 核对已封存的数据
+
+项目统计、星标名单和同目录下的 `2026.sha256` 一起保留。清单按文件字节计算，Git 在各平台按 LF 检出。可以从仓库根目录运行以下命令核对。
 
 ```bash
-GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+(cd annual-report/data && sha256sum -c 2026.sha256)
 ```
 
-在 PowerShell 中可以用以下命令读取 GitHub CLI 当前登录账号并刷新快照。
+Windows PowerShell 可逐个比对清单中的文件。
+
+```powershell
+Get-Content -LiteralPath annual-report/data/2026.sha256 | ForEach-Object {
+    $expected, $file = $_ -split '  ', 2
+    $sum = Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path annual-report/data $file)
+    if ($sum.Hash -ne $expected) { throw "摘要不符 $file" }
+    Write-Output "$file OK"
+}
+```
+
+### 另行采集
+
+项目数据取自 GitHub API 与插件市场的静态接口。采集脚本固定本次请求的主分支提交号，结束时复核分支未变化。星标只包括报告期结束前点星、采集时仍保留的账号。市场下载量是公开列表的累计值。即使指定相同的日期，日后采集的结果也可能不同。
+
+默认输出到 `annual-report/data/`。输出目录存在当年的 `<year>.sha256` 时，脚本拒绝覆盖。复核 2026 年请使用独立目录，以下示例将结果存到临时目录。
+
+```bash
+review=$(mktemp -d)
+GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --output-dir "$review"
+```
+
+使用 PowerShell 时，以下命令通过 GitHub CLI 当前登录账号采集。
 
 ```powershell
 $previousToken = $env:GH_TOKEN
 try {
     $env:GH_TOKEN = gh auth token --hostname github.com
     $snapshot = Get-Date -Format "yyyy-MM-ddTHH:mm:sszzz"
-    npm --prefix annual-report run collect:project -- --year 2026 --snapshot $snapshot
+    $review = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
+    npm --prefix annual-report run collect:project -- --year 2026 --snapshot $snapshot --output-dir $review
 } finally {
     $env:GH_TOKEN = $previousToken
     Remove-Variable previousToken
 }
 ```
 
-产物是 `annual-report/data/project-2026.json` 和 `annual-report/data/stargazers-2026.json`，提交进仓库，数字可以在 PR 里审阅。脚本会打印窗口内没有关联 GitHub 账号的提交作者，这些提交不计入贡献者，需要时由维护者补充邮箱关联后重新采集。
+产物是 `project-2026.json` 和 `stargazers-2026.json`。脚本会列出窗口内没有关联 GitHub 账号的提交作者。这些提交仍计入总数，未关联的身份不计入贡献者人数。
 
 脚本只对传输层错误重试同一个请求，HTTP 错误、分页不完整或数据校验失败都会直接退出，不写出不完整的文件。
 
@@ -186,22 +224,22 @@ npm --prefix annual-report run generate:badge -- --year 2026
 
 ## 题字与入口徽章
 
-航图的「星河手记」在 `src/world/lettering.ts` 定义笔画轮廓，`src/world/atlas.ts` 在本地画布上绘制。动态文本使用系统字体。入口徽章仍使用 `src/sketch/glyphs.ts` 和 `glyphPath.ts` 描绘数字及手写字。
+航图的「年度总结报告」在 `src/world/lettering.ts` 定义笔画轮廓，`src/world/atlas.ts` 在本地画布上绘制。动态文本使用系统字体。入口徽章仍使用 `src/sketch/glyphs.ts` 和 `glyphPath.ts` 描绘数字及手写字。
 
 ## 新增一年
 
-1. 用采集脚本生成新一年的快照，提交到 `annual-report/data/`
+1. 将采集命令中的年份换成目标年份，去掉 `--output-dir` 以写入 `annual-report/data/`。年末核对后在该目录执行 `sha256sum project-<year>.json stargazers-<year>.json > <year>.sha256`，把命令中的 `<year>` 换成实际年份。两份数据与清单一起提交
 2. 在 `src/data/load.ts` 的两个加载表里加上新的年份
 3. 把 `AnnualReportEdition.YEAR` 改成新的年份，`AnnualReportEdition.UNLOCK_AT` 改成新一年计划的解锁时刻
-4. 重新生成入口徽章，确认徽章上的年份
+4. 更新当年开发节点、脚本和配乐时间表，再重新生成入口徽章并确认年份
 5. 检查各段文案里与年份相关的描述
 
 ## 1 月上线接手清单
 
 2027 年 1 月上线时按这个顺序做，细节见上文对应章节。
 
-1. 等 `dev` 同步到 `main`，运行采集脚本更新项目快照，提交 `annual-report/data/` 下的两个文件。快照时刻晚于 2027-01-01 00:00+08:00 时，窗口会截止到年底
-2. 核对完整年份右端点、项目星标留存数以及个人篇与项目篇不同的日期口径
+1. 使用已封存的 2026 年两份数据和摘要清单，核对发行分支里的内容与清单一致
+2. 核对项目统计截止日为 12 月 31 日，星标留存 10,497 颗，连续 365 天。个人篇以设备时区为准
 3. 运行 `npm --prefix annual-report run typecheck`，GitHub 的 PR 检查也会运行该步骤；类型检查与生产构建分别执行
 4. 在真机上用开发测试入口走一遍，重点看相识天数，日历是否满 365 格，以及版本之路和星空上的数字
 5. 发版，让带着最终快照的安装包在 `UNLOCK_AT` 之前到达用户手里。已经装了含入口的旧版而没有更新的用户，到点同样会解锁，看到的是旧版自带的快照

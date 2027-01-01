@@ -207,7 +207,7 @@ export function connectFlow(
     aimX = aimY = 0;
   });
   window.addEventListener('keydown', (e) => {
-    if (suspended || e.defaultPrevented || panel.open) return;
+    if (suspended || panel.open || e.defaultPrevented) return;
     if (e.target instanceof Element && e.target.closest('input,textarea,summary,button,select')) return;
     if (e.key === 'Home') go(0);
     else if (e.key === 'End') go(limit);
@@ -240,6 +240,15 @@ export function connectFlow(
       suspended = false;
       last = 0;
       invalidate();
+    },
+    beginFilm(){
+      suspended=true;cancel();cancelAnimationFrame(raf);raf=0;origin=null;
+      scroller.classList.add('watching');
+    },
+    endFilm(position:number){
+      scroller.classList.remove('watching');
+      suspended=false;last=0;x=y=aimX=aimY=0;
+      go(position,false);
     },
     freezeEnd() {
       cancel();

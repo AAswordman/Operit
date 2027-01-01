@@ -3,6 +3,10 @@
 *.bash text eol=lf
 **/Dockerfile* text eol=lf
 
+# Annual report snapshot checksums require byte-identical files on every platform.
+annual-report/data/*.json text eol=lf
+annual-report/data/*.sha256 text eol=lf
+
 # Binary assets must not undergo line-ending conversion.
 *.png binary
 *.jpg binary

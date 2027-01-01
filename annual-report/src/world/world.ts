@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Texture } from 'three';
 import type { ProjectReport, UserReport } from '../data/types.ts';
+import { theater } from '../film/theater.ts';
 import { crossings, type Observations } from '../story/numbers.ts';
 import { bazaar } from './bazaar.ts';
 import { city } from './city.ts';
@@ -70,6 +71,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
   canvas.className = 'world';
   canvas.setAttribute('aria-hidden', 'true');
   host.prepend(canvas);
+  const cutouts = theater(renderer);
   const scene = new Scene();
   const prep = new Preparation();
   const camera = new PerspectiveCamera(53, 1, 0.045, 145);
@@ -86,6 +88,8 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
   let pxHeight = 0;
   let viewportHeight = 0;
   const display = {
+    canvas,
+    ready: cutouts.ready,
     stars,
     land,
     camera,
@@ -143,6 +147,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
       const lake = personal === null || personal.tree === null ? null : personal.tree.level();
       reflection.paint(t, lake);
       renderer.render(scene, camera);
+      cutouts.paint(t, time, camera.aspect, x, y, reduced);
     },
   };
   // 从 WebView 返回时释放当前旅程持有的 GPU 资源，浏览器的前进后退缓存仍然保留。
@@ -151,6 +156,7 @@ export function createWorld(host: HTMLElement, project: ProjectReport, records: 
       prep.stop();
       land.dispose();
       personal?.dispose();
+      cutouts.dispose();
       reflection.target.dispose();
       renderer.dispose();
     }

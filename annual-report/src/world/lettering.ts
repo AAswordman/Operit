@@ -1,23 +1,94 @@
-// 星、河、手、记。转折和收笔直接用轮廓描出，避免依赖手机的中文衬线字体。
+// 年度总结报告。六字用同一套笔锋和字面，保证在不带中文宋体的 WebView 中也能成行。
 export const glyphs = [
+  // 年
+  ['M32 7Q26 25 8 40', 'M28 21L83 17', 'M24 42L78 38', 'M53 21L53 94', 'M29 43L28 65', 'M6 68L95 61'],
+  // 度
   [
-    'M28 9L35 12L72 8L78 12L74 15L71 42L65 44L65 39L35 43L34 46L29 44Z M35 15L35 26L66 22L68 12Z M35 29L35 39L65 36L66 25Z',
-    'M24 47L33 50Q26 62 9 71Q21 58 24 47Z M25 56Q50 55 73 49L81 53L78 55L23 60Z',
-    'M46 43L54 45L52 85L45 86Q49 64 46 43Z M22 70L68 64L75 68L70 69L26 73Z',
-    'M5 89Q41 84 82 81L93 85L88 88Q54 85 12 93Z',
+    'M46 5Q53 8 56 15',
+    'M20 22L91 16',
+    'M21 22Q24 73 6 92',
+    'M27 39L94 34',
+    'M42 26L43 50L70 47L72 25',
+    'M30 61L78 56Q64 81 22 94',
+    'M37 64Q58 84 94 88',
   ],
+  // 总
   [
-    'M12 10Q32 14 27 23L24 24Z M4 34Q22 36 21 45L18 46Z M4 71L13 73L33 37L19 78L21 91Q15 98 12 81Z',
-    'M31 18Q67 14 85 9L94 13L91 15L34 22Z M74 16L81 15L79 83Q79 91 71 94L56 82L71 84Z',
-    'M35 36L41 38L59 33L66 37L63 41L60 66L54 68L55 63L41 65L40 70L35 69Z M41 41L41 61L55 59L57 38Z',
+    'M27 7Q35 12 40 22',
+    'M70 5Q64 15 56 24',
+    'M23 27L24 52',
+    'M24 28L78 23L76 49',
+    'M25 49L76 45',
+    'M18 64Q15 78 7 85',
+    'M34 61Q28 89 43 89L67 88Q76 87 75 73',
+    'M47 55Q54 60 58 69',
+    'M79 58Q90 65 95 78',
   ],
+  // 结
   [
-    'M67 5L76 11Q57 20 14 25Q48 16 67 5Z',
-    'M19 38L73 30L82 34L78 36L24 42Z M5 58L84 49L94 54L89 56Q59 54 10 62Z',
-    'M45 19L53 18Q57 69 53 85Q51 91 45 95L29 80L44 85Q51 76 45 19Z',
+    'M26 6L9 39L29 36',
+    'M36 22L10 67L36 60',
+    'M6 87L36 75',
+    'M39 29L95 23',
+    'M64 6L64 48',
+    'M44 50L89 45',
+    'M45 64L46 94',
+    'M46 65L86 60L85 91',
+    'M46 88L85 85',
   ],
+  // 报
   [
-    'M12 6Q32 12 29 23L26 24Z M2 39L21 34L28 38L25 42L23 75L40 62L22 84L15 88L13 83L17 78L19 39L6 44Z',
-    'M38 18L76 11L85 15L81 20L77 48L71 50L71 44L48 48L47 76Q47 85 56 84L77 83Q84 83 89 60L91 80L95 85Q90 92 54 90Q40 89 41 77L41 41L48 44L72 40L75 16L42 22Z',
+    'M6 32L40 27',
+    'M25 6L25 87Q25 97 12 87',
+    'M5 64L40 46',
+    'M48 16L47 95',
+    'M48 17L87 12Q86 43 73 38L69 34',
+    'M48 50L85 46Q81 77 54 92',
+    'M55 53Q68 77 95 89',
+  ],
+  // 告
+  [
+    'M29 10Q23 29 11 40',
+    'M24 27L83 22',
+    'M51 5L51 48',
+    'M5 51L94 45',
+    'M23 63L24 94',
+    'M24 64L78 59L77 91',
+    'M24 89L77 85',
   ],
 ];
+
+export function title(c: CanvasRenderingContext2D, y: number) {
+  c.save();
+  c.translate(47, y - 47);
+  const gold = c.createLinearGradient(0, 0, 0, 100);
+  gold.addColorStop(0, '#fff9e5');
+  gold.addColorStop(0.64, '#ffe5ad');
+  gold.addColorStop(1, '#f1af60');
+  c.strokeStyle = c.fillStyle = gold;
+  c.lineJoin = 'round';
+  glyphs.forEach((lines, i) => {
+    c.save();
+    c.translate(i * 106, i % 2 === 0 ? 1 : -1);
+    c.transform(1, 0, -0.052, 1, 3, 0);
+    for (const line of lines) {
+      const path = new Path2D(line);
+      const horizontal = /^M(\d+) (\d+)L(\d+) (\d+)$/.exec(line);
+      const bar = horizontal && Number(horizontal[3]) - Number(horizontal[1]) > 21;
+      c.lineWidth = bar ? 4.1 : 5.6;
+      c.stroke(path);
+      if (bar) {
+        const x = Number(horizontal[3]),
+          z = Number(horizontal[4]);
+        c.beginPath();
+        c.moveTo(x - 11, z + 1);
+        c.lineTo(x - 4, z - 5);
+        c.lineTo(x + 4, z + 1.8);
+        c.lineTo(x - 11, z + 2.8);
+        c.fill();
+      }
+    }
+    c.restore();
+  });
+  c.restore();
+}

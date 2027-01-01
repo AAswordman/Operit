@@ -24,8 +24,8 @@ function buildDays(): DailyActivity[] {
   const next = random(2026);
   const days: DailyActivity[] = [];
   const start = Date.UTC(2026, 0, 1);
-  const end = Date.UTC(2026, 11, 27);
-  for (let time = start; time <= end; time += 86_400_000) {
+  const end = Date.UTC(2027, 0, 1);
+  for (let time = start; time < end; time += 86_400_000) {
     const date = new Date(time);
     const key = `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
     const weekday = date.getUTCDay();
@@ -123,8 +123,8 @@ const memoryMap = buildMemoryMap();
 export const userReport: UserReport = {
   schemaVersion: 1,
   year: 2026,
-  generatedAt: '2026-12-27T22:09:15+08:00',
-  window: { start: '2026-01-01T00:00:00+08:00', end: '2026-12-27T22:09:15+08:00', timeZone: 'Asia/Shanghai' },
+  generatedAt: '2027-01-03T08:00:00+08:00',
+  window: { start: '2026-01-01T00:00:00+08:00', end: '2027-01-01T00:00:00+08:00', timeZone: 'Asia/Shanghai' },
   install: { firstInstallAt: '2025-08-14T21:37:12+08:00' },
   github: { login: 'luojiaping', id: 10000001 },
   tokens: {
@@ -317,9 +317,7 @@ export const unmeteredUserReport: UserReport = {
 
 export const yearEndUserReport: UserReport = {
   ...userReport,
-  generatedAt: '2027-01-03T08:00:00+08:00',
   install: { firstInstallAt: '2026-01-01T05:00:00+08:00' },
-  window: { ...userReport.window, end: '2027-01-01T00:00:00+08:00' },
 };
 
 export const personalMarket: PersonalMarket = {

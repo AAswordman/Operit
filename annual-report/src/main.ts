@@ -1,5 +1,6 @@
 import './styles/flight.css';
 import './styles/reader.css';
+import './styles/cinema.css';
 import { bridge, installBridgeCallbacks } from './bridge.ts';
 import { loadProject, loadStargazers, loadUser } from './data/load.ts';
 import { el } from './sketch/svg.ts';
@@ -43,9 +44,10 @@ async function boot(): Promise<void> {
     const stage = el('div', 'lens');
     const distance = el('div', 'distance');
     const scroll = el('main', 'scroll', [stage, distance]);
-    scroll.setAttribute('aria-label', `Operit ${year} 年度报告 · 星河手记`);
+    scroll.setAttribute('aria-label', `Operit ${year} 年度总结报告`);
     host.replaceChildren(scroll);
     const world = createWorld(stage, project, records);
+    world.ready.catch((error: unknown) => renderFatal(host, error));
     const movie = director(host, scroll, distance, stage, world, project, records);
     const preview = import.meta.env.DEV ? new URLSearchParams(location.search).get('scene') : null;
     const personalPreview = preview !== null && !movie.seek(preview);

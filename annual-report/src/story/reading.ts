@@ -160,7 +160,7 @@ export function reader(root: HTMLElement, year: number) {
     const { cover, content } = leaf;
     panel.dataset.motif = cover.motif;
     const project = ['town', 'gate', 'lights', 'market', 'stars', 'orbit'].includes(cover.motif);
-    section.textContent = `${year}   /   ${project ? '项目手记' : cover.motif === 'chart' || cover.motif === 'print' ? '星河手记' : '我的手记'}`;
+    section.textContent = `${year}   /   ${project ? '项目手记' : cover.motif === 'chart' || cover.motif === 'print' ? '年度总结报告' : '我的手记'}`;
     title.textContent = cover.title;
     heading.textContent = cover.title;
     metric.textContent = cover.value;

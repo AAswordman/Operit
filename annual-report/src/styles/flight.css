@@ -242,53 +242,6 @@ dd {
 .close::before {
   transform: rotate(-45deg);
 }
-.embark {
-  position: absolute;
-  bottom: calc(1.8vh + env(safe-area-inset-bottom));
-  left: 0;
-  right: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 13px;
-  color: var(--gold);
-  font-size: 12px;
-  font-weight: 550;
-  letter-spacing: 0.18em;
-  pointer-events: none;
-}
-.embark i {
-  position: relative;
-  height: 27px;
-  width: 16px;
-  border-radius: 15px;
-  border: 1px solid #ffda8f99;
-}
-.embark i::after {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 5px;
-  width: 4px;
-  height: 6px;
-  border-radius: 4px;
-  background: var(--gold);
-  animation: sail 2s linear infinite;
-}
-@keyframes sail {
-  0% {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-  60% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-}
 .journey-progress {
   position: absolute;
   z-index: 2;
@@ -745,9 +698,6 @@ input[type='range'] {
   .main-number.long {
     font-size: 26px;
   }
-  .embark {
-    bottom: calc(env(safe-area-inset-bottom) + 1.2vh);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -879,9 +829,6 @@ input[type='range'] {
   }
   .orbit-text,
   .moment {
-    font-size: 11px;
-  }
-  .embark {
     font-size: 11px;
   }
   .marker-pin {

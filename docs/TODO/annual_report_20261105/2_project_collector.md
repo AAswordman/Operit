@@ -8,7 +8,7 @@
 
 在 `annual-report/collector/collect-project.ts` 用 TypeScript 编写采集脚本，类型直接来自前端的 `src/data/types.ts`。脚本靠 Node 的类型擦除直接运行，不需要编译。
 
-数据全部取自线上，任何人用同一个快照时刻运行都能得到相同的结果：
+数据全部取自线上。相同的窗口不会固定星标留存、公开条目或累计下载，复用已封存的结果时请核对文件摘要。
 
 - GitHub REST API：Commits、Releases、Stargazers、Search 与 `stats/code_frequency`
 - 补丁仓库 `AAswordman/OperitNightlyRelease` 的 Releases
@@ -17,7 +17,7 @@
 运行方式：
 
 ```bash
-GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot 2026-12-10T00:00:00+08:00
+GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --year 2026 --snapshot 2027-01-01T00:00:00+08:00 --output-dir "$(mktemp -d)"
 ```
 
 产物：
@@ -31,7 +31,7 @@ GH_TOKEN=$(gh auth token) npm --prefix annual-report run collect:project -- --ye
 - 只对传输层错误重试同一个请求；HTTP 错误、分页不完整或数据校验失败时直接退出并打印原因，不写出不完整的文件
 - `stats/code_frequency` 在 GitHub 后台计算完成前返回 202，按文档轮询直到 200
 - 机器人账号不计入贡献者；未关联 GitHub 账号的提交作者单独打印，供维护者核对
-- 输出按固定顺序排序并格式化，重复运行产生的 diff 只反映数据变化
+- 已封存的年份以输出目录内的 `<year>.sha256` 标记。采集脚本在请求前和写入前检查该文件，复核数据输出到独立目录
 
 ## 2026-11-05 试运行结果
 

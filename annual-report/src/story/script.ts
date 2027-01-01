@@ -29,7 +29,7 @@ export function projectScript(reader: Reader, p: ProjectReport, records: Observa
   const entries = Object.values(p.market.newEntries).reduce((n, m) => n + m, 0);
   const month = p.commits.byMonth.indexOf(Math.max(...p.commits.byMonth));
   return [
-    { at: 0, id: 'cover', name: '星河手记', site: 'center', tag: '', headline: '', unit: '', copy: '' },
+    { at: 0, id: 'cover', name: '年度总结报告', site: 'center', tag: '', headline: '', unit: '', copy: '' },
     {
       at: 1,
       id: 'commits',
@@ -49,7 +49,7 @@ export function projectScript(reader: Reader, p: ProjectReport, records: Observa
       tag: '版本之路',
       headline: `${p.releases.formal.length}`,
       unit: '个正式版',
-      copy: `一版一座月门。沿途还有 ${count(p.releases.patchCount)} 次补丁更新。`,
+      copy: `纸船穿过一道道月门。两次正式发布之间，还有 ${count(p.releases.patchCount)} 次补丁更新。`,
       more: ['沿时间回看', details.releases],
     },
     {
@@ -85,7 +85,7 @@ export function projectScript(reader: Reader, p: ProjectReport, records: Observa
       tag: 'GITHUB STARS',
       headline: count(p.stars.atEnd),
       unit: '颗星',
-      copy: '每个光点，都对应一个留下星标的人。',
+      copy: '船离开河岸。那些遥远的光点，原来都是为 Operit 点过星的人。',
       more: ['星光档案', details.stars],
     },
     {
@@ -152,7 +152,7 @@ export function privateScript(
       tag: `${monthDay(first)}   /   第一封信`,
       headline: '还记得吗',
       unit: '',
-      copy: '这一年，我们的对话从这里开始。',
+      copy: '拆开纸船，这一年的第一句话还在。',
       more: ['读这封信', details.letter],
     });
   if (tokens.total > 0 || tokens.requests > 0) {
@@ -254,7 +254,7 @@ export function privateScript(
       unit: time.hours > 0 ? '小时' : '分钟',
       copy:
         (time.hours > 0 && time.minutes > 0 ? `还有 ${time.minutes} 分钟。` : '') +
-        '这些沙粒记下了 AI 等待和输出的时间。',
+        '当你把事交给 AI，沙漏记下它等待和输出的时间。',
       more: ['看时间的去向', details.hourglass],
     });
   if (memoryMap.stars.length > 0 || creations.characterCards + creations.workflows > 0)
@@ -288,7 +288,7 @@ export function privateScript(
       headline: dates.length ? String(dates.length) : '相遇',
       unit: dates.length ? '个交汇日' : '',
       copy: dates.length
-        ? '你发出消息的当天，Operit 也发布了正式版。点金线，回到那一天。'
+        ? '你发出消息的当天，Operit 也发布了正式版。点金线，两条时间线就在那天相遇。'
         : who === null
           ? '在远方，我们还有一条航线。'
           : `你是这片星空里的第 ${count(who.rank)} 颗星。`,

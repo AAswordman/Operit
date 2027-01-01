@@ -86,10 +86,12 @@ docs/doc-src/dev-core/
 9. [DONE] [沉浸式连续镜头](9_continuous_journey.md)
 10. [DONE] [近景造型与材质](10_materials.md)
 11. [DONE] [记忆星图与详情重排](11_memory_and_reader.md)
+12. [DONE] [年度总结报告与回信短片](12_courier.md)
+13. [DONE] [2026 年度数据封存](13_snapshot_2026.md)
 
 ## 待办
 
 - 在真机上检查 [验证](7_verification.md) 里「上线开关」一节
 - 1 月上线按 [开发说明](../../doc-src/dev-core/ANNUAL_REPORT.md) 里的「1 月上线接手清单」处理
-- 发版前按快照时刻重新运行采集脚本并提交快照
+- 发版时一同纳入两份快照和 `2026.sha256`，按封存记录核对文件
 - 前台使用时长记录尚未实现；如果明年的报告需要使用时长，要在今年发版时上线记录

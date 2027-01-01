@@ -1,8 +1,9 @@
+import { logbook } from '../film/logbook.ts';
 import { dateAt, lastDate, monthDay, releasesIn } from '../data/dates.ts';
 import { compactCount, daysBetween, localDate, percentText } from '../data/format.ts';
 import type { ProjectReport } from '../data/types.ts';
 import { el } from '../sketch/svg.ts';
-import { count, type Observations } from './numbers.ts';
+import { count, stampDate, type Observations } from './numbers.ts';
 import { columns, heatmap, peakIndex } from './charts.ts';
 import { chapter, segments, smallPrint, rank, stats, sub, type Reader } from './reading.ts';
 
@@ -10,6 +11,7 @@ export function projectArchive(reader: Reader, p: ProjectReport, stars: Observat
   const { commits, codeFrequency, market, contributors, releases } = p;
   const last = lastDate(p.window);
   const cutoff = monthDay(last);
+  const collected = stampDate(localDate(p.generatedAt));
   function updates() {
     const list = releasesIn(p, p.window);
     const days = daysBetween(localDate(p.window.start), last) + 1;
@@ -30,6 +32,19 @@ export function projectArchive(reader: Reader, p: ProjectReport, stars: Observat
       ['平均每次更新', n ? `${(days / n).toFixed(1)} 天` : '—'],
     );
     const sections: HTMLElement[] = [figures];
+    if (p.year === 2026) {
+      const milestones = el('ol', 'milestone-notes');
+      for (const { month, title, line } of logbook) {
+        if (month <= last.month)
+          milestones.append(
+            el('li', '', [
+              el('time', '', [month + ' 月']),
+              el('div', '', [el('strong', '', [title]), el('p', '', [line])]),
+            ]),
+          );
+      }
+      sections.push(chapter(sub('从问答到一起动手', '按代码提交月份'), milestones));
+    }
     if (list.length) sections.push(chapter(sub('正式发布时间线', '北京时间'), strip));
     if (releases.patchCount)
       sections.push(
@@ -153,7 +168,7 @@ export function projectArchive(reader: Reader, p: ProjectReport, stars: Observat
       { motif: 'market', title: '沿岸集市', value: compactCount(market.downloads), unit: '次累计下载', series },
       ...parts,
       smallPrint(
-        `截至 ${cutoff}，全部公开作品累计下载 ${count(market.downloads)} 次。今年原创数按作者与发布者一致的新增条目统计。`,
+        `${collected} 采集的公开作品累计下载 ${count(market.downloads)} 次。原创数只统计报告期内由作者本人上架的新作品。`,
       ),
     );
   }
@@ -211,7 +226,7 @@ export function projectArchive(reader: Reader, p: ProjectReport, stars: Observat
       },
       facts,
       ...contents,
-      smallPrint(`只统计截至 ${cutoff} 仍保留的星标。日期按北京时间换算。`),
+      smallPrint(`统计至 ${cutoff}，仅包含 ${collected} 采集时仍保留的星标。日期按北京时间换算。`),
     );
   }
   return {
