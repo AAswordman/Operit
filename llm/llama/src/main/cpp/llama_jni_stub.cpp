@@ -1218,56 +1218,43 @@ Java_com_ai_assistance_llama_LlamaNative_nativeGenerateStream(JNIEnv * env, jcla
         return JNI_FALSE;
     }
 
-    LOGI(
-        "Prefill decode start: prompt_tokens=%zu n_ctx=%d n_batch=%u max_new=%d",
-        promptTokens.size(),
-        n_ctx,
-        llama_n_batch(session->ctx),
-        maxNew
-    );
-
-    int32_t n_past = 0;
-
-    // Evaluate prompt
-    llama_batch batch = llama_batch_get_one(promptTokens.data(), static_cast<int32_t>(promptTokens.size()));
-    // llama_batch_get_one() may leave batch.logits == nullptr (default behavior is: only last token outputs logits)
-    // so never write to it unless it's allocated.
-    if (batch.logits != nullptr && batch.n_tokens > 0) {
-        batch.logits[batch.n_tokens - 1] = 1;
+    const int32_t batchSize = static_cast<int32_t>(llama_n_batch(session->ctx));
+    if (batchSize <= 0) {
+        LOGE("Invalid llama batch size: %d", batchSize);
+        return JNI_FALSE;
     }
+    LOGI("Prefill decode start: prompt_tokens=%zu n_ctx=%d n_batch=%d max_new=%d",
+         promptTokens.size(), n_ctx, batchSize, maxNew);
 
     if (llama_model_has_encoder(session->model)) {
-        if (llama_encode(session->ctx, batch) != 0) {
+        // Non-causal encoding must fit a single physical batch.
+        if (promptTokens.size() > llama_n_ubatch(session->ctx)) {
+            LOGE("Encoder prompt exceeds n_ubatch: %zu tokens", promptTokens.size());
+            return JNI_FALSE;
+        }
+        const auto input = llama_batch_get_one(promptTokens.data(), static_cast<int32_t>(promptTokens.size()));
+        if (llama_encode(session->ctx, input) != 0) {
             LOGE("llama_encode failed");
             return JNI_FALSE;
         }
-
-        llama_token decoder_start_token_id = llama_model_decoder_start_token(session->model);
-        if (decoder_start_token_id == -1) {
-            decoder_start_token_id = llama_vocab_bos(vocab);
-        }
-
-        batch = llama_batch_get_one(&decoder_start_token_id, 1);
-        if (batch.logits != nullptr) {
-            batch.logits[0] = 1;
-        }
+        const llama_token start = llama_model_decoder_start_token(session->model);
+        promptTokens.assign(1, start == -1 ? llama_vocab_bos(vocab) : start);
     }
 
-    int32_t ret = llama_decode(session->ctx, batch);
-    if (ret != 0 && ret != 1) {
-        // 1 is a warning; 2 is aborted
-        if (ret == 2) {
-            LOGI("decode aborted (prompt)");
-        } else {
-            LOGE("llama_decode failed for prompt ret=%d", ret);
+    // llama_decode tracks positions across batches and asserts if a batch exceeds n_batch.
+    int32_t n_past = 0;
+    const int32_t promptLength = static_cast<int32_t>(promptTokens.size());
+    while (n_past < promptLength) {
+        if (session->cancel.load()) return JNI_FALSE;
+        const int32_t count = std::min(batchSize, promptLength - n_past);
+        const auto batch = llama_batch_get_one(promptTokens.data() + n_past, count);
+        const int32_t ret = llama_decode(session->ctx, batch);
+        if (ret != 0) {
+            LOGE("Prompt decode stopped at token %d, ret=%d", n_past, ret);
+            return JNI_FALSE;
         }
-        return JNI_FALSE;
+        n_past += count;
     }
-
-    // n_past for subsequent single-token decoding
-    n_past = llama_model_has_encoder(session->model)
-        ? 1
-        : static_cast<int32_t>(promptTokens.size());
 
     prefillToolCallGenerationPrompt(session);
 
@@ -1360,15 +1347,9 @@ Java_com_ai_assistance_llama_LlamaNative_nativeGenerateStream(JNIEnv * env, jcla
         }
 
         llama_token next = newToken;
-        batch = llama_batch_get_one(&next, 1);
-        if (batch.pos != nullptr) {
-            batch.pos[0] = n_past;
-        }
-        if (batch.logits != nullptr) {
-            batch.logits[0] = 1;
-        }
-        ret = llama_decode(session->ctx, batch);
-        if (ret != 0 && ret != 1) {
+        const auto batch = llama_batch_get_one(&next, 1);
+        const int32_t ret = llama_decode(session->ctx, batch);
+        if (ret != 0) {
             if (ret == 2) {
                 LOGI("decode aborted");
                 break;
