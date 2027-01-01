@@ -301,7 +301,12 @@ object AppLogger {
         if (!enableFileLogging) return
         try {
             fileLogExecutor.execute {
-                writeToFileSync(priority, tag, msg, tr)
+                try {
+                    writeToFileSync(priority, tag, msg, tr)
+                } catch (_: OutOfMemoryError) {
+                    // Formatting and package log writes also allocate. Never log this failure recursively.
+                    enableFileLogging = false
+                }
             }
         } catch (_: RejectedExecutionException) {
         }
@@ -346,10 +351,6 @@ object AppLogger {
             }
         } catch (e: IOException) {
             // Avoid recursive logging here; swallow to prevent crashes
-        } catch (e: OutOfMemoryError) {
-            // A full heap must not turn a log line into a crash: drop this record and
-            // stop writing to file for the rest of the process (refs #1457).
-            enableFileLogging = false
         }
 
         writeToPackageLogIfNeeded(
@@ -362,7 +363,7 @@ object AppLogger {
     }
 
     /**
-     * Rotates the app log before an append that would grow it past MAX_LOG_FILE_BYTES.
+     * Rotates the app log on the first write after it reaches MAX_LOG_FILE_BYTES.
      * operit.log becomes operit.log.1, older backups shift up, and the oldest is deleted.
      */
     private fun rotateLogFileIfNeeded(file: File) {
@@ -390,7 +391,6 @@ object AppLogger {
         time: String,
         levelChar: Char
     ) {
-        if (!enableFileLogging) return
         if (!shouldMirrorToPackageLog(tag, msg)) {
             return
         }

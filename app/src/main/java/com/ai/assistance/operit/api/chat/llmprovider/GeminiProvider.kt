@@ -682,8 +682,6 @@ open class GeminiProvider(
             // uninitialized oneof Part the endpoint rejects, so it contributes no instruction.
             if (systemTexts.isNotEmpty()) {
                 val systemContent = systemTexts.joinToString("\n\n")
-                logDebug("发现系统消息: ${systemContent.take(50)}...")
-
                 systemInstruction = JSONObject().apply {
                     put("parts", JSONArray().apply {
                         put(JSONObject().apply { put("text", systemContent) })
@@ -960,60 +958,6 @@ open class GeminiProvider(
             // 消息长度在限制之内，直接打印
             AppLogger.d(tag, "$prefix$message")
         }
-    }
-
-    private fun logFinalOutput(content: CharSequence, prefix: String = "Gemini final output: ") {
-        val finalOutput = content.toString()
-        if (finalOutput.isBlank()) {
-            AppLogger.d(TAG, "${prefix.trimEnd()}[empty]")
-            return
-        }
-        logLargeString(TAG, finalOutput, prefix)
-    }
-
-    private fun sanitizeImageDataForLogging(json: JSONObject): JSONObject {
-        fun sanitizeObject(obj: JSONObject) {
-            fun sanitizeArray(arr: JSONArray) {
-                for (i in 0 until arr.length()) {
-                    val value = arr.get(i)
-                    when (value) {
-                        is JSONObject -> sanitizeObject(value)
-                        is JSONArray -> sanitizeArray(value)
-                        is String -> {
-                            if (value.startsWith("data:") && value.contains(";base64,")) {
-                                arr.put(i, "[image base64 omitted, length=${value.length}]")
-                            }
-                        }
-                    }
-                }
-            }
-
-            val maybeMimeType = obj.optString("mime_type", obj.optString("mimeType", ""))
-            if (maybeMimeType.startsWith("image/", ignoreCase = true) && obj.has("data")) {
-                val dataValue = obj.opt("data")
-                if (dataValue is String) {
-                    obj.put("data", "[image base64 omitted, length=${dataValue.length}]")
-                }
-            }
-
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val value = obj.get(key)
-                when (value) {
-                    is JSONObject -> sanitizeObject(value)
-                    is JSONArray -> sanitizeArray(value)
-                    is String -> {
-                        if (value.startsWith("data:") && value.contains(";base64,")) {
-                            obj.put(key, "[image base64 omitted, length=${value.length}]")
-                        }
-                    }
-                }
-            }
-        }
-
-        sanitizeObject(json)
-        return json
     }
 
      private fun getOutputImagesDir(): File {
@@ -1331,7 +1275,6 @@ open class GeminiProvider(
                 // 清理活跃引用
                 activeCall = null
                 activeResponse = null
-                logFinalOutput(receivedContent, "Gemini final output summary: ")
                 if (isManuallyCancelled) {
                     throw UserCancellationException(context.getString(R.string.gemini_error_request_cancelled))
                 }
@@ -1490,15 +1433,6 @@ open class GeminiProvider(
         )
 
         val jsonString = json.toString()
-        // 使用分块日志函数记录请求体（省略过长的tools字段）
-        val logJson = JSONObject(jsonString)
-        if (logJson.has("tools")) {
-            val toolsArray = logJson.getJSONArray("tools")
-            logJson.put("tools", "[${toolsArray.length()} tools omitted for brevity]")
-        }
-        sanitizeImageDataForLogging(logJson)
-        logLargeString(TAG, logJson.toString(4), context.getString(R.string.gemini_request_body_json))
-
         return jsonString.toByteArray(Charsets.UTF_8).toRequestBody(JSON)
     }
 
@@ -1670,7 +1604,6 @@ open class GeminiProvider(
                             val possibleComplete = completeJsonBuilder.toString()
                             try {
                                 if (jsonDepth == 0) {
-                                    logDebug("尝试解析完整JSON: ${possibleComplete.take(50)}...")
                                     val jsonContent =
                                             if (jsonStartSymbol == '[') {
                                                 JSONArray(possibleComplete)
