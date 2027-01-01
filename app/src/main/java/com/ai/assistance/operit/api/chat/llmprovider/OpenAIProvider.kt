@@ -318,63 +318,6 @@ open class OpenAIProvider(
         }
     }
 
-    protected fun logFinalOutput(tag: String, content: CharSequence, prefix: String = "Final output: ") {
-        val finalOutput = content.toString()
-        if (finalOutput.isBlank()) {
-            AppLogger.d(tag, "${prefix.trimEnd()}[empty]")
-            return
-        }
-        logLargeString(tag, finalOutput, prefix)
-    }
-
-     protected fun sanitizeImageDataForLogging(json: JSONObject): JSONObject {
-         fun sanitizeObject(obj: JSONObject) {
-             fun sanitizeArray(arr: JSONArray) {
-                 for (i in 0 until arr.length()) {
-                     val value = arr.get(i)
-                     when (value) {
-                         is JSONObject -> sanitizeObject(value)
-                         is JSONArray -> sanitizeArray(value)
-                         is String -> {
-                             if (value.startsWith("data:") && value.contains(";base64,")) {
-                                 arr.put(i, "[image base64 omitted, length=${value.length}]")
-                             }
-                         }
-                     }
-                 }
-             }
-
-             val keys = obj.keys()
-             while (keys.hasNext()) {
-                 val key = keys.next()
-                 val value = obj.get(key)
-                 when (value) {
-                     is JSONObject -> sanitizeObject(value)
-                     is JSONArray -> sanitizeArray(value)
-                     is String -> {
-                         if (value.startsWith("data:") && value.contains(";base64,")) {
-                             obj.put(key, "[image base64 omitted, length=${value.length}]")
-                         } else if (
-                             key == "data" &&
-                                 value.length > 256 &&
-                                 value.all { it.isLetterOrDigit() || it == '+' || it == '/' || it == '=' || it == '\n' || it == '\r' }
-                         ) {
-                             obj.put(key, "[base64 omitted, length=${value.length}]")
-                         }
-                     }
-                 }
-             }
-         }
-
-         sanitizeObject(json)
-         return json
-     }
-
-    private fun getOutputImagesDir(): File {
-        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        return File(downloadsDir, "Operit/output images")
-    }
-
     private fun fileExtensionForImageMime(mimeType: String): String {
         return when (mimeType.lowercase().substringBefore(';')) {
             "image/png" -> "png"
@@ -702,14 +645,6 @@ open class OpenAIProvider(
 
         customizeFinalRequestObject(finalRequestObject, messagesArray, toolsJson)
 
-        // 使用分块日志函数记录请求体（省略过长的tools字段）
-        val logJson = JSONObject(finalRequestObject.toString())
-        if (logJson.has("tools")) {
-            val toolsArray = logJson.getJSONArray("tools")
-            logJson.put("tools", "[${toolsArray.length()} tools omitted for brevity]")
-        }
-        val sanitizedLogJson = sanitizeImageDataForLogging(logJson)
-        logLargeString("AIService", sanitizedLogJson.toString(4), "Request body: ")
         return finalRequestObject.toString()
     }
 
@@ -1408,7 +1343,7 @@ open class OpenAIProvider(
                 try {
                     JSONObject(argumentsJson)
                 } catch (e: Exception) {
-                    AppLogger.w("OpenAIProvider", "Failed to parse tool arguments: $argumentsJson", e)
+                    AppLogger.w("OpenAIProvider", "Failed to parse tool arguments: ${e.javaClass.simpleName}")
                     JSONObject()
                 }
             } else {
@@ -3195,8 +3130,7 @@ open class OpenAIProvider(
                 } catch (e: IOException) {
                     throw e
                 } catch (e: Exception) {
-                    AppLogger.w("AIService", "【发送消息】JSON解析错误: ${e.message}")
-                    logLargeString("AIService", data, "[Send message] Original data when JSON parsing failed: ")
+                    AppLogger.w("AIService", "【发送消息】JSON解析错误: ${e.javaClass.simpleName}")
                 }
             }
             
@@ -3343,7 +3277,7 @@ open class OpenAIProvider(
                                     ?: context.getString(R.string.openai_error_no_error_details)
                             AppLogger.e(
                                 "AIService",
-                                "【发送消息】API请求失败，状态码: ${response.code}，错误信息: $errorBody"
+                                "【发送消息】API请求失败，状态码: ${response.code}"
                             )
                             // 状态码错误保留状态码信息，随后进入统一重试循环。
                             if (response.code in 400..499) {
@@ -3487,7 +3421,6 @@ open class OpenAIProvider(
                 activeCall = null
                 activeResponse = null
                 AppLogger.d("AIService", "【发送消息】响应处理完成，已清理活跃引用")
-                logFinalOutput("AIService", receivedContent, "Final output summary: ")
 
                 // 成功处理后返回
                 checkCancellation(context)

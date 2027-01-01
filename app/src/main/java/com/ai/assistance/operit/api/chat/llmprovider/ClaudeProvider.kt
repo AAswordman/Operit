@@ -95,30 +95,6 @@ open class ClaudeProvider(
         tokenCacheManager.resetTokenCounts()
     }
 
-    private fun logLargeString(tag: String, message: String, prefix: String = "") {
-        val maxLogSize = 3000
-        if (message.length > maxLogSize) {
-            val chunkCount = message.length / maxLogSize + 1
-            for (i in 0 until chunkCount) {
-                val start = i * maxLogSize
-                val end = minOf((i + 1) * maxLogSize, message.length)
-                val chunkMessage = message.substring(start, end)
-                AppLogger.d(tag, "$prefix Part ${i + 1}/$chunkCount: $chunkMessage")
-            }
-        } else {
-            AppLogger.d(tag, "$prefix$message")
-        }
-    }
-
-    private fun logFinalOutput(content: CharSequence, prefix: String = "Claude final output: ") {
-        val finalOutput = content.toString()
-        if (finalOutput.isBlank()) {
-            AppLogger.d("AIService", "${prefix.trimEnd()}[empty]")
-            return
-        }
-        logLargeString("AIService", finalOutput, prefix)
-    }
-
     // 取消当前流式传输
     override fun cancelStreaming() {
         isManuallyCancelled = true
@@ -551,49 +527,6 @@ open class ClaudeProvider(
         for (index in 0 until blocks.length()) {
             target.put(blocks.get(index))
         }
-    }
-
-    private fun sanitizeImageDataForLogging(json: JSONObject): JSONObject {
-        fun sanitizeObject(obj: JSONObject) {
-            fun sanitizeArray(arr: JSONArray) {
-                for (index in 0 until arr.length()) {
-                    when (val value = arr.get(index)) {
-                        is JSONObject -> sanitizeObject(value)
-                        is JSONArray -> sanitizeArray(value)
-                        is String -> {
-                            if (value.startsWith("data:") && value.contains(";base64,")) {
-                                arr.put(index, "[image base64 omitted, length=${value.length}]")
-                            }
-                        }
-                    }
-                }
-            }
-
-            val mediaType = obj.optString("media_type", obj.optString("mime_type", ""))
-            if (mediaType.startsWith("image/", ignoreCase = true) && obj.has("data")) {
-                val dataValue = obj.opt("data")
-                if (dataValue is String) {
-                    obj.put("data", "[image base64 omitted, length=${dataValue.length}]")
-                }
-            }
-
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                when (val value = obj.get(key)) {
-                    is JSONObject -> sanitizeObject(value)
-                    is JSONArray -> sanitizeArray(value)
-                    is String -> {
-                        if (value.startsWith("data:") && value.contains(";base64,")) {
-                            obj.put(key, "[image base64 omitted, length=${value.length}]")
-                        }
-                    }
-                }
-            }
-        }
-
-        sanitizeObject(json)
-        return json
     }
 
     private data class ClaudeSerializedHistory(
@@ -1122,14 +1055,6 @@ open class ClaudeProvider(
             optionId = thinkingOptionId,
         )
 
-        // 日志输出时省略过长的tools字段
-        val logJson = JSONObject(jsonObject.toString())
-        if (logJson.has("tools")) {
-            val toolsArray = logJson.getJSONArray("tools")
-            logJson.put("tools", "[${toolsArray.length()} tools omitted for brevity]")
-        }
-        sanitizeImageDataForLogging(logJson)
-        AppLogger.d("AIService", "Claude请求体: ${logJson.toString(4)}")
         return jsonObject.toString().toByteArray(Charsets.UTF_8).toRequestBody(JSON)
     }
 
@@ -1918,7 +1843,7 @@ open class ClaudeProvider(
                             val buffered = nonSseJsonLinesBuffer.toString().trim()
                             AppLogger.w(
                                 "AIService",
-                                "Claude流式返回疑似JSON/JSONL(无data:前缀)，尝试回退解析。preview=${buffered.take(200)}"
+                                "Claude流式返回疑似JSON/JSONL(无data:前缀)，尝试回退解析。"
                             )
 
                             // 先尝试整体当成一个JSON对象解析
@@ -2002,7 +1927,7 @@ open class ClaudeProvider(
                         }
 
                         if (!emittedAny && previewTrim.isNotEmpty() && looksLikeJson) {
-                            AppLogger.w("AIService", "Claude流式响应未解析到任何内容，可能不是SSE，preview=${previewTrim.take(200)}")
+                            AppLogger.w("AIService", "Claude流式响应未解析到任何内容，可能不是SSE")
                         }
                     } finally {
                         response.close()
@@ -2022,7 +1947,6 @@ open class ClaudeProvider(
                 }
                 onUsageFinalized?.invoke(currentAttempt)
                 AppLogger.d("AIService", "【Claude】请求成功完成")
-                logFinalOutput(receivedContent, "Claude final output summary: ")
                 return@stream
             } catch (e: Exception) {
                 lastException = e

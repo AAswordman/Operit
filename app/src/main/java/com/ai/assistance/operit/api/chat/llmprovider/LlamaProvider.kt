@@ -71,31 +71,6 @@ class LlamaProvider(
         _cachedInputTokenCount = 0L
     }
 
-    private fun logLargeString(prefix: String, message: String) {
-        val maxLogSize = 3000
-        if (message.length <= maxLogSize) {
-            AppLogger.d(TAG, "$prefix$message")
-            return
-        }
-
-        val chunkCount = (message.length + maxLogSize - 1) / maxLogSize
-        for (index in 0 until chunkCount) {
-            val start = index * maxLogSize
-            val end = minOf((index + 1) * maxLogSize, message.length)
-            val chunk = message.substring(start, end)
-            AppLogger.d(TAG, "$prefix Part ${index + 1}/$chunkCount: $chunk")
-        }
-    }
-
-    private fun logFinalOutput(content: CharSequence, prefix: String = "Final llama.cpp output: ") {
-        val finalOutput = content.toString()
-        if (finalOutput.isBlank()) {
-            AppLogger.d(TAG, "${prefix.trimEnd()}[empty]")
-            return
-        }
-        logLargeString(prefix, finalOutput)
-    }
-
     override fun cancelStreaming() {
         isCancelled = true
         synchronized(sessionLock) {
@@ -221,8 +196,6 @@ class LlamaProvider(
             throw IOException(context.getString(R.string.llama_error_chat_template_failed))
         }
 
-        logLargeString("Final prompt before llama generation: ", prompt)
-
         val temperature = modelParameters
             .firstOrNull { it.id == "temperature" && it.isEnabled }
             ?.let { (it.currentValue as? Number)?.toFloat() }
@@ -287,8 +260,6 @@ class LlamaProvider(
 
         var outputTokenCount = 0L
         val toolCallOutputBuffer = StringBuilder()
-        val finalOutputBuffer = StringBuilder()
-
         val usageReporter = LocalUsageReporter(
             com.ai.assistance.operit.data.stats.ProviderUsageNormalizer.SOURCE_LLAMA,
             onUsageReported,
@@ -304,7 +275,6 @@ class LlamaProvider(
                         if (effectiveEnableToolCall) {
                             toolCallOutputBuffer.append(token)
                         } else {
-                            finalOutputBuffer.append(token)
                             runBlocking { emit(token) }
                         }
 
@@ -337,7 +307,6 @@ class LlamaProvider(
                         normalizedPayload ?: toolCallOutputBuffer.toString()
                     )
                     if (converted.isNotBlank()) {
-                        finalOutputBuffer.append(converted)
                         emit(converted)
                     }
                 }
@@ -352,7 +321,6 @@ class LlamaProvider(
         onUsageFinalized?.invoke(1)
 
         AppLogger.i(TAG, "llama.cpp推理完成，输出token数: $_outputTokenCount")
-        logFinalOutput(finalOutputBuffer, "Final llama.cpp output summary: ")
     }
 
     private fun shouldUseToolCall(availableTools: List<ToolPrompt>?): Boolean {
