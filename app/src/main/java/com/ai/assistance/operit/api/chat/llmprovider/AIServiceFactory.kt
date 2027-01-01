@@ -313,7 +313,7 @@ object AIServiceFactory {
 
         // 根据配置决定使用单个API Key还是多API Key轮询
         val apiKeyProvider = if (config.useMultipleApiKeys) {
-            MultiApiKeyProvider(config.id, modelConfigManager)
+            MultiApiKeyProvider(config.id, config.apiProviderTypeId, modelConfigManager)
         } else {
             SingleApiKeyProvider(config.apiKey)
         }

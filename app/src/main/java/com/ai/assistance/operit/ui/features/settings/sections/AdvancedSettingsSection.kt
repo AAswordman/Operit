@@ -103,6 +103,7 @@ fun AdvancedSettingsSection(
         keyPoolSaveMutex.withLock {
             configManager.updateApiKeyPoolSettings(
                 configId = config.id,
+                providerId = config.apiProviderTypeId,
                 useMultipleApiKeys = state.useMultipleApiKeys,
                 apiKeyPool = state.apiKeyPool
             )

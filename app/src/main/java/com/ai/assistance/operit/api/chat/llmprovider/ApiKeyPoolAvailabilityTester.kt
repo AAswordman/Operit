@@ -142,6 +142,7 @@ class ApiKeyPoolAvailabilityTester(
 
                                 configManager.updateApiKeyPoolSettings(
                                     configId = configId,
+                                    providerId = baseConfig.apiProviderTypeId,
                                     useMultipleApiKeys = useMultipleApiKeys,
                                     apiKeyPool = workingPool
                                 )

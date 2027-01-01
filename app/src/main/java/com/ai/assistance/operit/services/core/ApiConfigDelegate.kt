@@ -563,7 +563,12 @@ class ApiConfigDelegate(
             ) {
                 "Active chat configuration is not a DeepSeek configuration"
             }
-            modelConfigManager.updateSingleApiKey(expectedConfigId, normalizedApiKey)
+            val saved = modelConfigManager.updateSingleApiKey(
+                expectedConfigId, targetConfig.apiProviderTypeId, normalizedApiKey
+            )
+            check(saved.apiProviderTypeId == targetConfig.apiProviderTypeId) {
+                "Active chat provider changed while saving"
+            }
             check(_activeConfigId.value == expectedConfigId) {
                 "Active chat configuration changed while saving"
             }

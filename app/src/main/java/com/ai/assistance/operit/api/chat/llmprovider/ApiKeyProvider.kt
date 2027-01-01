@@ -2,6 +2,7 @@ package com.ai.assistance.operit.api.chat.llmprovider
 
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.data.model.ApiKeyAvailabilityStatus
+import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,18 +34,27 @@ class SingleApiKeyProvider(private val apiKey: String) : ApiKeyProvider {
 /**
  * 多API Key提供程序，实现密钥的轮询和状态管理。
  * @param configId 配置ID
+ * @param providerId 创建服务时绑定的供应商ID
  * @param modelConfigManager 用于读取和更新模型配置的管理器
  */
 class MultiApiKeyProvider(
     private val configId: String,
+    private val providerId: String,
     private val modelConfigManager: ModelConfigManager
 ) : ApiKeyProvider {
     private val mutex = Mutex()
 
+    private suspend fun currentConfig(): ModelConfigData {
+        val config = checkNotNull(modelConfigManager.getModelConfig(configId)) {
+            "Config with ID $configId not found"
+        }
+        check(config.apiProviderTypeId == providerId) { "The provider for config $configId changed" }
+        return config
+    }
+
     override suspend fun getApiKey(): String {
         return mutex.withLock {
-            val config = modelConfigManager.getModelConfig(configId)
-                ?: throw IllegalStateException("Config with ID $configId not found")
+            val config = currentConfig()
             
             // 筛选出启用的key
             val enabledKeys = config.apiKeyPool.filter { it.isEnabled }
@@ -85,7 +95,7 @@ class MultiApiKeyProvider(
 
             // 更新并保存下一个索引
             val nextIndex = (startIndex + 1) % candidateKeys.size
-            modelConfigManager.updateConfigKeyIndex(configId, nextIndex)
+            modelConfigManager.updateConfigKeyIndex(configId, providerId, nextIndex)
 
             selectedKey.key
         }
@@ -93,8 +103,7 @@ class MultiApiKeyProvider(
 
     override suspend fun getCandidateKeyCount(): Int {
         return mutex.withLock {
-            val config = modelConfigManager.getModelConfig(configId)
-                ?: throw IllegalStateException("Config with ID $configId not found")
+            val config = currentConfig()
 
             val enabledKeys = config.apiKeyPool.filter { it.isEnabled }
             val hasAnyAvailabilityMark = enabledKeys.any { it.availabilityStatus != ApiKeyAvailabilityStatus.UNTESTED }
