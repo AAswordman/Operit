@@ -10,6 +10,7 @@ import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
 import com.ai.assistance.operit.util.ImagePoolManager
 import com.ai.assistance.operit.util.OperitPaths
+import com.ai.assistance.operit.util.toStableNameOrderedMap
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -374,39 +375,19 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
     }
 
     /**
-     * 自动转换参数类型
+     * Convert MCP arguments using declared schema types while preserving untyped scalar strings.
      *
-     * 将字符串参数转换为适当的类型（包括 number、boolean、array 等）
-     * 支持递归处理数组内的元素
+     * JSON arrays and objects are decoded without guessing the types of quoted string values.
      */
     private fun convertParameterTypes(
-            parameters: Map<String, Any>,
-            toolInfo: McpRuntimeTool?
+        parameters: Map<String, Any>,
+        toolInfo: McpRuntimeTool?
     ): Map<String, Any> {
-        val result = mutableMapOf<String, Any>()
-
-        parameters.forEach { (name, value) ->
-            // 尝试从工具定义中获取参数类型（从 inputSchema.properties 中获取）
-            val expectedType =
-                    toolInfo?.inputSchemaObject()?.optJSONObject("properties")?.let {
-                                properties ->
-                        properties.optJSONObject(name)?.optString("type")
-                    }
-
-            // 使用 MCPToolParameter.smartConvert 进行智能类型转换
-            val convertedValue = MCPToolParameter.smartConvert(value, expectedType)
-
-            if (convertedValue != value) {
-                AppLogger.d(
-                        TAG,
-                        "参数 $name 从 ${value::class.java.simpleName} 转换为 ${convertedValue::class.java.simpleName}: $value -> $convertedValue"
-                )
-            }
-
-            result[name] = convertedValue
+        val properties = toolInfo?.inputSchemaObject()?.optJSONObject("properties")
+        return parameters.mapValues { (name, value) ->
+            val type = properties?.optJSONObject(name)?.opt("type") as? String
+            MCPToolParameter.smartConvert(value, type)
         }
-
-        return result
     }
 
     override fun validateParameters(tool: AITool): ToolValidationResult {
@@ -499,7 +480,7 @@ class MCPManager(private val context: Context) {
      * @return 服务器名称到服务器配置的映射
      */
     fun getRegisteredServers(): Map<String, MCPServerConfig> {
-        return serverConfigCache.toMap()
+        return serverConfigCache.toStableNameOrderedMap()
     }
 
     fun getLastConnectionFailureReason(serverName: String): String? {

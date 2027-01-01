@@ -315,7 +315,7 @@ AVAILABLE_TOOLS_SECTION""".trimIndent()
       packagesSection.appendLine("Available packages:")
 
       // List imported JS packages (only those that still exist)
-      for (packageName in validEnabledPackages) {
+      for (packageName in validEnabledPackages.sorted()) {
         val packageTools = packageManager.getPackageTools(packageName)
         if (packageTools != null) {
           val preferredLanguage = if (useEnglish) "en" else "zh"

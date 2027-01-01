@@ -25,8 +25,8 @@ class McpServerRegistrationTest {
         headers = mapOf("X-Client" to "Operit")
     )
 
-    private fun remoteServerConfig() = MCPServerConfig(
-        name = PLUGIN_ID,
+    private fun remoteServerConfig(name: String = PLUGIN_ID) = MCPServerConfig(
+        name = name,
         endpoint = remoteDescriptor.endpoint,
         description = "Remote MCP service",
         capabilities = listOf("tools"),
@@ -65,6 +65,25 @@ class McpServerRegistrationTest {
         }
 
         assertEquals(setOf(PLUGIN_ID), manager.getRegisteredServers().keys)
+    }
+
+    @Test
+    fun `registered servers have stable name order regardless of registration order`() {
+        val names = listOf("zeta", "Beta", "alpha", "Gamma")
+        val expected = listOf("alpha", "Beta", "Gamma", "zeta")
+
+        val firstManager = MCPManager(context)
+        names.forEach { name ->
+            firstManager.registerServer(name, remoteServerConfig(name), remoteDescriptor.copy())
+        }
+
+        val secondManager = MCPManager(context)
+        names.reversed().forEach { name ->
+            secondManager.registerServer(name, remoteServerConfig(name), remoteDescriptor.copy())
+        }
+
+        assertEquals(expected, firstManager.getRegisteredServers().keys.toList())
+        assertEquals(expected, secondManager.getRegisteredServers().keys.toList())
     }
 
     @Test

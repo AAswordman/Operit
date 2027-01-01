@@ -18,6 +18,7 @@ import java.util.UUID
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -47,7 +48,6 @@ class MCPBridge private constructor(private val context: Context) {
         private const val BRIDGE_PORT = 8752  // 远程bridge监听的端口
         private const val CLIENT_PORT = 8751  // Android客户端连接的端口（SSH转发）
         private const val TERMUX_BRIDGE_PATH = "~/bridge"
-        private const val START_COMMAND_THROTTLE_MS = 4000L
         private const val COMMAND_CONNECTION_KEEP_MS = 3500L
         private const val DETECT_PORT_CACHE_MS = 3500L
         private var appContext: Context? = null
@@ -89,9 +89,6 @@ class MCPBridge private constructor(private val context: Context) {
         @Volatile
         private var startBridgeDeferred: CompletableDeferred<Boolean>? = null
 
-        @Volatile
-        private var lastStartCommandAtMs: Long = 0L
-        
         @Volatile
         private var INSTANCE: MCPBridge? = null
         
@@ -287,6 +284,8 @@ class MCPBridge private constructor(private val context: Context) {
 
                     AppLogger.d(TAG, "桥接器成功部署到终端")
                     return@withContext true
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "部署桥接器异常", e)
                     return@withContext false
@@ -367,24 +366,9 @@ class MCPBridge private constructor(private val context: Context) {
                         }
                         command.append(" &")
 
-                        val now = System.currentTimeMillis()
-                        val shouldSendStartCommand = startBridgeMutex.withLock {
-                            val last = lastStartCommandAtMs
-                            if (now - last < START_COMMAND_THROTTLE_MS) {
-                                false
-                            } else {
-                                lastStartCommandAtMs = now
-                                true
-                            }
-                        }
-
-                        if (shouldSendStartCommand) {
-                            AppLogger.d(TAG, "发送启动命令: $command")
-                            AppLogger.d(TAG, "进行桥接器启动...")
-                            terminal.executeCommand(actualSessionId, command.toString())
-                        } else {
-                            AppLogger.w(TAG, "桥接器启动命令发送过于频繁，跳过本次发送")
-                        }
+                        // Concurrent starts share startBridgeDeferred. After listener cleanup,
+                        // each new attempt must actually launch its replacement.
+                        terminal.executeCommand(actualSessionId, command.toString())
 
                         // 等待一段时间让桥接器启动
                         AppLogger.d(TAG, "等待桥接器启动...")
@@ -410,6 +394,9 @@ class MCPBridge private constructor(private val context: Context) {
 
                         deferred.complete(isRunning)
                         return@withContext isRunning
+                    } catch (e: CancellationException) {
+                        deferred.cancel(e)
+                        throw e
                     } catch (e: Exception) {
                         AppLogger.e(TAG, "启动桥接器异常", e)
                         deferred.complete(false)
