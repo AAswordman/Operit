@@ -37,6 +37,14 @@ class ChatMessageTimestampAllocatorTest {
         assertTrue(next > large)
     }
 
+    @Test fun `corrupt future history does not advance new message timestamps`() {
+        val before = ChatMessageTimestampAllocator.next()
+        ChatMessageTimestampAllocator.observe(56_509_827_478_899L)
+        val next = ChatMessageTimestampAllocator.next()
+        assertTrue(next > before)
+        assertTrue(next < 56_509_827_478_899L)
+    }
+
     @Test fun `observe with smaller value does nothing`() {
         val t1 = ChatMessageTimestampAllocator.next()
         ChatMessageTimestampAllocator.observe(t1 - 1)
