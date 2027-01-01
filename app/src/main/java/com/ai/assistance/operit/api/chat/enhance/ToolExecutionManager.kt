@@ -486,6 +486,11 @@ object ToolExecutionManager {
             if (chunkString.isEmpty()) return@collect
 
             if (group.tag is StreamXmlPlugin) {
+                // Tool markup quoted inside a reasoning block is text the model is talking about,
+                // not a call. Scanning it anyway turns the quote into a real invocation that runs.
+                val tagName = ChatMarkupRegex.extractOpeningTagName(chunkString)?.lowercase()
+                if (tagName == "think" || tagName == "thinking") return@collect
+
                 ChatMarkupRegex.toolCallPattern.findAll(chunkString).forEach { toolMatch ->
                     val toolName = toolMatch.groupValues.getOrNull(2) ?: return@forEach
                     val toolBody = toolMatch.groupValues.getOrNull(3).orEmpty()
