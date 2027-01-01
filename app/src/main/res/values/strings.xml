@@ -4210,6 +4210,11 @@
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (多模型聚合)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">获取密钥</string>
+    <string name="switch_model_provider">切换到 %1$s？</string>
+    <string name="switch_model_provider_credentials">切换后会重置接口地址，并清除当前配置中的 API 密钥、密钥池和自定义请求头。如需保留，请新建模型配置。</string>
+    <string name="switch_model_provider_confirm">清除并切换</string>
     <string name="provider_4router">4Router</string>
     <string name="provider_nous_portal">Nous Portal</string>
     <string name="provider_infiniai">无问芯穹</string>

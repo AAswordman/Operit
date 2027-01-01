@@ -21,6 +21,7 @@ import com.ai.assistance.operit.data.model.StandardModelParameters
 import com.ai.assistance.operit.data.model.SummarySectionOverride
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ApiKeyInfo
+import com.ai.assistance.operit.data.model.clearPreviousProviderCredentials
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -527,6 +528,7 @@ class ModelConfigManager(
 
     private suspend fun updateConfigInternal(
             configId: String,
+            expectedProviderId: String? = null,
             transform: (ModelConfigData) -> ModelConfigData
     ): ModelConfigData {
         val configKey = stringPreferencesKey("config_${configId}")
@@ -554,6 +556,11 @@ class ModelConfigManager(
                         }
                     }
 
+            // A disposed editor or an in-flight pool test may finish after a provider switch.
+            if (expectedProviderId != null && current.apiProviderTypeId != expectedProviderId) {
+                updated = current
+                return@edit
+            }
             val newConfig = transform(current)
             preferences[configKey] = json.encodeToString(newConfig)
             updated = newConfig
@@ -592,12 +599,12 @@ class ModelConfigManager(
     }
 
     // 更新API Key池的当前索引
-    suspend fun updateConfigKeyIndex(configId: String, newIndex: Int) {
-        updateConfigInternal(configId) { it.copy(currentKeyIndex = newIndex) }
+    suspend fun updateConfigKeyIndex(configId: String, providerId: String, newIndex: Int) {
+        updateConfigInternal(configId, providerId) { it.copy(currentKeyIndex = newIndex) }
     }
 
-    suspend fun updateSingleApiKey(configId: String, apiKey: String): ModelConfigData {
-        return updateConfigInternal(configId) {
+    suspend fun updateSingleApiKey(configId: String, providerId: String, apiKey: String): ModelConfigData {
+        return updateConfigInternal(configId, providerId) {
             it.copy(apiKey = apiKey, useMultipleApiKeys = false)
         }
     }
@@ -692,7 +699,7 @@ class ModelConfigManager(
             apiProviderTypeId: String = apiProviderType.name
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(
+            it.clearPreviousProviderCredentials(apiProviderTypeId).copy(
                     apiKey = apiKey,
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
@@ -716,7 +723,7 @@ class ModelConfigManager(
             mnnThreadCount: Int
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(
+            it.clearPreviousProviderCredentials(apiProviderTypeId).copy(
                     apiKey = apiKey,
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
@@ -752,7 +759,7 @@ class ModelConfigManager(
             enableToolCall: Boolean
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(
+            it.clearPreviousProviderCredentials(apiProviderTypeId).copy(
                     apiKey = apiKey,
                     apiEndpoint = apiEndpoint,
                     modelName = modelName,
@@ -789,8 +796,8 @@ class ModelConfigManager(
         }
     }
 
-    suspend fun updateCustomHeaders(configId: String, customHeaders: String): ModelConfigData {
-        return updateConfigInternal(configId) {
+    suspend fun updateCustomHeaders(configId: String, providerId: String, customHeaders: String): ModelConfigData {
+        return updateConfigInternal(configId, providerId) {
             it.copy(customHeaders = customHeaders)
         }
     }
@@ -810,10 +817,11 @@ class ModelConfigManager(
 
     suspend fun updateApiKeyPoolSettings(
             configId: String,
+            providerId: String,
             useMultipleApiKeys: Boolean,
             apiKeyPool: List<ApiKeyInfo>
     ): ModelConfigData {
-        return updateConfigInternal(configId) {
+        return updateConfigInternal(configId, providerId) {
             it.copy(
                     useMultipleApiKeys = useMultipleApiKeys,
                     apiKeyPool = apiKeyPool

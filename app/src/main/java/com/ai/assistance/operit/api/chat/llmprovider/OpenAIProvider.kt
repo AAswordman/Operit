@@ -1850,7 +1850,11 @@ open class OpenAIProvider(
         attemptNumber: Int
     ): Request {
         val currentApiKey = apiKeyProvider.getApiKey().trim()
-        val endpointUrl = EndpointCompleter.completeEndpoint(apiEndpoint, providerType)
+        if (providerType == ApiProviderType.XINDU) {
+            require(currentApiKey.isNotBlank()) { "Xindu requires an API key" }
+        }
+        val protocol = EndpointCompleter.protocolForModel(providerType, modelName)
+        val endpointUrl = EndpointCompleter.completeEndpoint(apiEndpoint, protocol)
         val traceContext =
             LlmRequestTraceContext(
                 requestId = requestTraceId,

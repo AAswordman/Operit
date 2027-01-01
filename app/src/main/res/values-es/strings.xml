@@ -1244,6 +1244,11 @@
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (Hub Multi-modelo)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Obtener clave</string>
+    <string name="switch_model_provider">¿Cambiar a %1$s?</string>
+    <string name="switch_model_provider_credentials">Se restablecerá la URL y se borrarán la clave de API, el grupo de claves y los encabezados personalizados. Para conservar estos ajustes, crea otra configuración.</string>
+    <string name="switch_model_provider_confirm">Borrar y cambiar</string>
     <string name="provider_infiniai">InfiniAI</string>
     <string name="provider_lmstudio">LM Studio (modelo local)</string>
     <string name="provider_ollama">Ollama (modelo local)</string>

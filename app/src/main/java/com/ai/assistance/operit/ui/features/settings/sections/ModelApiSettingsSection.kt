@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -59,6 +61,9 @@ import com.ai.assistance.operit.data.collects.ApiProviderConfigs
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.model.ModelOption
+import com.ai.assistance.operit.data.model.clearPreviousProviderCredentials
+import com.ai.assistance.operit.data.model.getModelByIndex
+import com.ai.assistance.operit.data.model.hasProviderCredentials
 import com.ai.assistance.operit.data.preferences.CodexAuthState
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.plugins.toolpkg.ToolPkgAiProviderRegistry
@@ -70,9 +75,11 @@ import com.ai.assistance.operit.ui.common.icons.rememberProviderLogoPainter
 import com.ai.assistance.operit.ui.features.settings.RegisterModelConfigSaveAction
 import com.ai.assistance.operit.ui.features.codex.CodexLoginDialog
 import com.ai.assistance.operit.util.LocationUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -170,8 +177,6 @@ fun ModelApiSettingsSection(
     var apiKeyInput by remember(config.id) { mutableStateOf(config.apiKey) }
     var modelNameInput by remember(config.id) { mutableStateOf(config.modelName) }
     var selectedProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
-    var hasInitializedProviderEndpointSync by remember(config.id) { mutableStateOf(false) }
-    var previousProviderTypeId by remember(config.id) { mutableStateOf(config.apiProviderTypeId) }
     val selectedApiProvider = ApiProviderType.fromProviderTypeId(selectedProviderTypeId)
     val isCodexProvider = selectedApiProvider == ApiProviderType.OPENAI_CODEX
     val codexUsage = persistedCodexUsage
@@ -329,7 +334,7 @@ fun ModelApiSettingsSection(
         try {
             AppLogger.d(
                 TAG,
-                "保存API设置: apiKey=${state.apiKey.take(5)}..., endpoint=${state.apiEndpoint}, model=${state.modelName}, providerType=${state.provider.name}"
+                "保存API设置: model=${state.modelName}, providerType=${state.provider.name}"
             )
             persist(state)
             AppLogger.d(TAG, "API设置保存完成并刷新服务")
@@ -364,11 +369,6 @@ fun ModelApiSettingsSection(
     // 根据API提供商获取默认的API端点URL
     fun getDefaultApiEndpoint(providerType: ApiProviderType): String {
         return ApiProviderConfigs.getDefaultApiEndpoint(providerType)
-    }
-
-    // 添加一个函数检查当前API端点是否为某个提供商的默认端点
-    fun isDefaultApiEndpoint(endpoint: String): Boolean {
-        return ApiProviderConfigs.isDefaultApiEndpoint(endpoint)
     }
 
     fun syncMoonshotModelForEndpoint(endpoint: String) {
@@ -409,41 +409,19 @@ fun ModelApiSettingsSection(
             regionWarningType = null
         }
 
-        val shouldSyncEndpointByProviderChange = hasInitializedProviderEndpointSync
-        hasInitializedProviderEndpointSync = true
-        if (!shouldSyncEndpointByProviderChange) {
-            // 首次进入页面时保留持久化配置，避免把用户已选择的端点覆盖成默认值。
-            if (selectedApiProvider == ApiProviderType.OPENAI_CODEX) {
-                apiEndpointInput = getDefaultApiEndpoint(selectedApiProvider)
-            }
-            return@LaunchedEffect
+        if (isCodexProvider) {
+            apiEndpointInput = getDefaultApiEndpoint(ApiProviderType.OPENAI_CODEX)
         }
-
-        if (selectedApiProvider == null) {
-            previousProviderTypeId = selectedProviderTypeId
-            return@LaunchedEffect
-        }
-
-        val previousProvider = ApiProviderType.fromProviderTypeId(previousProviderTypeId)
-        val previousDefaultEndpoint =
-            previousProvider?.let { getDefaultApiEndpoint(it) }.orEmpty()
-        val shouldApplyNewProviderDefault =
-            selectedApiProvider == ApiProviderType.OPENAI_CODEX ||
-            apiEndpointInput.isEmpty() ||
-                isDefaultApiEndpoint(apiEndpointInput) ||
-                (previousDefaultEndpoint.isNotEmpty() && apiEndpointInput == previousDefaultEndpoint)
-
-        if (shouldApplyNewProviderDefault) {
-            apiEndpointInput = getDefaultApiEndpoint(selectedApiProvider)
-        }
-        previousProviderTypeId = selectedProviderTypeId
     }
 
-    // 模型列表状态
-    var isLoadingModels by remember { mutableStateOf(false) }
-    var showModelsDialog by remember { mutableStateOf(false) }
-    var modelsList by remember { mutableStateOf<List<ModelOption>>(emptyList()) }
-    var modelLoadError by remember { mutableStateOf<String?>(null) }
+    // A result from a previously selected connection cannot populate the new provider's picker.
+    val catalogScope = key(config.id, selectedProviderTypeId, apiEndpointInput, apiKeyInput) {
+        rememberCoroutineScope()
+    }
+    var isLoadingModels by remember(catalogScope) { mutableStateOf(false) }
+    var showModelsDialog by remember(catalogScope) { mutableStateOf(false) }
+    var modelsList by remember(catalogScope) { mutableStateOf<List<ModelOption>>(emptyList()) }
+    var modelLoadError by remember(catalogScope) { mutableStateOf<String?>(null) }
     var showEndpointDialog by remember(config.id) { mutableStateOf(false) }
 
     // 检查是否未填写API密钥（仅用于UI显示）
@@ -489,7 +467,7 @@ fun ModelApiSettingsSection(
                 val service =
                     AIServiceFactory.createService(
                         config =
-                            config.copy(
+                            config.clearPreviousProviderCredentials(selectedProviderTypeId).copy(
                                 apiKey = apiKeyInput,
                                 apiEndpoint = apiEndpointInput,
                                 modelName = modelNameInput,
@@ -523,7 +501,34 @@ fun ModelApiSettingsSection(
                 )
         }
     }
-    // 移除了强制锁定模型名称的逻辑，允许用户自由修改
+
+    fun loadModels(refresh: Boolean) {
+        catalogScope.launch {
+            isLoadingModels = true
+            modelLoadError = null
+            if (!refresh) showNotification(context.getString(R.string.getting_models_list))
+            try {
+                val models = fetchAvailableModels().getOrThrow()
+                ensureActive()
+                modelsList = models
+                if (!refresh) {
+                    showModelsDialog = true
+                    showNotification(context.getString(R.string.models_list_success, models.size))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                ensureActive()
+                val message = if (refresh) R.string.refresh_models_list_failed else R.string.get_models_list_failed
+                val detail = e.message ?: context.getString(R.string.unknown_error)
+                val error = context.getString(message, detail)
+                modelLoadError = error
+                showNotification(error)
+            } finally {
+                isLoadingModels = false
+            }
+        }
+    }
 
     Card(
             modifier = Modifier
@@ -551,23 +556,51 @@ fun ModelApiSettingsSection(
                     onClick = { showApiProviderDialog = true }
             )
 
+            var pendingProvider by remember(config.id) { mutableStateOf<ProviderSelectionOption?>(null) }
+
+            fun selectProvider(provider: ProviderSelectionOption) {
+                val target = ApiProviderType.fromProviderTypeId(provider.id)
+                apiKeyInput = ""
+                apiEndpointInput = target?.let { getDefaultApiEndpoint(it) }.orEmpty()
+                selectedProviderTypeId = provider.id
+                val defaultModel = getDefaultModelName(provider.id)
+                if (defaultModel.isNotEmpty() || isDefaultModelName(modelNameInput)) {
+                    modelNameInput = defaultModel
+                }
+            }
+
             if (showApiProviderDialog) {
                 ApiProviderDialog(
-                        onDismissRequest = { showApiProviderDialog = false },
-                        onProviderSelected = { provider ->
-                            selectedProviderTypeId = provider.id
-
-                            // 对有默认模型名的供应商，视为“有强制内容”：切换时总是重置为该供应商默认模型名
-                            val hasForcedModelName = getDefaultModelName(provider.id).isNotEmpty()
-                            if (hasForcedModelName) {
-                                modelNameInput = getDefaultModelName(provider.id)
-                            } else if (modelNameInput.isEmpty() || isDefaultModelName(modelNameInput)) {
-                                // 通用/无默认模型名的供应商仍沿用旧逻辑
-                                modelNameInput = getDefaultModelName(provider.id)
+                    onDismissRequest = { showApiProviderDialog = false },
+                    onProviderSelected = { provider ->
+                        showApiProviderDialog = false
+                        if (provider.id != selectedProviderTypeId) {
+                            val hasCustomEndpoint = apiEndpointInput.isNotBlank() &&
+                                !ApiProviderConfigs.isDefaultApiEndpoint(apiEndpointInput)
+                            if (hasCustomEndpoint || config.hasProviderCredentials(apiKeyInput)) {
+                                pendingProvider = provider
+                            } else {
+                                selectProvider(provider)
                             }
-
-                            showApiProviderDialog = false
                         }
+                    }
+                )
+            }
+
+            pendingProvider?.let { provider ->
+                AlertDialog(
+                    onDismissRequest = { pendingProvider = null },
+                    title = { Text(stringResource(R.string.switch_model_provider, provider.displayName)) },
+                    text = { Text(stringResource(R.string.switch_model_provider_credentials)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            selectProvider(provider)
+                            pendingProvider = null
+                        }) { Text(stringResource(R.string.switch_model_provider_confirm)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { pendingProvider = null }) { Text(stringResource(R.string.cancel)) }
+                    }
                 )
             }
 
@@ -724,7 +757,8 @@ fun ModelApiSettingsSection(
 
             val completedEndpoint =
                 selectedApiProvider?.let {
-                    EndpointCompleter.completeEndpoint(apiEndpointInput, it)
+                    val protocol = EndpointCompleter.protocolForModel(it, getModelByIndex(modelNameInput, 0))
+                    EndpointCompleter.completeEndpoint(apiEndpointInput, protocol)
                 } ?: apiEndpointInput
             if (completedEndpoint != apiEndpointInput) {
                 Text(
@@ -759,7 +793,12 @@ fun ModelApiSettingsSection(
                                 imeAction = ImeAction.Next
                         ),
                         visualTransformation = if (isApiKeyFocused || apiKeyInput.isEmpty()) VisualTransformation.None else ApiKeyVisualTransformation(),
-                         interactionSource = apiKeyInteractionSource
+                        interactionSource = apiKeyInteractionSource,
+                        titleAction = {
+                            selectedApiProvider?.let { ApiProviderConfigs.get(it).apiKeyUrl }?.let { url ->
+                                ProviderKeyAction(url)
+                            }
+                        }
                  )
             }
             SettingsTextField(
@@ -778,67 +817,12 @@ fun ModelApiSettingsSection(
                     enabled = !isMnnProvider && !isLlamaProvider && canEditModelName,
                     trailingContent = {
                 IconButton(
-                        onClick = {
-                            AppLogger.d(
-                                    TAG,
-                                    "模型列表按钮被点击 - API端点: $apiEndpointInput, API类型: $selectedProviderTypeId"
-                            )
-                            val gettingModelsText = context.getString(R.string.getting_models_list)
-                            val unknownErrorText = context.getString(R.string.unknown_error)
-                            val getModelsFailedText = context.getString(R.string.get_models_list_failed)
-                            val defaultConfigNoModelsText = context.getString(R.string.default_config_no_models_list)
-                            val fillEndpointKeyText = context.getString(R.string.fill_endpoint_and_key)
-                            val modelsListSuccessText = context.getString(R.string.models_list_success)
-                            
-                            showNotification(gettingModelsText)
-
-                            scope.launch {
-                                if (canRequestModelList) {
-                                    isLoadingModels = true
-                                    modelLoadError = null
-                                    AppLogger.d(
-                                            TAG,
-                                            "开始获取模型列表: 端点=$apiEndpointInput, API类型=$selectedProviderTypeId"
-                                    )
-
-                                    try {
-                                        val result = fetchAvailableModels()
-                                        if (result.isSuccess) {
-                                            val models = result.getOrThrow()
-                                            AppLogger.d(TAG, "模型列表获取成功，共 ${models.size} 个模型")
-                                            modelsList = models
-                                            showModelsDialog = true
-                                            showNotification(modelsListSuccessText.format(models.size))
-                                        } else {
-                                            val errorMsg =
-                                                    result.exceptionOrNull()?.message ?: unknownErrorText
-                                            AppLogger.e(TAG, "模型列表获取失败: $errorMsg")
-                                            modelLoadError = getModelsFailedText.format(errorMsg)
-                                            showNotification(modelLoadError ?: getModelsFailedText.format(""))
-                                        }
-                                    } catch (e: Exception) {
-                                        AppLogger.e(TAG, "获取模型列表发生异常", e)
-                                        modelLoadError = getModelsFailedText.format(e.message ?: "")
-                                        showNotification(modelLoadError ?: getModelsFailedText.format(""))
-                                    } finally {
-                                        isLoadingModels = false
-                                        AppLogger.d(TAG, "模型列表获取流程完成")
-                                    }
-                                } else if (!isToolPkgProvider && isUsingDefaultApiKey && providerRequiresApiKey) {
-                                    AppLogger.d(TAG, "使用默认配置，不获取模型列表")
-                                    showNotification(defaultConfigNoModelsText)
-                                } else {
-                                    AppLogger.d(TAG, "API端点或密钥为空")
-                                    showNotification(fillEndpointKeyText)
-                                }
-                            }
-                        },
+                        onClick = { loadModels(refresh = false) },
+                        enabled = canRequestModelList && !isLoadingModels,
                         modifier = Modifier.size(48.dp),
-                        colors =
-                                IconButtonDefaults.iconButtonColors(
-                                        contentColor = MaterialTheme.colorScheme.primary
-                                ),
-                                enabled = canRequestModelList
+                        colors = IconButtonDefaults.iconButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
                 ) {
                     if (isLoadingModels) {
                         CircularProgressIndicator(
@@ -988,29 +972,8 @@ fun ModelApiSettingsSection(
                         )
 
                         FilledIconButton(
-                                onClick = {
-                                    scope.launch {
-                                        if (canRequestModelList) {
-                                            isLoadingModels = true
-                                            try {
-                                                val result = fetchAvailableModels()
-                                                if (result.isSuccess) {
-                                                    modelsList = result.getOrThrow()
-                                                } else {
-                                                    val errorMsg = result.exceptionOrNull()?.message ?: context.getString(R.string.unknown_error)
-                                                    modelLoadError = context.getString(R.string.refresh_models_list_failed, errorMsg)
-                                                    showNotification(modelLoadError ?: context.getString(R.string.refresh_models_failed))
-                                                }
-                                            } catch (e: Exception) {
-                                                val errorMsg = e.message ?: context.getString(R.string.unknown_error)
-                                                modelLoadError = context.getString(R.string.refresh_models_list_failed, errorMsg)
-                                                showNotification(modelLoadError ?: context.getString(R.string.refresh_models_failed))
-                                            } finally {
-                                                isLoadingModels = false
-                                            }
-                                        }
-                                    }
-                                },
+                                onClick = { loadModels(refresh = true) },
+                                enabled = canRequestModelList && !isLoadingModels,
                                 colors =
                                         IconButtonDefaults.filledIconButtonColors(
                                                 containerColor =
@@ -1444,6 +1407,7 @@ private fun getBuiltInProviderDisplayName(provider: ApiProviderType, context: an
         ApiProviderType.IFLOW -> context.getString(R.string.provider_iflow)
         ApiProviderType.OPENROUTER -> context.getString(R.string.provider_openrouter)
         ApiProviderType.OPENCODE -> context.getString(R.string.provider_opencode)
+        ApiProviderType.XINDU -> context.getString(R.string.provider_xindu)
         ApiProviderType.FOUR_ROUTER -> context.getString(R.string.provider_4router)
         ApiProviderType.NOUS_PORTAL -> context.getString(R.string.provider_nous_portal)
         ApiProviderType.INFINIAI -> context.getString(R.string.provider_infiniai)
@@ -1578,6 +1542,23 @@ internal fun SettingsInfoBanner(text: String) {
 }
 
 @Composable
+internal fun ProviderKeyAction(url: String) {
+    val uriHandler = LocalUriHandler.current
+    TextButton(
+        onClick = { uriHandler.openUri(url) },
+        contentPadding = PaddingValues(horizontal = 8.dp)
+    ) {
+        Text(
+            text = stringResource(R.string.get_provider_api_key),
+            modifier = Modifier.widthIn(max = 112.dp),
+            style = MaterialTheme.typography.labelMedium
+        )
+        Spacer(Modifier.width(4.dp))
+        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+    }
+}
+
+@Composable
 internal fun SettingsTextField(
     title: String,
     subtitle: String? = null,
@@ -1594,6 +1575,7 @@ internal fun SettingsTextField(
     valueFilter: ((String) -> String)? = null,
     trailingContent: @Composable (() -> Unit)? = null,
     unitText: String? = null,
+    titleAction: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null
 ) {
     val focusManager = LocalFocusManager.current
@@ -1615,11 +1597,18 @@ internal fun SettingsTextField(
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
-            Text(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
                     text = title,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium
-            )
+                )
+                titleAction?.invoke()
+            }
             subtitle?.let {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -2177,7 +2166,8 @@ private fun getProviderColor(providerTypeId: String): androidx.compose.ui.graphi
         ApiProviderType.SILICONFLOW -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.6f)
         ApiProviderType.IFLOW -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
         ApiProviderType.OPENROUTER -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.6f)
-        ApiProviderType.OPENCODE -> MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)
+        ApiProviderType.OPENCODE,
+        ApiProviderType.XINDU -> MaterialTheme.colorScheme.primary.copy(alpha = 0.68f)
         ApiProviderType.FOUR_ROUTER -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.56f)
         ApiProviderType.NOUS_PORTAL -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.52f)
         ApiProviderType.INFINIAI -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)

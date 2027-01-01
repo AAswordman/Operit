@@ -54,6 +54,7 @@ import com.ai.assistance.operit.data.model.CharacterCardChatModelBindingMode
 import com.ai.assistance.operit.data.model.CharacterCardMemoryProfileBindingMode
 import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.model.ModelConfigData
+import com.ai.assistance.operit.data.model.clearPreviousProviderCredentials
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.data.preferences.EnvPreferences
 import com.ai.assistance.operit.data.model.ToolResult
@@ -2174,7 +2175,6 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
             applyString("name") { config, value -> config.copy(name = value) }
         }
 
-        applyString("api_key") { config, value -> config.copy(apiKey = value) }
         applyString("api_endpoint") { config, value -> config.copy(apiEndpoint = value) }
         applyString("model_name") { config, value -> config.copy(modelName = value) }
         getParameterValue(tool, "api_provider_type")?.let { raw ->
@@ -2183,12 +2183,13 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                 throw IllegalArgumentException("Invalid api_provider_type: $raw")
             }
             val provider = parseApiProviderType(providerTypeId) ?: ApiProviderType.OTHER
-            updated = updated.copy(
+            updated = updated.clearPreviousProviderCredentials(providerTypeId).copy(
                 apiProviderType = provider,
                 apiProviderTypeId = providerTypeId
             )
             changedFields.add("api_provider_type")
         }
+        applyString("api_key") { config, value -> config.copy(apiKey = value) }
 
         applyBoolean("max_tokens_enabled") { config, value -> config.copy(maxTokensEnabled = value) }
         applyInt("max_tokens") { config, value -> config.copy(maxTokens = value.coerceAtLeast(1)) }

@@ -3305,6 +3305,11 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (Agregasi Multi-Model)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Dapatkan kunci</string>
+    <string name="switch_model_provider">Beralih ke %1$s?</string>
+    <string name="switch_model_provider_credentials">Alamat endpoint akan diatur ulang. Kunci API, kumpulan kunci, dan header khusus akan dihapus. Buat konfigurasi terpisah untuk menyimpan pengaturan ini.</string>
+    <string name="switch_model_provider_confirm">Hapus dan beralih</string>
     <string name="provider_infiniai">Infiniai</string>
     <string name="provider_alipay_bailing">Model Bailing Alipay</string>
     <string name="provider_lmstudio">LM Studio (model lokal)</string>

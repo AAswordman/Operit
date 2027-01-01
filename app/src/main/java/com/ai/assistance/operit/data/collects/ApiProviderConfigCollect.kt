@@ -13,15 +13,19 @@ data class ProviderApiConfig(
     val defaultModelName: String = "",
     val defaultApiEndpoint: String = "",
     val endpointOptions: List<ProviderEndpointOption> = emptyList(),
-    val requiresApiKey: Boolean = true
+    val requiresApiKey: Boolean = true,
+    val apiKeyUrl: String? = null
 )
 
 object ApiProviderConfigs {
+    const val XINDU_RESPONSES_MODEL = "gpt-6.3-astra"
+
     private val configs: Map<ApiProviderType, ProviderApiConfig> = listOf(
         ProviderApiConfig(
             providerType = ApiProviderType.OPENAI,
             defaultModelName = "gpt-4o",
-            defaultApiEndpoint = "https://api.openai.com/v1/chat/completions"
+            defaultApiEndpoint = "https://api.openai.com/v1/chat/completions",
+            apiKeyUrl = "https://platform.openai.com/api-keys"
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.XAI,
@@ -31,7 +35,8 @@ object ApiProviderConfigs {
         ProviderApiConfig(
             providerType = ApiProviderType.OPENAI_RESPONSES,
             defaultModelName = "gpt-4o",
-            defaultApiEndpoint = "https://api.openai.com/v1/responses"
+            defaultApiEndpoint = "https://api.openai.com/v1/responses",
+            apiKeyUrl = "https://platform.openai.com/api-keys"
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.OPENAI_CODEX,
@@ -169,7 +174,8 @@ object ApiProviderConfigs {
         ProviderApiConfig(
             providerType = ApiProviderType.OPENROUTER,
             defaultModelName = "google/gemini-pro",
-            defaultApiEndpoint = "https://openrouter.ai/api/v1/chat/completions"
+            defaultApiEndpoint = "https://openrouter.ai/api/v1/chat/completions",
+            apiKeyUrl = "https://openrouter.ai/settings/keys"
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.OPENCODE,
@@ -185,6 +191,12 @@ object ApiProviderConfigs {
                     label = "Go"
                 )
             )
+        ),
+        ProviderApiConfig(
+            providerType = ApiProviderType.XINDU,
+            defaultModelName = XINDU_RESPONSES_MODEL,
+            defaultApiEndpoint = "https://xindu.xyz/v1",
+            apiKeyUrl = "https://xindu.xyz"
         ),
         ProviderApiConfig(
             providerType = ApiProviderType.FOUR_ROUTER,

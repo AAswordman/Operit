@@ -3,6 +3,8 @@ package com.ai.assistance.operit.api.chat.llmprovider
 import android.content.Context
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
+import com.ai.assistance.operit.data.model.ApiProviderType
+import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.model.ModelParameter
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.ImagePoolManager
@@ -10,6 +12,7 @@ import com.ai.assistance.operit.util.OperitPaths
 import java.io.File
 import java.lang.reflect.InvocationTargetException
 import java.nio.file.Files
+import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okio.Buffer
@@ -59,6 +62,55 @@ class GeminiContentsSerializationTest {
         imagePoolRoot = null
         AppLogger.enableSystemLog = previousSystemLogEnabled
         AppLogger.enableFileLogging = previousFileLogEnabled
+    }
+
+    private fun probeConfig(provider: ApiProviderType) = ModelConfigData(
+        id = "test", name = "Test", apiProviderType = ApiProviderType.OPENAI_GENERIC,
+        apiProviderTypeId = provider.name
+    )
+
+    @Test
+    fun `connection probe asks Gemini for a fresh echo without replaying a synthetic function call`() = runBlocking {
+        for (provider in listOf(ApiProviderType.GOOGLE, ApiProviderType.GEMINI_GENERIC)) {
+            var requests = 0
+            val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(provider)) { history ->
+                requests++
+                val contents = buildContents(history, enableToolCall = true)
+                assertEquals(listOf("user"), roles(contents))
+                assertTrue(firstText(contents, 0).contains("echo"))
+                assertTrue(firstText(contents, 0).contains("ping"))
+                """<tool_A7 name="echo"><param name="text">ping</param></tool_A7>"""
+            }
+            assertEquals(1, requests)
+            assertEquals(ModelConnectionTestOutcome.PASSED, outcome)
+        }
+    }
+
+    @Test
+    fun `a reply without the requested echo call leaves tool support unverified`() = runBlocking {
+        val replies = listOf(
+            "",
+            "pong",
+            """<tool name="other"><param name="text">ping</param></tool>""",
+            """<tool name="echo"><param name="text">wrong</param></tool>""",
+            """<tool_result name="echo"><content>pong</content></tool_result>"""
+        )
+        for (reply in replies) {
+            val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(ApiProviderType.GOOGLE)) { reply }
+            assertEquals(ModelConnectionTestOutcome.UNVERIFIED, outcome)
+        }
+    }
+
+    @Test
+    fun `translation gateways still receive the paired call and tool result`() = runBlocking {
+        val outcome = ModelConfigConnectionTester.probeToolCall(probeConfig(ApiProviderType.OPENAI_GENERIC)) { history ->
+            assertEquals(
+                listOf(PromptTurnKind.SYSTEM, PromptTurnKind.USER, PromptTurnKind.ASSISTANT, PromptTurnKind.TOOL_RESULT),
+                history.map { it.kind }
+            )
+            "pong"
+        }
+        assertEquals(ModelConnectionTestOutcome.PASSED, outcome)
     }
 
     @Test

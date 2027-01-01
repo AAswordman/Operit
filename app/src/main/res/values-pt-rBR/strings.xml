@@ -3395,6 +3395,11 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="provider_iflow">iFlow</string>
     <string name="provider_openrouter">OpenRouter (agregação multimodelo)</string>
     <string name="provider_opencode">OpenCode</string>
+    <string name="provider_xindu">Xindu</string>
+    <string name="get_provider_api_key">Obter chave</string>
+    <string name="switch_model_provider">Mudar para %1$s?</string>
+    <string name="switch_model_provider_credentials">O endereço será redefinido e a chave de API, o conjunto de chaves e os cabeçalhos personalizados serão apagados. Para manter esses dados, crie outra configuração.</string>
+    <string name="switch_model_provider_confirm">Apagar e mudar</string>
     <string name="provider_infiniai">Wuwen Xinqiong</string>
     <string name="provider_alipay_bailing">Alipay Bailing modelo grande</string>
     <string name="provider_lmstudio">Estúdio LM (modelo local)</string>

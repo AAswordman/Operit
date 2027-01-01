@@ -184,7 +184,7 @@ fun ModelConfigScreen(
     var selectedConfigId by remember { mutableStateOf(ModelConfigManager.DEFAULT_CONFIG_ID) }
     val selectedConfig = remember { mutableStateOf<ModelConfigData?>(null) }
     val keyAvailabilityTester =
-        remember(selectedConfigId) {
+        remember(selectedConfigId, selectedConfig.value?.apiProviderTypeId) {
             ApiKeyPoolAvailabilityTester(selectedConfigId, configManager)
         }
     var hasInitializedSelection by remember { mutableStateOf(false) }
@@ -825,22 +825,26 @@ fun ModelConfigScreen(
                 }
 
                 item {
-                    CustomHeadersSettingsSection(
-                        config = config,
-                        configManager = configManager,
-                        saveCoordinator = saveCoordinator,
-                        showNotification = { message -> showNotification(message) }
-                    )
+                    key(config.id, config.apiProviderTypeId) {
+                        CustomHeadersSettingsSection(
+                            config = config,
+                            configManager = configManager,
+                            saveCoordinator = saveCoordinator,
+                            showNotification = { message -> showNotification(message) }
+                        )
+                    }
                 }
 
                 item {
-                    AdvancedSettingsSection(
-                        config = config,
-                        configManager = configManager,
-                        saveCoordinator = saveCoordinator,
-                        keyAvailabilityTester = keyAvailabilityTester,
-                        showNotification = { message -> showNotification(message) }
-                    )
+                    key(config.id, config.apiProviderTypeId) {
+                        AdvancedSettingsSection(
+                            config = config,
+                            configManager = configManager,
+                            saveCoordinator = saveCoordinator,
+                            keyAvailabilityTester = keyAvailabilityTester,
+                            showNotification = { message -> showNotification(message) }
+                        )
+                    }
                 }
             }
 
@@ -1933,7 +1937,6 @@ private fun CustomHeadersSettingsSection(
     saveCoordinator: ModelConfigSaveCoordinator,
     showNotification: (String) -> Unit
 ) {
-    val latestConfig by rememberUpdatedState(config)
     var headers by remember(config.id) { mutableStateOf(parseHeaderEntries(config.customHeaders)) }
     var headersExpanded by rememberSaveable(config.id) { mutableStateOf(false) }
     var showHeaderPresetsMenu by remember { mutableStateOf(false) }
@@ -1947,7 +1950,7 @@ private fun CustomHeadersSettingsSection(
     suspend fun persistHeaders(serializedHeaders: String) {
         saveMutex.withLock {
             withContext(Dispatchers.IO) {
-                configManager.updateCustomHeaders(latestConfig.id, serializedHeaders)
+                configManager.updateCustomHeaders(config.id, config.apiProviderTypeId, serializedHeaders)
                 EnhancedAIService.refreshAllServices(configManager.appContext)
             }
         }
