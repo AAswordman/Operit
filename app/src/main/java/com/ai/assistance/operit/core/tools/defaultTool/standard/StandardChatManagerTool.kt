@@ -1014,6 +1014,16 @@ class StandardChatManagerTool(private val context: Context) {
                 )
             }
 
+            // The tool can be running inside this very turn. Cancelling and joining it here would wait on itself.
+            if (ChatRuntimeSlot.values().any { chatId in chatRuntimeHolder.getCore(it).activeStreamingChatIds.value }) {
+                return ToolResult(
+                    toolName = tool.name,
+                    success = false,
+                    result = ChatDeleteResultData(chatId = chatId),
+                    error = "Cannot delete a chat while it is generating a reply: $chatId"
+                )
+            }
+
             val deleted = chatHistoryManager.deleteChatHistory(chatId)
             if (!deleted) {
                 return ToolResult(

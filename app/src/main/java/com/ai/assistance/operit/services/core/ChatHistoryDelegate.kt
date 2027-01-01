@@ -1434,46 +1434,21 @@ class ChatHistoryDelegate(
                 return@withLock
             }
 
-            // 仅在切换当前会话时阻止写入，后台会话仍允许写入
-            if (isCurrentChat && !allowAddMessage.get()) {
-                AppLogger.d(
-                    TAG,
-                    "当前会话正在切换，跳过内存刷新但继续持久化消息: timestamp=${message.timestamp}"
-                )
-                chatHistoryManager.updateMessage(targetChatId, message)
-                ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
-                return@withLock
-            }
-
-            if (!isCurrentChat) {
-                    // 非当前会话：使用“更新或插入”语义，避免每个chunk都插入新消息
-                chatHistoryManager.updateMessage(targetChatId, message)
-                ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
-                return@withLock
-            }
-
-            val didUpdateVisibleMessage = upsertCurrentChatMessageInMemory(message)
-            val isVisibleNewMessage =
-                !currentChatWindow.hasPersistedNewerHistoryNow() &&
+            val insertVisible = if (isCurrentChat && allowAddMessage.get()) {
+                val updated = upsertCurrentChatMessageInMemory(message)
+                !updated && !currentChatWindow.hasPersistedNewerHistoryNow() &&
                     _chatHistory.value.any { it.timestamp == message.timestamp }
-
-            if (didUpdateVisibleMessage) {
-                chatHistoryManager.updateMessage(targetChatId, message)
-                ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
             } else {
-                AppLogger.d(
-                    TAG,
-                    "添加新消息到聊天 $targetChatId, isCurrent=$isCurrentChat, stream is null: ${message.contentStream == null}, ts: ${message.timestamp}"
-                )
-                if (isVisibleNewMessage) {
-                    chatHistoryManager.addMessage(targetChatId, message)
-                    ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
-                    refreshCurrentChatDisplayFlags(targetChatId)
-                } else {
-                    chatHistoryManager.updateMessage(targetChatId, message)
-                    ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
-                }
+                false
             }
+            val persisted = if (insertVisible) {
+                chatHistoryManager.addMessage(targetChatId, message) != null
+            } else {
+                chatHistoryManager.updateMessage(targetChatId, message)
+            }
+            if (!persisted) return@withLock
+            ToolPkgChatMessageHookBridge.dispatchMessagePersisted(targetChatId, message)
+            if (insertVisible) refreshCurrentChatDisplayFlags(targetChatId)
         }
     }
 
