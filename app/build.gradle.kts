@@ -147,10 +147,20 @@ fun signApkWithRotation(apkFile: File) {
     )
 }
 
+val supportedAbiFilters = setOf("arm64-v8a", "armeabi-v7a")
+val operatingAbiFilters =
+    providers.gradleProperty("operit.abis")
+        .orElse(providers.environmentVariable("OPERIT_ABIS"))
+        .getOrElse("arm64-v8a")
+        .split(',')
+        .map { it.trim() }
+        .distinct()
+require(operatingAbiFilters.all { it in supportedAbiFilters }) {
+    "Invalid operit.abis or OPERIT_ABIS value $operatingAbiFilters. Supported ABIs: ${supportedAbiFilters.joinToString()}"
+}
+
 val requiredExternallyBuiltNativeLibraries =
-    listOf(
-        file("src/main/jniLibs/arm64-v8a/liboperit_ripgrep.so"),
-    )
+    operatingAbiFilters.map { abi -> file("src/main/jniLibs/$abi/liboperit_ripgrep.so") }
 
 val ffmpegKitLocalAar = file("libs/ffmpeg-kit-local.aar")
 val requiredFfmpegKitArm64Libraries =
@@ -195,15 +205,18 @@ val verifyExternallyBuiltNativeLibraries by tasks.registering {
                 "tools/ffmpeg/import_local_ffmpeg_kit.ps1 before packaging."
         }
 
-        ZipFile(ffmpegKitLocalAar).use { archive ->
-            val invalidEntries =
-                requiredFfmpegKitArm64Libraries.filter { entryName ->
-                    val entry = archive.getEntry(entryName)
-                    entry == null || entry.size <= 0L
+        // All ABIs compile against FFmpegKit classes. The bundled native binaries are arm64 only.
+        if ("arm64-v8a" in operatingAbiFilters) {
+            ZipFile(ffmpegKitLocalAar).use { archive ->
+                val invalidEntries =
+                    requiredFfmpegKitArm64Libraries.filter { entryName ->
+                        val entry = archive.getEntry(entryName)
+                        entry == null || entry.size <= 0L
+                    }
+                require(invalidEntries.isEmpty()) {
+                    "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
+                        invalidEntries.joinToString()
                 }
-            require(invalidEntries.isEmpty()) {
-                "FFmpegKit AAR is missing or contains empty arm64 native libraries: " +
-                    invalidEntries.joinToString()
             }
         }
     }
@@ -406,8 +419,7 @@ android {
         }
         
         ndk {
-            // Keep native compilation aligned with the app's only supported ABI.
-            abiFilters.addAll(listOf("arm64-v8a"))
+            abiFilters.addAll(operatingAbiFilters)
         }
 
         externalNativeBuild {

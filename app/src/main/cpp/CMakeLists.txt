@@ -64,7 +64,7 @@ if(ANDROID)
 
     add_subdirectory(
             "${OPERIT_SHERPA_NCNN_SOURCE_DIR}"
-            "${OPERIT_SHERPA_NCNN_BINARY_DIR}"
+            "${OPERIT_SHERPA_NCNN_BINARY_DIR}/${ANDROID_ABI}"
     )
 
     force_release_flags_for_debug(ncnn)

@@ -106,6 +106,7 @@ function(download_ncnn)
       ${CMAKE_CURRENT_LIST_DIR}/patch-ncnn.cmake
   )
   operit_populate_git_source(ncnn_SOURCE_DIR ncnn_BINARY_DIR ncnn)
+  string(APPEND ncnn_BINARY_DIR "/${ANDROID_ABI}")
 
   message(STATUS "ncnn source dir: ${ncnn_SOURCE_DIR}")
   message(STATUS "ncnn binary dir: ${ncnn_BINARY_DIR}")

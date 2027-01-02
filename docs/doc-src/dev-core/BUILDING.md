@@ -225,6 +225,12 @@ chmod +x ./gradlew
 ./gradlew assembleDebug
 ```
 
+`app` 默认只打包 `arm64-v8a`。实验性 ARMv7 构建可加 `-Poperit.abis=armeabi-v7a`，双架构用 `-Poperit.abis=arm64-v8a,armeabi-v7a`。也可设置环境变量 `OPERIT_ABIS`，两者同时设置时以 Gradle 属性为准。
+
+每个选中的 ABI 都需要 `app/src/main/jniLibs/<ABI>/liboperit_ripgrep.so`。使用 `tools/native_ripgrep/build_native_ripgrep.ps1` 时，ARM64 对应 `-Targets aarch64-linux-android`，ARMv7 对应 `-Targets armv7-linux-androideabi`。
+
+所有构建都需要 `app/libs/ffmpeg-kit-local.aar` 提供编译所需的类。项目提供的 FFmpegKit、MNN、llama.cpp、QuickJS 和部分虚拟形象原生库仅支持 ARM64，ARMv7 设备使用相关功能可能失败。
+
 或者运行 assembleDebugClone 编译共存版:
 ```
 ./gradlew assembleDebugClone
