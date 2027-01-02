@@ -55,7 +55,10 @@ private data class OperitVersion(
     }
 
     companion object {
-        private val VERSION_PATTERN = Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\+(\\d+))?$")
+        // A host variant such as 1.12.2+2-arm32 has the same APIs as 1.12.2+2.
+        // Keep the numeric build for comparisons and ignore the variant marker.
+        private val VERSION_PATTERN =
+            Regex("^(\\d+)\\.(\\d+)\\.(\\d+)(?:\\+(\\d+))?(?:-[0-9A-Za-z.-]+)?$")
 
         fun parse(value: String): OperitVersion {
             val normalized = value.trim()
