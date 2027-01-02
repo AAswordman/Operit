@@ -77,9 +77,9 @@ Operit-follow-up/
 
 ### [`quickjs`](quickjs/)
 
-这是 QuickJS JNI 模块本体，包含 QuickJS C 源码、JNI Runtime、Kotlin 封装和 Host Bridge。
+该模块通过 CMake 获取 QuickJS C 源码，提供 JNI 运行时、Kotlin 封装和宿主桥接。
 
-当前 README 明确说明该模块尚未接入 `app`。
+[app 模块](app/build.gradle.kts) 依赖 `:quickjs`。[JsEngine](app/src/main/java/com/ai/assistance/operit/core/tools/javascript/JsEngine.kt) 创建 `OperitQuickJsEngine` 来执行脚本。
 
 ### [`showerclient`](showerclient/)
 
