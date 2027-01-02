@@ -3967,6 +3967,10 @@
     <string name="market_tab_artifact">샌드박스 패키지</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">스킬</string>
+    <string name="market_installed_scope">이 마켓에서 설치한 기록이 있는 플러그인만 확인합니다. 결과를 탭하면 세부 정보를 볼 수 있습니다.</string>
+    <string name="market_installed_version_id">설치된 버전 ID: %1$s</string>
+    <string name="market_update_available">새 버전이 있습니다 · 최신 버전: %1$s</string>
+    <string name="market_version_unavailable">마켓 버전 정보를 확인할 수 없습니다</string>
     <string name="market_tab_mine">내 항목</string>
     <string name="market_section_manage">관리</string>
     <string name="market_section_publish">게시</string>

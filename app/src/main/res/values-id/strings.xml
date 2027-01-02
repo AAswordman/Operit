@@ -6911,6 +6911,10 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="market_tab_artifact">Paket Sandbox</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">Hanya plugin dengan catatan instalasi dari pasar ini yang diperiksa. Ketuk hasil untuk melihat detail.</string>
+    <string name="market_installed_version_id">ID versi terinstal: %1$s</string>
+    <string name="market_update_available">Versi baru tersedia · Terbaru: %1$s</string>
+    <string name="market_version_unavailable">Informasi versi di pasar tidak tersedia</string>
     <string name="market_tab_mine">Milik Saya</string>
     <string name="market_section_manage">Kelola</string>
     <string name="market_section_publish">Publikasi</string>

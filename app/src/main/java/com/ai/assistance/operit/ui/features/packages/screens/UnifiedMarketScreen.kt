@@ -100,8 +100,10 @@ import com.ai.assistance.operit.ui.features.packages.market.MarketStatsType
 import com.ai.assistance.operit.ui.features.packages.market.UnifiedMarketBrowseConfig
 import com.ai.assistance.operit.ui.features.packages.market.UnifiedMarketCategoryConfig
 import com.ai.assistance.operit.ui.features.packages.market.toUnifiedMarketBrowseEntry
+import com.ai.assistance.operit.ui.features.packages.screens.market.viewmodel.InstalledMarketItem
 import com.ai.assistance.operit.ui.features.packages.screens.market.viewmodel.UnifiedMarketBrowseScope
 import com.ai.assistance.operit.ui.features.packages.screens.market.viewmodel.UnifiedMarketBrowseViewModel
+import com.ai.assistance.operit.ui.main.LocalIsCurrentScreen
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -109,6 +111,7 @@ import kotlinx.coroutines.launch
 enum class MarketHomeTab(@StringRes val labelRes: Int) {
     ALL(R.string.market_tab_all),
     CATEGORIES(R.string.market_tab_categories),
+    INSTALLED(R.string.installed),
     MINE(R.string.market_tab_mine)
 }
 
@@ -215,6 +218,8 @@ fun UnifiedMarketScreen(
                     onOpenCategory = onNavigateToCategory
                 )
 
+                MarketHomeTab.INSTALLED -> MarketInstalledPane(onOpenEntry = openEntry)
+
                 MarketHomeTab.MINE -> MarketMinePane(
                     onManage = onNavigateToMarketManage,
                     onPublishArtifact = onNavigateToArtifactPublish,
@@ -239,6 +244,7 @@ fun UnifiedMarketScreen(
                             imageVector = when (tab) {
                                 MarketHomeTab.ALL -> Icons.Default.Store
                                 MarketHomeTab.CATEGORIES -> Icons.Default.List
+                                MarketHomeTab.INSTALLED -> Icons.Default.CheckCircle
                                 MarketHomeTab.MINE -> Icons.Default.Person
                             },
                             contentDescription = stringResource(tab.labelRes)
@@ -371,6 +377,132 @@ private fun UnifiedMarketListPane(
             )
         }
     )
+}
+
+@Composable
+private fun MarketInstalledPane(onOpenEntry: (MarketV2Entry) -> Unit) {
+    val context = LocalContext.current
+    val viewModel: UnifiedMarketBrowseViewModel = viewModel(
+        key = "market-installed",
+        factory = UnifiedMarketBrowseViewModel.Factory(context.applicationContext, UnifiedMarketBrowseScope.All)
+    )
+    val installed by viewModel.installedItems.collectAsState()
+    val isLoading by viewModel.isLoading.collectAsState()
+    val error = viewModel.errorMessage.collectAsState().value
+    val installStates by viewModel.installStates.collectAsState()
+    val isInstalling = installStates.isNotEmpty()
+    val isCurrentScreen = LocalIsCurrentScreen.current
+    val scope = rememberCoroutineScope()
+
+    BindMarketSearchToTopBar(
+        enabled = false,
+        searchQuery = "",
+        onSearchQueryChanged = {},
+        searchPlaceholderRes = UnifiedMarketBrowseConfig.searchPlaceholderRes
+    )
+    LaunchedEffect(isCurrentScreen, isInstalling) {
+        if (isCurrentScreen && !isInstalling) viewModel.loadInstalledItems(checkUpdates = false)
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.installed_plugins),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f)
+            )
+            Button(
+                onClick = { scope.launch { viewModel.loadInstalledItems(checkUpdates = true) } },
+                enabled = !isLoading && !isInstalling && (installed.isNotEmpty() || error != null)
+            ) {
+                if (isLoading) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.check_for_updates))
+            }
+        }
+        Text(
+            text = stringResource(R.string.market_installed_scope),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (error != null) {
+            Text(error, color = MaterialTheme.colorScheme.error)
+        } else if (installed.isEmpty() && !isLoading && !isInstalling) {
+            Text(stringResource(R.string.no_plugins))
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(installed, key = { it.marker.entryId }) { item ->
+                    MarketInstalledCard(item, onOpenEntry)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketInstalledCard(item: InstalledMarketItem, onOpenEntry: (MarketV2Entry) -> Unit) {
+    val entry = item.entry
+    val latest = entry?.latestVersion
+    val current = entry?.versions?.firstOrNull { it.id == item.marker.versionId }
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(enabled = entry != null) {
+            entry?.let(onOpenEntry)
+        },
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = if (entry == null) item.displayName else entry.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                if (latest != null && !item.hasUpdate) {
+                    Text(
+                        text = stringResource(R.string.already_latest_version, latest.version),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    Text(
+                        text = if (current != null && current.version.isNotBlank()) {
+                            stringResource(R.string.current_version, current.version)
+                        } else {
+                            stringResource(R.string.market_installed_version_id, item.marker.versionId)
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (latest != null) {
+                        Text(
+                            text = stringResource(R.string.market_update_available, latest.version),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else if (item.check != null) {
+                        Text(
+                            text = stringResource(
+                                if (item.check.isFailure) R.string.check_failed
+                                else R.string.market_version_unavailable
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
+            if (entry != null) Icon(Icons.Default.ChevronRight, contentDescription = null)
+        }
+    }
 }
 
 @Composable

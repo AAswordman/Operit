@@ -6681,6 +6681,10 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="market_tab_artifact">Pacotes Sandbox</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">A verificação inclui apenas plug-ins com registro de instalação desta loja. Toque em um resultado para ver detalhes.</string>
+    <string name="market_installed_version_id">ID da versão instalada: %1$s</string>
+    <string name="market_update_available">Nova versão disponível · Mais recente: %1$s</string>
+    <string name="market_version_unavailable">Informações da versão indisponíveis na loja</string>
     <string name="market_tab_mine">Meus</string>
     <string name="market_section_manage">Gerenciar</string>
     <string name="market_section_publish">Publicar</string>

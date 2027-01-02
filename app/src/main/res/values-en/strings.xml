@@ -8045,6 +8045,10 @@
     <string name="market_tab_categories">Categories</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">Only plugins with an installation record from this market are checked. Tap a result for details.</string>
+    <string name="market_installed_version_id">Installed version ID: %1$s</string>
+    <string name="market_update_available">New version available · Latest: %1$s</string>
+    <string name="market_version_unavailable">Market version information unavailable</string>
     <string name="market_tab_mine">Mine</string>
     <string name="market_category_type_all">All</string>
     <string name="market_category_type_script">Script</string>

@@ -44,7 +44,7 @@ fun resolveMarketLocalInstallStates(
     packageManager: PackageManager,
     entries: List<MarketV2Entry>
 ): Map<String, MarketLocalInstallState> {
-    val markers = readInstalledMarketMarkerRoots(context, packageManager).associateBy { markerRoot -> markerRoot.marker.entryId }
+    val markers = installedMarketEntriesById(context, packageManager)
     return entries.associate { entry ->
         val marker = markers[entry.id]?.marker
         val currentVersionId = entry.latestVersion?.id.orEmpty()
@@ -94,40 +94,43 @@ fun mcpConfigMarketMarkerRoot(context: Context, serverId: String): File {
     return File(context.filesDir, "market_install_markers/mcp_config/$safeServerId")
 }
 
-private data class MarketInstallMarkerRoot(
+internal data class MarketInstallMarkerRoot(
     val marker: MarketInstallMarker,
-    val root: File
+    val root: File,
+    val displayName: String
 )
+
+internal fun installedMarketEntriesById(
+    context: Context,
+    packageManager: PackageManager
+): Map<String, MarketInstallMarkerRoot> =
+    readInstalledMarketMarkerRoots(context, packageManager).associateBy { it.marker.entryId }
 
 private fun readInstalledMarketMarkerRoots(
     context: Context,
     packageManager: PackageManager
-): List<MarketInstallMarkerRoot> {
-    val roots = buildList {
-        val skillRoot = File(SkillRepository.getInstance(context).getSkillsDirectoryPath())
-        addAll(skillRoot.listFiles()?.filter { it.isDirectory }.orEmpty())
-
-        val localServer = MCPLocalServer.getInstance(context)
-        localServer.getAllPluginMetadata().values.forEach { metadata ->
-            metadata.installedPath?.trim()?.takeIf { it.isNotBlank() }?.let { add(File(it)) }
-        }
-        localServer.getAllMCPServers().keys.forEach { serverId ->
-            add(mcpConfigMarketMarkerRoot(context, serverId))
-        }
-
-        packageManager.getPublishablePackageSources().forEach { source ->
-            add(artifactMarketMarkerRoot(packageManager, source.packageName))
-        }
+): List<MarketInstallMarkerRoot> = buildList {
+    fun addRoot(root: File, displayName: String) {
+        val marker = readMarketInstallMarker(root) ?: return
+        add(MarketInstallMarkerRoot(marker, root, displayName))
     }
 
-    return roots
-        .asSequence()
-        .mapNotNull { root ->
-            readMarketInstallMarker(root)?.let { marker ->
-                MarketInstallMarkerRoot(marker = marker, root = root)
-            }
+    val skillRoot = File(SkillRepository.getInstance(context).getSkillsDirectoryPath())
+    skillRoot.listFiles()?.filter { it.isDirectory }?.forEach { addRoot(it, it.name) }
+
+    val localServer = MCPLocalServer.getInstance(context)
+    localServer.getAllPluginMetadata().values.forEach { metadata ->
+        metadata.installedPath?.trim()?.takeIf { it.isNotBlank() }?.let {
+            addRoot(File(it), metadata.name)
         }
-        .toList()
+    }
+    localServer.getAllMCPServers().keys.forEach { serverId ->
+        addRoot(mcpConfigMarketMarkerRoot(context, serverId), serverId)
+    }
+
+    packageManager.getPublishablePackageSources().forEach { source ->
+        addRoot(artifactMarketMarkerRoot(packageManager, source.packageName), source.displayName)
+    }
 }
 
 private fun readMarketInstallMarker(root: File): MarketInstallMarker? {

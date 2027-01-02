@@ -4669,6 +4669,10 @@
     <string name="market_tab_categories">分类</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">仅检查通过本市场安装且保留安装记录的插件。点击检查结果可查看详情。</string>
+    <string name="market_installed_version_id">已安装版本 ID：%1$s</string>
+    <string name="market_update_available">发现新版本，最新版本为 %1$s</string>
+    <string name="market_version_unavailable">市场版本信息不可用</string>
     <string name="market_tab_mine">我的</string>
     <string name="market_category_type_all">全部</string>
     <string name="market_category_type_script">沙盒包</string>

@@ -6909,6 +6909,10 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="market_tab_artifact">Pakej Kotak Pasir</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">Hanya pemalam dengan rekod pemasangan daripada pasaran ini disemak. Ketik hasil untuk melihat butiran.</string>
+    <string name="market_installed_version_id">ID versi dipasang: %1$s</string>
+    <string name="market_update_available">Versi baharu tersedia · Terkini: %1$s</string>
+    <string name="market_version_unavailable">Maklumat versi pasaran tidak tersedia</string>
     <string name="market_tab_mine">Milik Saya</string>
     <string name="market_section_manage">Urus</string>
     <string name="market_section_publish">Terbit</string>

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.ai.assistance.operit.R
 import com.ai.assistance.operit.data.api.MarketStatsApiService
 import com.ai.assistance.operit.data.api.MarketV2Entry
 import com.ai.assistance.operit.data.api.MarketV2ManifestCategory
@@ -11,15 +12,22 @@ import com.ai.assistance.operit.data.api.MarketV2Notification
 import com.ai.assistance.operit.core.tools.AIToolHandler
 import com.ai.assistance.operit.core.tools.packTool.PackageManager
 import com.ai.assistance.operit.ui.features.packages.market.MarketEntryInstallController
+import com.ai.assistance.operit.ui.features.packages.market.MarketInstallMarker
 import com.ai.assistance.operit.ui.features.packages.market.MarketInstallProgress
 import com.ai.assistance.operit.ui.features.packages.market.MarketInstallStateStore
 import com.ai.assistance.operit.ui.features.packages.market.MarketLocalInstallState
 import com.ai.assistance.operit.ui.features.packages.market.MarketSortOption
+import com.ai.assistance.operit.ui.features.packages.market.installedMarketEntriesById
 import com.ai.assistance.operit.ui.features.packages.market.resolveMarketLocalInstallStates
+import com.ai.assistance.operit.ui.features.packages.market.resolveMarketReviewSnapshot
 import com.ai.assistance.operit.ui.features.packages.market.toRankMetric
 import com.ai.assistance.operit.util.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +78,15 @@ data class UnifiedMarketBrowseScope(
     }
 }
 
+internal data class InstalledMarketItem(
+    val marker: MarketInstallMarker,
+    val displayName: String,
+    val check: Result<MarketV2Entry?>? = null
+) {
+    val entry: MarketV2Entry? get() = check?.getOrNull()
+    val hasUpdate: Boolean get() = entry?.latestVersion?.let { it.id != marker.versionId } == true
+}
+
 class UnifiedMarketBrowseViewModel(
     private val context: Context,
     private val browseScope: UnifiedMarketBrowseScope
@@ -106,6 +123,9 @@ class UnifiedMarketBrowseViewModel(
     private val _entries = MutableStateFlow<List<MarketV2Entry>>(emptyList())
     private val _categories = MutableStateFlow<List<MarketV2ManifestCategory>>(emptyList())
     val categories: StateFlow<List<MarketV2ManifestCategory>> = _categories.asStateFlow()
+
+    private val _installedItems = MutableStateFlow<List<InstalledMarketItem>>(emptyList())
+    internal val installedItems = _installedItems.asStateFlow()
 
     private val _notifications = MutableStateFlow<List<MarketV2Notification>>(emptyList())
     val notifications: StateFlow<List<MarketV2Notification>> = _notifications.asStateFlow()
@@ -234,6 +254,52 @@ class UnifiedMarketBrowseViewModel(
                 }
             }
         }
+    }
+
+    internal suspend fun loadInstalledItems(checkUpdates: Boolean) {
+        if (_isLoading.value) return
+        _isLoading.value = true
+        _errorMessage.value = null
+        try {
+            val installed = withContext(Dispatchers.IO) {
+                installedMarketEntriesById(context, packageManager)
+            }
+            val previous = _installedItems.value.associateBy { it.marker.entryId }
+            val items = installed.map { (id, root) ->
+                // A different local version may be newer than the last check.
+                val cached = previous[id]?.takeIf {
+                    it.marker == root.marker || it.entry?.latestVersion?.id == root.marker.versionId
+                }
+                InstalledMarketItem(root.marker, root.displayName, cached?.check)
+            }
+            val results = if (checkUpdates) {
+                items.chunked(4).flatMap { batch ->
+                    coroutineScope {
+                        batch.map { item -> async { checkInstalledItem(item) } }.awaitAll()
+                    }
+                }
+            } else {
+                items
+            }
+            _installedItems.value = results.sortedByDescending { it.hasUpdate }
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            _errorMessage.value = context.getString(R.string.market_error_load_failed)
+            AppLogger.e(TAG, "Failed to read installed market entries", e)
+        } finally {
+            _isLoading.value = false
+        }
+    }
+
+    private suspend fun checkInstalledItem(item: InstalledMarketItem): InstalledMarketItem {
+        val id = item.marker.entryId
+        val result = marketApiService.getEntry(id).map { entry ->
+            entry?.takeIf {
+                it.id == id && it.resolveMarketReviewSnapshot().isPubliclyApproved &&
+                    !it.latestVersion?.id.isNullOrBlank() && !it.latestVersion?.version.isNullOrBlank()
+            }
+        }
+        return item.copy(check = result)
     }
 
     fun loadNotifications() {

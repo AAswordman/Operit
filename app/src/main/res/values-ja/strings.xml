@@ -336,4 +336,16 @@
     <string name="dialog_message_orientation_change">画面の向きが変わりました。ページを再読み込みしますか？</string>
     <string name="dialog_button_confirm">再読み込み</string>
     <string name="dialog_button_dismiss">キャンセル</string>
+    <string name="installed">インストール済み</string>
+    <string name="installed_plugins">インストール済みのプラグイン</string>
+    <string name="current_version">現在のバージョン：%1$s</string>
+    <string name="already_latest_version">最新版を使用中です（%1$s）</string>
+    <string name="check_for_updates">更新を確認</string>
+    <string name="check_failed">確認に失敗しました</string>
+    <string name="market_error_load_failed">読み込みに失敗しました</string>
+    <string name="no_plugins">プラグインはありません</string>
+    <string name="market_installed_scope">このマーケットからのインストール記録があるプラグインのみ確認します。結果をタップすると詳細が表示されます。</string>
+    <string name="market_installed_version_id">インストール済みのバージョン ID：%1$s</string>
+    <string name="market_update_available">新しいバージョンがあります。最新版は %1$s です</string>
+    <string name="market_version_unavailable">マーケットのバージョン情報を取得できません</string>
 </resources>

@@ -4035,6 +4035,10 @@ Ahora puede usar el modo AutoGLM en la interfaz de conversación.</string>
     <string name="market_tab_artifact">Paquetes sandbox</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">Solo se comprueban los plugins con un registro de instalación de este mercado. Toca un resultado para ver los detalles.</string>
+    <string name="market_installed_version_id">ID de versión instalada: %1$s</string>
+    <string name="market_update_available">Nueva versión disponible · Última: %1$s</string>
+    <string name="market_version_unavailable">La información de la versión no está disponible en el mercado</string>
     <string name="market_tab_mine">Mis</string>
     <string name="market_section_manage">Gestionar</string>
     <string name="market_section_publish">Publicar</string>

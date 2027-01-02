@@ -4378,6 +4378,10 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="market_tab_categories">Clasificare</string>
     <string name="market_tab_mcp">MCP</string>
     <string name="market_tab_skill">Skill</string>
+    <string name="market_installed_scope">Se verifică doar pluginurile cu o înregistrare de instalare din acest magazin. Atinge un rezultat pentru detalii.</string>
+    <string name="market_installed_version_id">ID-ul versiunii instalate: %1$s</string>
+    <string name="market_update_available">Versiune nouă disponibilă · Cea mai recentă: %1$s</string>
+    <string name="market_version_unavailable">Informațiile despre versiune nu sunt disponibile în magazin</string>
     <string name="market_tab_mine">Al meu</string>
     <string name="market_category_type_all">Toate</string>
     <string name="market_category_type_script">Scenariu</string>
