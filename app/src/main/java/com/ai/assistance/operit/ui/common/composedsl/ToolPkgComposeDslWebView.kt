@@ -166,7 +166,8 @@ internal class ComposeDslWebViewHostContext(
 ) {
     fun executeActionBlocking(
         actionId: String,
-        payload: Any?
+        payload: Any?,
+        isWebViewInterfaceCall: Boolean = false
     ): ComposeDslWebViewBlockingActionResult {
         val normalizedActionId = actionId.trim()
         if (normalizedActionId.isBlank()) {
@@ -181,14 +182,19 @@ internal class ComposeDslWebViewHostContext(
                     actionId = normalizedActionId,
                     payload = payload,
                     runtimeOptions = runtimeOptionsProvider(),
+                    isWebViewInterfaceCall = isWebViewInterfaceCall,
                     onIntermediateResult = { intermediateResult ->
                         applyRenderResult("webview_action_intermediate", intermediateResult)
                     }
                 )
+            val errorMessage = extractComposeDslActionError(rawResult)
+            if (errorMessage != null) {
+                return ComposeDslWebViewBlockingActionResult(actionResult = null, message = errorMessage)
+            }
             applyRenderResult("webview_action_final", rawResult)
             ComposeDslWebViewBlockingActionResult(
                 actionResult = parseComposeDslActionResult(rawResult),
-                message = extractComposeDslActionError(rawResult)
+                message = null
             )
         } catch (error: Throwable) {
             val message = error.message?.trim().orEmpty().ifBlank { "compose action dispatch failed" }
@@ -1320,7 +1326,7 @@ private class ComposeDslWebViewPageBridge(
                     message =
                         "javascript interface method is unavailable: $normalizedInterfaceName.$normalizedMethodName"
                 )
-        return hostContext.executeActionBlocking(actionId, args)
+        return hostContext.executeActionBlocking(actionId, args, isWebViewInterfaceCall = true)
     }
 
     @JavascriptInterface

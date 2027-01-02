@@ -1161,6 +1161,7 @@ class JsEngine(private val context: Context) {
             payload: Any? = null,
             runtimeOptions: Map<String, Any?> = emptyMap(),
             envOverrides: Map<String, String> = emptyMap(),
+            isWebViewInterfaceCall: Boolean = false,
             onIntermediateResult: ((Any?) -> Unit)? = null
     ): Any? {
         val normalizedActionId = actionId.trim()
@@ -1169,6 +1170,7 @@ class JsEngine(private val context: Context) {
         }
         val params = runtimeOptions.toMutableMap()
         params["__action_id"] = normalizedActionId
+        params["__webview_interface_call"] = isWebViewInterfaceCall
         if (payload != null) {
             params["__action_payload"] = payload
         }
@@ -1177,7 +1179,7 @@ class JsEngine(private val context: Context) {
                 functionName = "__operit_dispatch_compose_dsl_action",
                 params = params,
                 envOverrides = envOverrides,
-                onIntermediateResult = onIntermediateResult,
+                onIntermediateResult = if (isWebViewInterfaceCall) null else onIntermediateResult,
                 timeoutSec = null
         )
     }

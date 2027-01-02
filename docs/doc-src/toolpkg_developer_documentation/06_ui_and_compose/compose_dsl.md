@@ -132,6 +132,12 @@ setter 只接受新值，不支持 React 风格的 updater function；如果把�
 
 `addJavascriptInterface(name, object)` 要求 object 是非数组对象，并且至少包含一个函数方法；函数会注册为 Compose action，而不是直接把任意 JS 对象暴露给 Android WebView。`removeJavascriptInterface` 会移除当前 execution context/controller 下的映射。controller 和 WebView 绑定 route instance、execution context、controller key，route 销毁或 context 清理后旧 controller 不应继续使用。
 
+页面调用 `OperitBridge.updateMemory(oldTitle, newTitle, content)` 时，插件方法按位置接收三个参数。参数通过 JSON 传递，正文中的逗号、换行和 HTML 会保留。传入一个对象或数组时，方法收到的就是这个对象或数组。传入 `JSON.stringify(data)` 时，方法收到字符串，需要自行解析。
+
+1.12.2 把整组实参当作一个数组传给方法。依赖这一行为的插件请改为按位置接收参数，例如把 `updateMemory: ([oldTitle, newTitle, content]) => …` 改为 `updateMemory: (oldTitle, newTitle, content) => …`。需要整组实参时可写 `(...args) => …`。
+
+页面调用是同步的，可用 `try/catch` 处理插件方法抛出的错误或返回的 Promise 拒绝。宿主只在调用成功后应用最终渲染。插件写入的共享状态不会自动撤销，建议在保存成功后再更新状态。
+
 `createWebViewController(key)` 要求非空 key，创建绑定当前 route instance 与 execution context 的 controller。可调用 `loadUrl(url, headers?)`、`loadHtml(html, options?)`、`reload()`、`stopLoading()`、`goBack()`、`goForward()`、`clearHistory()`、`getState()`、`addJavascriptInterface(name, object)` 和 `removeJavascriptInterface(name)`；这些同步命令通过 native bridge 派发并通常返回 `void`。空 URL、空 interface name 或非对象 interface 会在 JS 层抛错；host 返回结构化失败时会抛出 bridge error，但缺失 native 方法/调用异常在当前 `invokeNative` 路径可能被转成 `undefined`，不能把每个同步调用都当成可靠的失败异常。`evaluateJavascript(script)` 通过 suspend callback 返回 Promise，native callback 报错时 reject。
 
 ### 媒体播放与编码

@@ -171,6 +171,8 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     Object.prototype.hasOwnProperty.call(__request, '__action_payload')
                         ? __request.__action_payload
                         : __request.payload;
+                var __isWebViewInterfaceCall =
+                    __request.__webview_interface_call === true && Array.isArray(__payload);
                 var __noRender =
                     __payload &&
                     typeof __payload === 'object' &&
@@ -185,6 +187,8 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     sendIntermediateResult(__value);
                 }
 
+                // A blocking page call must not reload the WebView with a partial edit if it rejects.
+                var __renderIntermediate = !__noRender && !__isWebViewInterfaceCall;
                 var __actionSettled = false;
                 var __intermediateRenderQueued = false;
                 var __intermediateRenderInFlight = false;
@@ -294,23 +298,25 @@ internal fun buildComposeDslRuntimeWrappedScript(script: String): String {
                     });
                 }
 
-                if (typeof __bundle.subscribeStateChange === 'function') {
-                    if (!__noRender) {
-                        __unsubscribeStateChange = __bundle.subscribeStateChange(function() {
-                            __operit_schedule_intermediate_render();
-                        });
-                    }
+                if (__renderIntermediate && typeof __bundle.subscribeStateChange === 'function') {
+                    __unsubscribeStateChange = __bundle.subscribeStateChange(function() {
+                        __operit_schedule_intermediate_render();
+                    });
                 }
 
                 var __maybePromise;
                 try {
-                    __maybePromise = __bundle.invokeAction(__actionId, __payload);
+                    __maybePromise = __bundle.invokeAction(
+                        __actionId,
+                        __payload,
+                        __isWebViewInterfaceCall
+                    );
                 } catch (__actionError) {
                     __operit_finalize_action();
                     throw __actionError;
                 }
                 if (__maybePromise && typeof __maybePromise.then === 'function') {
-                    if (!__noRender) {
+                    if (__renderIntermediate) {
                         // For async actions, schedule a render checkpoint immediately.
                         // Additional state updates during await phases are pushed by state-change listeners.
                         __operit_schedule_intermediate_render();
