@@ -237,7 +237,7 @@ fun MarkdownImageRenderer(
 
 /** 全屏图片预览对话框 */
 @Composable
-private fun FullScreenImageDialog(imageUrl: String, imageAlt: String, onDismiss: () -> Unit) {
+internal fun FullScreenImageDialog(imageUrl: String, imageAlt: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isSaving by remember { mutableStateOf(false) }

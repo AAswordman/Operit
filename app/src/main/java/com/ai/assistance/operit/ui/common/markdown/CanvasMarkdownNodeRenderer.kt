@@ -610,6 +610,7 @@ private fun renderNodeContent(
             // 不使用 key()，让 Compose 根据位置自然识别组件
             EnhancedTableBlock(
                 tableContent = content,
+                enableDialogs = enableDialogs,
                 textColor = textColor,
                 modifier = Modifier.fillMaxWidth(),
                 onLinkClick = onLinkClick,

@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.text.Spanned
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.text.TextUtils
 import android.text.style.URLSpan
 import android.view.ViewConfiguration
 import androidx.compose.foundation.Canvas
@@ -15,10 +16,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,6 +31,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -34,8 +39,10 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
@@ -44,6 +51,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
+import coil.size.Scale
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.ui.theme.LocalAiMarkdownTextLayoutSettings
 import kotlinx.coroutines.Job
@@ -55,6 +65,8 @@ import kotlin.math.exp
 
 private val TABLE_MIN_COLUMN_WIDTH = 80.dp
 private val TABLE_MAX_COLUMN_WIDTH = 320.dp
+private val TABLE_IMAGE_MAX_WIDTH = 140.dp
+private val TABLE_IMAGE_PATTERN = Regex("""!\[([^\]\r\n]*)\]\(([^)\r\n]+)\)""")
 private val TABLE_CELL_HORIZONTAL_PADDING = 8.dp
 private val TABLE_CELL_VERTICAL_PADDING = 8.dp
 private val TABLE_OUTER_VERTICAL_PADDING = 8.dp
@@ -73,9 +85,20 @@ internal data class TableData(
     val hasHeader: Boolean
 )
 
+private data class TableImage(val url: String, val alt: String)
+
+private fun parseTableImage(cell: String): TableImage? {
+    if (!cell.startsWith("![")) return null
+    val match = TABLE_IMAGE_PATTERN.matchEntire(cell) ?: return null
+    val url = match.groupValues[2].trim()
+    if (url.isEmpty() || isLikelyAudioUrl(url) || isLikelyVideoUrl(url)) return null
+    return TableImage(url, match.groupValues[1].trim())
+}
+
 private data class TableCellRenderData(
     val layout: StaticLayout,
-    val isHeader: Boolean
+    val isHeader: Boolean,
+    val image: TableImage?,
 )
 
 private data class TableRenderLayout(
@@ -96,6 +119,7 @@ fun EnhancedTableBlock(
     tableContent: String,
     modifier: Modifier = Modifier,
     textColor: Color = MaterialTheme.colorScheme.onSurface,
+    enableDialogs: Boolean = true,
     onLinkClick: ((String) -> Unit)? = null,
 ) {
     val density = LocalDensity.current
@@ -121,6 +145,20 @@ fun EnhancedTableBlock(
 
     if (tableData.rows.isEmpty()) return
 
+    val images = remember(tableData) {
+        if ("![" !in tableContent) return@remember emptyMap<String, TableImage>()
+        buildMap {
+            tableData.rows.forEach { row ->
+                row.forEach { cell -> parseTableImage(cell)?.let { put(cell, it) } }
+            }
+        }
+    }
+    var previewImage by remember(enableDialogs) { mutableStateOf<TableImage?>(null) }
+    if (enableDialogs) {
+        previewImage?.let { image ->
+            FullScreenImageDialog(image.url, image.alt) { previewImage = null }
+        }
+    }
     val coroutineScope = rememberCoroutineScope()
     // Streaming appends change tableContent repeatedly; the surrounding node identity scopes this state.
     var scrollOffsetPx by remember { mutableStateOf(0f) }
@@ -141,6 +179,28 @@ fun EnhancedTableBlock(
         val availableWidthPx = with(density) { maxWidth.toPx() }.toInt()
         if (availableWidthPx <= 0) return@BoxWithConstraints
 
+        // Reserve the thumbnail before decoding so loading never moves rows or link hit targets.
+        val imageSizePx = with(density) {
+            val columnShare = availableWidthPx / tableData.rows.first().size.coerceAtLeast(1)
+            columnShare.coerceIn(TABLE_MIN_COLUMN_WIDTH.roundToPx(), TABLE_IMAGE_MAX_WIDTH.roundToPx()) -
+                2 * TABLE_CELL_HORIZONTAL_PADDING.roundToPx()
+        }
+        val painters = if (images.isEmpty()) emptyMap() else {
+            val context = LocalContext.current
+            val errorPainter = rememberVectorPainter(Icons.Default.BrokenImage)
+            val urls = remember(images) { images.values.map { it.url }.distinct() }
+            urls.associateWith { url ->
+                key(url) {
+                    rememberAsyncImagePainter(
+                        model = remember(context, imageSizePx) {
+                            ImageRequest.Builder(context).data(url).size(imageSizePx).scale(Scale.FIT).build()
+                        },
+                        error = errorPainter,
+                    )
+                }
+            }
+        }
+
         val renderLayout = remember(
             tableContent,
             availableWidthPx,
@@ -155,6 +215,8 @@ fun EnhancedTableBlock(
         ) {
             measureTableLayout(
                 tableData = tableData,
+                images = images,
+                imageSizePx = imageSizePx,
                 textColor = textColor,
                 density = density,
                 bodyTextStyle = typography.bodyMedium,
@@ -261,8 +323,8 @@ fun EnhancedTableBlock(
                             scrollOffsetPx = (scrollOffsetPx - dragAmount).coerceIn(0f, maxScrollPx)
                         }
                     }
-                    .pointerInput(renderLayout, onLinkClick, scrollOffsetPx, touchSlop) {
-                        if (onLinkClick == null) return@pointerInput
+                    .pointerInput(renderLayout, onLinkClick, scrollOffsetPx, touchSlop, enableDialogs) {
+                        if (onLinkClick == null && (!enableDialogs || images.isEmpty())) return@pointerInput
                         awaitEachGesture {
                             // Stay on Main so we don't see the same down again after the
                             // message's combinedClickable consumes it, and can claim a link up first.
@@ -320,7 +382,15 @@ fun EnhancedTableBlock(
                                     ) {
                                         val cell = renderLayout.cells[rowIndex][colIndex]
                                         val text = cell.layout.text
-                                        if (text is Spanned) {
+                                        if (cell.image != null) {
+                                            if (enableDialogs &&
+                                                abs(upPosition.x - screenX - cellWidth / 2) <= imageSizePx / 2f &&
+                                                upPosition.y - cellY - cellVerticalPaddingPx in 0f..imageSizePx.toFloat()
+                                            ) {
+                                                previewImage = cell.image
+                                                up.consume()
+                                            }
+                                        } else if (text is Spanned && onLinkClick != null) {
                                             val relativeX =
                                                 upPosition.x - screenX - cellHorizontalPaddingPx
                                             val relativeY =
@@ -397,11 +467,25 @@ fun EnhancedTableBlock(
                             )
                         }
 
+                        val image = cell.image
+                        if (image != null) {
+                            val painter = painters.getValue(image.url)
+                            val intrinsic = painter.intrinsicSize
+                            if (intrinsic.isSpecified && intrinsic.minDimension > 0f) {
+                                val scaled = intrinsic * (imageSizePx / intrinsic.maxDimension)
+                                translate(
+                                    left = currentX + (colWidthPx - scaled.width) / 2,
+                                    top = currentY + cellVerticalPaddingPx + (imageSizePx - scaled.height) / 2,
+                                ) {
+                                    with(painter) { draw(size = scaled) }
+                                }
+                            }
+                        }
                         drawIntoCanvas { canvas ->
                             canvas.nativeCanvas.save()
                             canvas.nativeCanvas.translate(
                                 currentX + cellHorizontalPaddingPx,
-                                currentY + cellVerticalPaddingPx
+                                currentY + cellVerticalPaddingPx + (if (image == null) 0 else imageSizePx)
                             )
                             drawInlineCodeBackgrounds(cell.layout, canvas.nativeCanvas)
                             cell.layout.draw(canvas.nativeCanvas)
@@ -419,6 +503,8 @@ fun EnhancedTableBlock(
 
 private fun measureTableLayout(
     tableData: TableData,
+    images: Map<String, TableImage>,
+    imageSizePx: Int,
     textColor: Color,
     density: androidx.compose.ui.unit.Density,
     bodyTextStyle: androidx.compose.ui.text.TextStyle,
@@ -468,16 +554,16 @@ private fun measureTableLayout(
             }
         }
 
-    val preparedRows =
+    val preparedRows: List<List<CharSequence>> =
         normalizedRows.map { row ->
             row.map { cell ->
-                buildMarkdownInlineSpannableFromText(
+                images[cell]?.alt ?: buildMarkdownInlineSpannableFromText(
                     text = cell,
                     textColor = textColor,
                     primaryColor = primaryColor,
                     density = density,
                     fontSize = bodyTextStyle.fontSize
-                ) as CharSequence
+                )
             }
         }
 
@@ -491,7 +577,9 @@ private fun measureTableLayout(
         row.forEachIndexed { colIndex, cell ->
             val preparedCell = preparedRows[rowIndex][colIndex]
             val rawLineWidthPx =
-                if (cell.isEmpty()) {
+                if (cell in images) {
+                    imageSizePx.toFloat()
+                } else if (cell.isEmpty()) {
                     0f
                 } else {
                     cell.lineSequence().forEach { line ->
@@ -530,12 +618,17 @@ private fun measureTableLayout(
         row.forEachIndexed { colIndex, cell ->
             val innerWidthPx =
                 (columnWidthsPx[colIndex] - cellHorizontalPaddingPx * 2).coerceAtLeast(innerMinWidthPx)
-            val layout = createCellStaticLayout(cell, paint, innerWidthPx, lineSpacingMultiplier)
-            val cellHeightPx = layout.height + cellVerticalPaddingPx * 2
+            val image = images[normalizedRows[rowIndex][colIndex]]
+            val text = if (image == null) cell else {
+                TextUtils.ellipsize(cell, paint, innerWidthPx.toFloat(), TextUtils.TruncateAt.END)
+            }
+            val layout = createCellStaticLayout(text, paint, innerWidthPx, lineSpacingMultiplier)
+            val textHeightPx = if (image != null && text.isEmpty()) 0 else layout.height
+            val cellHeightPx = textHeightPx + (if (image == null) 0 else imageSizePx) + cellVerticalPaddingPx * 2
             if (cellHeightPx > maxRowHeightPx) {
                 maxRowHeightPx = cellHeightPx
             }
-            cellLayouts += TableCellRenderData(layout = layout, isHeader = isHeaderRow)
+            cellLayouts += TableCellRenderData(layout = layout, isHeader = isHeaderRow, image = image)
         }
 
         rowHeightsPx[rowIndex] = maxRowHeightPx.coerceAtLeast(cellVerticalPaddingPx * 2 + layoutLineHeightFallback(paint))

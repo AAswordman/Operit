@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
@@ -12,7 +14,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
@@ -31,6 +36,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 
 @RunWith(AndroidJUnit4::class)
 class EnhancedTableBlockAndroidTest {
@@ -70,6 +76,36 @@ class EnhancedTableBlockAndroidTest {
             assertEquals(listOf("https://example.org/docs", "https://example.org"), links)
             assertEquals(0, messageClicks)
             assertEquals(1, longPresses)
+        }
+    }
+
+    @Test
+    fun imageCells_drawLocalThumbnailsSideBySide() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val left = File.createTempFile("left", ".png", context.cacheDir)
+        val right = File.createTempFile("right", ".png", context.cacheDir)
+        try {
+            val bitmap = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888)
+            for ((file, color) in listOf(left to Color.Red, right to Color.Blue)) {
+                bitmap.eraseColor(color.toArgb())
+                file.outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+            }
+            val content = "| ![Left](${Uri.fromFile(left)}) | ![](${Uri.fromFile(right)}) |"
+            composeTestRule.setContent {
+                MaterialTheme {
+                    EnhancedTableBlock(tableContent = content, modifier = Modifier.width(240.dp))
+                }
+            }
+
+            val table = composeTestRule.onNodeWithContentDescription(context.getString(R.string.table_block))
+            composeTestRule.waitUntil(timeoutMillis = 5_000L) {
+                val pixels = table.captureToImage().toPixelMap()
+                val y = pixels.height / 2
+                pixels[pixels.width / 4, y] == Color.Red && pixels[3 * pixels.width / 4, y] == Color.Blue
+            }
+        } finally {
+            left.delete()
+            right.delete()
         }
     }
 
