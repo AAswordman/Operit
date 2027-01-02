@@ -48,6 +48,8 @@ class FloatingWindowDelegate(
     private var isBoundToService: Boolean = false
     private var moveTaskToBackOnWindowShownPending: Boolean = false
 
+    private val onServiceClose: () -> Unit = { disconnectFromService() }
+
     private val serviceLifecycleReceiver =
         object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
@@ -56,8 +58,7 @@ class FloatingWindowDelegate(
                         tryBindToRunningService()
                     }
                     FloatingChatService.ACTION_FLOATING_CHAT_SERVICE_STOPPED -> {
-                        moveTaskToBackOnWindowShownPending = false
-                        disconnectFromService(updateFloatingMode = false)
+                        disconnectFromService()
                     }
                     FloatingChatService.ACTION_FLOATING_CHAT_WINDOW_SHOWN -> {
                         if (moveTaskToBackOnWindowShownPending) {
@@ -66,7 +67,7 @@ class FloatingWindowDelegate(
                         }
                     }
                     FloatingChatService.ACTION_FLOATING_CHAT_WINDOW_SHOW_FAILED -> {
-                        disconnectFromService(updateFloatingMode = true)
+                        disconnectFromService()
                     }
                 }
             }
@@ -76,28 +77,21 @@ class FloatingWindowDelegate(
     private val serviceConnection =
         object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                if (!isBoundToService) return
                 val binder = service as FloatingChatService.LocalBinder
                 floatingService = binder.getService()
                 floatingBinder = binder
-                // 设置回调，允许服务通知委托关闭
-                binder.setCloseCallback {
-                    closeFloatingWindow()
-                }
+                _isFloatingMode.value = true
+                binder.setCloseCallback(onServiceClose)
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                try {
-                    floatingBinder?.clearCallbacks()
-                } catch (_: Exception) {
-                }
-                floatingBinder = null
-                floatingService = null
-                isBoundToService = false
+                disconnectFromService()
             }
 
             override fun onNullBinding(name: ComponentName?) {
                 // 被停用或初始化失败的服务没有可用 Binder，释放绑定才能完成停止。
-                disconnectFromService(updateFloatingMode = true)
+                disconnectFromService()
             }
         }
 
@@ -132,6 +126,7 @@ class FloatingWindowDelegate(
             val ok = context.bindService(intent, serviceConnection, 0)
             if (ok) {
                 isBoundToService = true
+                _isFloatingMode.value = true
                 AppLogger.d(TAG, "已绑定到已运行的悬浮窗服务")
             }
         } catch (e: Exception) {
@@ -181,11 +176,16 @@ class FloatingWindowDelegate(
             } else {
                 context.startService(intent)
             }
-            isBoundToService = context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+            isBoundToService = context.bindService(intent, serviceConnection, 0)
         } else {
-            moveTaskToBackOnWindowShownPending = false
-            // 统一调用关闭逻辑，确保服务被正确关闭
-            floatingService?.onClose()
+            // Binding is asynchronous. Close the running overlay or cancel its pending start.
+            val service = FloatingChatService.getInstance()
+            if (service != null) {
+                service.onClose()
+            } else {
+                context.stopService(Intent(context, FloatingChatService::class.java))
+            }
+            disconnectFromService()
         }
     }
 
@@ -229,20 +229,11 @@ class FloatingWindowDelegate(
         } else {
             context.startService(intent)
         }
-        isBoundToService = context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+        isBoundToService = context.bindService(intent, serviceConnection, 0)
     }
 
-    /**
-     * 由服务回调或用户操作调用，用于关闭悬浮窗并更新状态
-     */
-    private fun closeFloatingWindow() {
-        disconnectFromService(updateFloatingMode = true)
-    }
-
-    private fun disconnectFromService(updateFloatingMode: Boolean) {
-        if (updateFloatingMode && _isFloatingMode.value) {
-            _isFloatingMode.value = false
-        }
+    private fun disconnectFromService() {
+        _isFloatingMode.value = false
         moveTaskToBackOnWindowShownPending = false
         if (isBoundToService) {
             try {
@@ -250,10 +241,7 @@ class FloatingWindowDelegate(
             } catch (_: Exception) {
             }
         }
-        try {
-            floatingBinder?.clearCallbacks()
-        } catch (_: Exception) {
-        }
+        floatingBinder?.removeCloseCallback(onServiceClose)
         floatingBinder = null
         floatingService = null
         isBoundToService = false
@@ -277,6 +265,6 @@ class FloatingWindowDelegate(
         } catch (_: Exception) {
         }
         // 解绑服务
-        disconnectFromService(updateFloatingMode = false)
+        disconnectFromService()
     }
 }

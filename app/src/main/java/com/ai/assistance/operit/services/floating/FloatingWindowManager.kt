@@ -108,6 +108,7 @@ class FloatingWindowManager(
     private var statusIndicatorView: ComposeView? = null
     private var focusDismissView: View? = null
     private var isViewAdded = false
+    private var pendingServiceMode: FloatingMode? = null
     private var isIndicatorAdded = false
     private var sizeAnimator: ValueAnimator? = null
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -150,6 +151,25 @@ class FloatingWindowManager(
         private const val IME_FOCUS_DELAY_MS = 200L
         private const val IME_FOCUS_RETRY_DELAY_MS = 50L
         private const val MAX_IME_FOCUS_RETRIES = 4
+
+        // Keep both ends of the title bar reachable, even after restoring old coordinates.
+        internal fun clampWindowPosition(
+            x: Int,
+            y: Int,
+            width: Int,
+            height: Int,
+            screenWidth: Int,
+            screenHeight: Int,
+            minVisibleHeight: Int = (height * 2 / 3)
+        ): Pair<Int, Int> {
+            val maxX = (screenWidth - width).coerceAtLeast(0)
+            val effectiveVisibleHeight = minVisibleHeight.coerceIn(0, height.coerceAtLeast(0))
+            val maxY = (screenHeight - effectiveVisibleHeight).coerceAtLeast(0)
+            return Pair(
+                x.coerceIn(0, maxX),
+                y.coerceIn(0, maxY)
+            )
+        }
     }
 
     private fun resolveSoftInputModeForMode(mode: FloatingMode): Int {
@@ -543,18 +563,11 @@ class FloatingWindowManager(
                         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
 
-                val minVisibleWidth = (params.width * 2 / 3)
-                val safeMargin = (20 * density).toInt()
-                state.x =
-                        state.x.coerceIn(
-                                -(params.width - minVisibleWidth) + safeMargin,
-                                screenWidth - minVisibleWidth - safeMargin
-                        )
-                state.y =
-                        state.y.coerceIn(
-                                safeMargin,
-                                screenHeight - (params.height / 2) - safeMargin
-                        )
+                val (x, y) = clampWindowPosition(
+                    state.x, state.y, params.width, params.height, screenWidth, screenHeight
+                )
+                state.x = x
+                state.y = y
             }
             FloatingMode.RESULT_DISPLAY -> {
                 params.width = WindowManager.LayoutParams.WRAP_CONTENT
@@ -641,14 +654,25 @@ class FloatingWindowManager(
         return x <= tolerance || x >= screenWidth - width - tolerance
     }
 
+    private fun clampWindowLayout(params: WindowManager.LayoutParams) {
+        val metrics = context.resources.displayMetrics
+        val (x, y) = clampWindowPosition(
+            params.x, params.y, params.width, params.height, metrics.widthPixels, metrics.heightPixels
+        )
+        params.x = x
+        params.y = y
+        state.x = x
+        state.y = y
+    }
+
     private fun updateWindowSizeInLayoutParams() {
+        if (state.currentMode.value != FloatingMode.WINDOW) return
         updateViewLayout { params ->
             val density = context.resources.displayMetrics.density
             val scale = state.windowScale.value
-            val widthDp = state.windowWidth.value
-            val heightDp = state.windowHeight.value
-            params.width = (widthDp.value * density * scale).toInt()
-            params.height = (heightDp.value * density * scale).toInt()
+            params.width = (state.windowWidth.value.value * density * scale).toInt()
+            params.height = (state.windowHeight.value.value * density * scale).toInt()
+            clampWindowLayout(params)
         }
     }
 
@@ -673,6 +697,14 @@ class FloatingWindowManager(
         val newX = centerX - toWidth / 2
         val newY = centerY - toHeight / 2
         return Pair(newX, newY)
+    }
+
+    internal fun requestMode(newMode: FloatingMode) {
+        when {
+            !isViewAdded -> state.currentMode.value = newMode
+            state.isTransitioning -> pendingServiceMode = newMode
+            else -> switchMode(newMode)
+        }
     }
 
     private fun switchMode(newMode: FloatingMode) {
@@ -739,7 +771,6 @@ class FloatingWindowManager(
             focusDismissOverlayRequested = false
             setFocusDismissOverlayEnabled(false)
         }
-        callback.saveState()
 
         if (wasFullscreen != willFullscreen) {
             try {
@@ -824,26 +855,10 @@ class FloatingWindowManager(
                     }
                     state.windowScale.value = state.lastWindowScale
 
-                    // Coerce position to be within screen bounds for window mode
-                val finalX: Int
-                val finalY: Int
-                
-                if (isFromBall) {
-                    // Limit strictly within screen when expanding from ball
-                    val maxX = (screenWidth - width).coerceAtLeast(0)
-                    val maxY = (screenHeight - height).coerceAtLeast(0)
-                    finalX = tempX.coerceIn(0, maxX)
-                    finalY = tempY.coerceIn(0, maxY)
-                } else {
-                    val minVisibleWidth = (width * 2 / 3)
-                    val minVisibleHeight = (height * 2 / 3)
-                    finalX = tempX.coerceIn(
-                        -(width - minVisibleWidth),
-                        screenWidth - minVisibleWidth / 2
-                    )
-                    finalY = tempY.coerceIn(0, screenHeight - minVisibleHeight)
-                }
-                
+                val (finalX, finalY) = clampWindowPosition(
+                    tempX, tempY, width, height, screenWidth, screenHeight,
+                    minVisibleHeight = if (isFromBall) height else height * 2 / 3
+                )
                 TargetParams(width, height, finalX, finalY, flags)
             }
             FloatingMode.FULLSCREEN, FloatingMode.SCREEN_OCR -> {
@@ -892,88 +907,7 @@ class FloatingWindowManager(
         }
 
         // 判断是否在球模式和其他模式之间切换
-        val isBallTransition = (state.previousMode == FloatingMode.BALL || 
-                                state.previousMode == FloatingMode.VOICE_BALL) ||
-                               (newMode == FloatingMode.BALL || newMode == FloatingMode.VOICE_BALL)
-        
-        if (isBallTransition) {
-            // 球模式切换：需要与 Compose AnimatedContent 动画同步
-            val isToBall = newMode == FloatingMode.BALL || newMode == FloatingMode.VOICE_BALL
-            val isFromBall = state.previousMode == FloatingMode.BALL || state.previousMode == FloatingMode.VOICE_BALL
-            
-            if (isToBall && !isFromBall) {
-                // 其他模式 -> 球模式
-                // AnimatedContent: 旧内容在 150ms 内 fadeOut + scaleOut，新内容延迟 150ms 后用 350ms fadeIn + scaleIn
-                // 策略：延迟 150ms 后再改变窗口物理尺寸，这样旧内容先消失，然后窗口变小，球再出现
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    updateViewLayout { params ->
-                        params.width = target.width
-                        params.height = target.height
-                        params.x = target.x
-                        params.y = target.y
-                        params.flags = target.flags
-                        params.gravity = target.gravity
-                        params.softInputMode = resolveSoftInputModeForMode(newMode)
-                        applyFullscreenOverlayWindowPolicy(params, willFullscreen)
-                        applyFullscreenBlur(params, target.blurEnabled)
-                        
-                        // Sync state with params
-                        state.x = params.x
-                        state.y = params.y
-                    }
-                }, 150) // 与 fadeOut/scaleOut 的时长匹配
-                
-            } else if (isFromBall && !isToBall) {
-                // 球模式 -> 其他模式：触发淡出动画，球平滑消失
-                // 1. 触发淡出动画（100ms）
-                state.ballExploding.value = true
-                
-                // 2. 延迟 100ms 后改变窗口尺寸（此时球已经淡出消失）
-                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    updateViewLayout { params ->
-                        params.width = target.width
-                        params.height = target.height
-                        params.x = target.x
-                        params.y = target.y
-                        params.flags = target.flags
-                        params.gravity = target.gravity
-                        params.softInputMode = resolveSoftInputModeForMode(newMode)
-                        applyFullscreenOverlayWindowPolicy(params, willFullscreen)
-                        applyFullscreenBlur(params, target.blurEnabled)
-                        
-                        // Sync state with params
-                        state.x = params.x
-                        state.y = params.y
-                    }
-                    
-                    // 重置淡出状态
-                    state.ballExploding.value = false
-                }, 100) // 与淡出动画时长匹配
-            } else {
-                // 球模式之间切换：立即更新窗口尺寸
-                updateViewLayout { params ->
-                    params.width = target.width
-                    params.height = target.height
-                    params.x = target.x
-                    params.y = target.y
-                    params.flags = target.flags
-                    params.gravity = target.gravity
-                    params.softInputMode = resolveSoftInputModeForMode(newMode)
-                    applyFullscreenOverlayWindowPolicy(params, willFullscreen)
-                    applyFullscreenBlur(params, target.blurEnabled)
-                    
-                    // Sync state with params
-                    state.x = params.x
-                    state.y = params.y
-                }
-            }
-            
-            // 延迟标记过渡完成，与 AnimatedContent 动画时长匹配
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                state.isTransitioning = false
-            }, 500) // 匹配 AnimatedContent 的最长动画时长
-        } else {
-            // 非球模式切换（如窗口↔全屏）：立即改变窗口尺寸
+        fun applyTarget() {
             updateViewLayout { params ->
                 params.width = target.width
                 params.height = target.height
@@ -984,13 +918,34 @@ class FloatingWindowManager(
                 params.softInputMode = resolveSoftInputModeForMode(newMode)
                 applyFullscreenOverlayWindowPolicy(params, willFullscreen)
                 applyFullscreenBlur(params, target.blurEnabled)
-
-                // Sync state with params
                 state.x = params.x
                 state.y = params.y
+                callback.saveState()
             }
+        }
 
-            // 立即标记过渡完成
+        val isToBall = newMode == FloatingMode.BALL || newMode == FloatingMode.VOICE_BALL
+        val isFromBall = state.previousMode == FloatingMode.BALL || state.previousMode == FloatingMode.VOICE_BALL
+        // Match AnimatedContent's fade-out before resizing the overlay.
+        when {
+            isToBall && !isFromBall -> mainHandler.postDelayed({ applyTarget() }, 150)
+            isFromBall && !isToBall -> {
+                state.ballExploding.value = true
+                mainHandler.postDelayed({
+                    applyTarget()
+                    state.ballExploding.value = false
+                }, 100)
+            }
+            else -> applyTarget()
+        }
+        if (isToBall || isFromBall) {
+            mainHandler.postDelayed({
+                state.isTransitioning = false
+                val requested = pendingServiceMode
+                pendingServiceMode = null
+                if (isViewAdded && requested != null) switchMode(requested)
+            }, state.transitionDebounceTime)
+        } else {
             state.isTransitioning = false
         }
     }
@@ -1022,6 +977,9 @@ class FloatingWindowManager(
                 val minVisible = ballSize / 2
                 params.x = params.x.coerceIn(-ballSize + minVisible, screenWidth - minVisible)
                 params.y = params.y.coerceIn(0, screenHeight - minVisible)
+            } else if (state.currentMode.value == FloatingMode.WINDOW) {
+                clampWindowLayout(params)
+                return@updateViewLayout
             } else {
                 val windowWidth = (state.windowWidth.value.value * density * scale).toInt()
                 val windowHeight = (state.windowHeight.value.value * density * scale).toInt()

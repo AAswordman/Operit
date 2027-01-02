@@ -157,6 +157,10 @@ class FloatingChatService : Service(), FloatingWindowCallback {
             closeCallbacks.add(callback)
         }
 
+        fun removeCloseCallback(callback: () -> Unit) {
+            closeCallbacks.remove(callback)
+        }
+
         fun notifyClose() {
             closeCallbacks.toList().forEach { it.invoke() }
         }
@@ -403,7 +407,7 @@ class FloatingChatService : Service(), FloatingWindowCallback {
                 intent?.getStringExtra("INITIAL_MODE")?.let { modeName ->
                     try {
                         val mode = FloatingMode.valueOf(modeName)
-                        windowState.currentMode.value = mode
+                        windowManager.requestMode(mode)
                         AppLogger.d(TAG, "Set mode from intent: $mode")
                     } catch (e: IllegalArgumentException) {
                         AppLogger.w(TAG, "Invalid mode name in intent: $modeName")
@@ -793,7 +797,7 @@ class FloatingChatService : Service(), FloatingWindowCallback {
     }
 
     fun switchToMode(mode: FloatingMode) {
-        windowState.currentMode.value = mode
+        windowManager.requestMode(mode)
         AppLogger.d(TAG, "Switching to mode: $mode")
     }
 
