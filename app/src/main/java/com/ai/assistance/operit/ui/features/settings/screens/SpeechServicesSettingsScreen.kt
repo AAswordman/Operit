@@ -84,6 +84,7 @@ import com.ai.assistance.operit.ui.components.CustomScaffold
 import com.ai.assistance.operit.api.voice.SiliconFlowVoiceProvider
 import com.ai.assistance.operit.api.voice.MimoVoiceProvider
 import com.ai.assistance.operit.api.voice.DoubaoVoiceProvider
+import com.ai.assistance.operit.api.voice.StepTtsVoiceProvider
 import com.ai.assistance.operit.api.voice.OpenAIRealtimeVoiceProvider
 import com.ai.assistance.operit.api.voice.OpenAIVoiceProvider
 import com.ai.assistance.operit.api.voice.SimpleVoiceProvider
@@ -160,6 +161,17 @@ fun SpeechServicesSettingsScreen(
     var ttsResponsePipelineInput by remember(httpConfig) {
         mutableStateOf(HttpTtsResponsePipelineStep.encodeList(httpConfig.responsePipeline))
     }
+    var stepOptions by remember(currentTtsProfileId, httpConfig.options) { mutableStateOf(httpConfig.options) }
+    val stepModel = ttsModelNameInput.trim().ifBlank { StepTtsVoiceProvider.DEFAULT_MODEL_NAME }
+    val stepLabels = remember(stepModel) { StepTtsVoiceProvider.voiceLabels(stepModel) }
+    val stepVoices = remember(stepModel) { StepTtsVoiceProvider.voicesFor(stepModel) }
+    val stepInstructionLimit = StepTtsVoiceProvider.instructionLimit(stepModel)
+    val stepInstructionInput = stepOptions[StepTtsVoiceProvider.OPTION_INSTRUCTION].orEmpty()
+    val stepInstructionTooLong = stepInstructionLimit > 0 &&
+        stepInstructionInput.codePointCount(0, stepInstructionInput.length) > stepInstructionLimit
+    val stepVoiceUnsupported = StepTtsVoiceProvider.AVAILABLE_VOICES.any { it.id == ttsVoiceIdInput.trim() } &&
+        stepVoices.none { it.id == ttsVoiceIdInput.trim() }
+    val isStepTts = ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.STEP_TTS
     var vitsPackagePathInput by remember(vitsConfig) { mutableStateOf(vitsConfig.packagePath) }
     var vitsSpeakerIdInput by remember(vitsConfig) { mutableStateOf(vitsConfig.speakerId) }
     var vitsOptionsInput by remember(vitsConfig) { mutableStateOf(Json.encodeToString(vitsConfig.options)) }
@@ -207,6 +219,7 @@ fun SpeechServicesSettingsScreen(
             ttsVoiceIdInput != httpConfig.voiceId ||
             ttsModelNameInput != httpConfig.modelName ||
             ttsResponsePipelineInput != HttpTtsResponsePipelineStep.encodeList(httpConfig.responsePipeline) ||
+            (isStepTts && stepOptions != httpConfig.options) ||
             vitsPackagePathInput != vitsConfig.packagePath ||
             vitsSpeakerIdInput != vitsConfig.speakerId ||
             vitsOptionsInput != Json.encodeToString(vitsConfig.options) ||
@@ -230,6 +243,7 @@ fun SpeechServicesSettingsScreen(
         ttsVoiceIdInput,
         ttsModelNameInput,
         ttsResponsePipelineInput,
+        stepOptions,
         vitsPackagePathInput,
         vitsSpeakerIdInput,
         vitsOptionsInput,
@@ -247,6 +261,7 @@ fun SpeechServicesSettingsScreen(
         if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS && hasHttpTtsJsonError) return@LaunchedEffect
         if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS && hasVitsTtsJsonError) return@LaunchedEffect
 
+        if (isStepTts && (stepInstructionTooLong || stepVoiceUnsupported)) return@LaunchedEffect
         kotlinx.coroutines.delay(500)
 
         if (!hasPendingChanges) return@LaunchedEffect
@@ -303,7 +318,8 @@ fun SpeechServicesSettingsScreen(
             localeTag = ttsLocaleTagInput,
             voiceId = ttsVoiceIdInput,
             modelName = ttsModelNameInput,
-            responsePipeline = responsePipeline
+            responsePipeline = responsePipeline,
+            options = if (isStepTts) stepOptions else httpConfig.options
         )
 
         val vitsConfigData = SpeechServicesPreferences.VitsTtsPackageConfig(
@@ -491,6 +507,7 @@ fun SpeechServicesSettingsScreen(
                                     VoiceServiceFactory.VoiceServiceType.MINIMAX_TTS -> stringResource(R.string.speech_services_tts_type_minimax)
                                     VoiceServiceFactory.VoiceServiceType.MIMO_TTS -> stringResource(R.string.speech_services_tts_type_mimo)
                                     VoiceServiceFactory.VoiceServiceType.DOUBAO_TTS -> stringResource(R.string.speech_services_tts_type_doubao)
+                                    VoiceServiceFactory.VoiceServiceType.STEP_TTS -> stringResource(R.string.speech_services_tts_type_step)
                                     VoiceServiceFactory.VoiceServiceType.OPENAI_TTS -> stringResource(R.string.speech_services_tts_type_openai)
                                     VoiceServiceFactory.VoiceServiceType.VITS_TTS -> stringResource(R.string.speech_services_tts_type_vits)
                                 },
@@ -518,6 +535,7 @@ fun SpeechServicesSettingsScreen(
                                                     VoiceServiceFactory.VoiceServiceType.MINIMAX_TTS -> stringResource(R.string.speech_services_tts_type_minimax)
                                                     VoiceServiceFactory.VoiceServiceType.MIMO_TTS -> stringResource(R.string.speech_services_tts_type_mimo)
                                                     VoiceServiceFactory.VoiceServiceType.DOUBAO_TTS -> stringResource(R.string.speech_services_tts_type_doubao)
+                                                    VoiceServiceFactory.VoiceServiceType.STEP_TTS -> stringResource(R.string.speech_services_tts_type_step)
                                                     VoiceServiceFactory.VoiceServiceType.OPENAI_TTS -> stringResource(R.string.speech_services_tts_type_openai)
                                                     VoiceServiceFactory.VoiceServiceType.VITS_TTS -> stringResource(R.string.speech_services_tts_type_vits)
                                                 },
@@ -525,10 +543,27 @@ fun SpeechServicesSettingsScreen(
                                             ) 
                                         },
                                         onClick = {
+                                            val switching = ttsServiceTypeInput != type
+                                            if (switching && (isStepTts || type == VoiceServiceFactory.VoiceServiceType.STEP_TTS)) {
+                                                // 避免把原服务的密钥发送到另一个服务端。
+                                                ttsUrlTemplateInput = ""
+                                                ttsVoiceIdInput = ""
+                                                ttsModelNameInput = ""
+                                                ttsHeadersInput = "{}"
+                                                ttsHeadersJsonError = null
+                                                ttsApiKeyInput = ""
+                                            }
                                             ttsServiceTypeInput = type
                                             if (type == VoiceServiceFactory.VoiceServiceType.DOUBAO_TTS) {
                                                 ttsUrlTemplateInput = DoubaoVoiceProvider.DEFAULT_ENDPOINT_URL
                                                 ttsVoiceIdInput = DoubaoVoiceProvider.DEFAULT_VOICE_ID
+                                                ttsContentTypeInput = "application/json"
+                                            }
+                                            if (switching && type == VoiceServiceFactory.VoiceServiceType.STEP_TTS) {
+                                                ttsUrlTemplateInput = StepTtsVoiceProvider.DEFAULT_ENDPOINT_URL
+                                                ttsModelNameInput = StepTtsVoiceProvider.DEFAULT_MODEL_NAME
+                                                ttsHttpMethodInput = "POST"
+                                                ttsVoiceIdInput = StepTtsVoiceProvider.DEFAULT_VOICE_ID
                                                 ttsContentTypeInput = "application/json"
                                             }
                                             ttsDropdownExpanded = false
@@ -1504,6 +1539,314 @@ fun SpeechServicesSettingsScreen(
                                         )
                                     }
                                 )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = isStepTts) {
+                            Column(modifier = Modifier.padding(top = 16.dp)) {
+                                Text(
+                                    text = stringResource(R.string.speech_services_step_config),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = ttsUrlTemplateInput,
+                                    onValueChange = { ttsUrlTemplateInput = it },
+                                    label = { Text(stringResource(R.string.speech_services_step_url)) },
+                                    placeholder = { Text(stringResource(R.string.speech_services_step_url_placeholder)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    supportingText = {
+                                        Text(
+                                            text = stringResource(R.string.speech_services_step_url_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = ttsApiKeyInput,
+                                    onValueChange = { ttsApiKeyInput = it },
+                                    label = { Text(stringResource(R.string.speech_services_step_api_key)) },
+                                    placeholder = { Text(stringResource(R.string.speech_services_step_api_key_placeholder)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // 预置模型下拉
+                                var stepModelDropdownExpanded by remember { mutableStateOf(false) }
+                                val stepModels = remember { StepTtsVoiceProvider.AVAILABLE_MODELS }
+
+                                ExposedDropdownMenuBox(
+                                    expanded = stepModelDropdownExpanded,
+                                    onExpandedChange = { stepModelDropdownExpanded = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = stepModel,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(stringResource(R.string.speech_services_step_model_select)) },
+                                        trailingIcon = {
+                                            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.speech_services_step_model_select_icon))
+                                        },
+                                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = stepModelDropdownExpanded,
+                                        onDismissRequest = { stepModelDropdownExpanded = false }
+                                    ) {
+                                        stepModels.forEach { model ->
+                                            DropdownMenuItem(
+                                                text = { Text(model) },
+                                                onClick = {
+                                                    ttsModelNameInput = model
+                                                    stepModelDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = ttsModelNameInput,
+                                    onValueChange = { ttsModelNameInput = it },
+                                    label = { Text(stringResource(R.string.speech_services_step_model_name)) },
+                                    placeholder = { Text(stringResource(R.string.speech_services_step_model_name_placeholder)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    supportingText = {
+                                        Text(
+                                            text = stringResource(R.string.speech_services_step_model_name_hint),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // 预置音色下拉
+                                var stepVoiceDropdownExpanded by remember { mutableStateOf(false) }
+                                val selectedStepVoiceName = remember(stepVoices, ttsVoiceIdInput) {
+                                    val id = ttsVoiceIdInput.trim().ifBlank { StepTtsVoiceProvider.DEFAULT_VOICE_ID }
+                                    stepVoices.find { it.id == id }?.name
+                                        ?: context.getString(R.string.speech_services_step_voice_custom)
+                                }
+
+                                ExposedDropdownMenuBox(
+                                    expanded = stepVoiceDropdownExpanded,
+                                    onExpandedChange = { stepVoiceDropdownExpanded = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = selectedStepVoiceName,
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(stringResource(R.string.speech_services_step_voice_select)) },
+                                        trailingIcon = {
+                                            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.speech_services_step_voice_select_icon))
+                                        },
+                                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = stepVoiceDropdownExpanded,
+                                        onDismissRequest = { stepVoiceDropdownExpanded = false }
+                                    ) {
+                                        stepVoices.forEach { voice ->
+                                            DropdownMenuItem(
+                                                text = { Text("${voice.name} (${voice.id})") },
+                                                onClick = {
+                                                    ttsVoiceIdInput = voice.id
+                                                    stepVoiceDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                OutlinedTextField(
+                                    value = ttsVoiceIdInput,
+                                    onValueChange = { ttsVoiceIdInput = it },
+                                    isError = stepVoiceUnsupported,
+                                    label = { Text(stringResource(R.string.speech_services_step_voice_id)) },
+                                    placeholder = { Text(stringResource(R.string.speech_services_step_voice_id_placeholder)) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true,
+                                    supportingText = {
+                                        Text(
+                                            text = stringResource(
+                                                if (stepVoiceUnsupported) R.string.speech_services_step_voice_unsupported
+                                                else R.string.speech_services_step_voice_id_hint
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                // 音频输出格式下拉
+                                var stepFormatDropdownExpanded by remember { mutableStateOf(false) }
+                                val stepFormats = remember { StepTtsVoiceProvider.RESPONSE_FORMATS }
+
+                                ExposedDropdownMenuBox(
+                                    expanded = stepFormatDropdownExpanded,
+                                    onExpandedChange = { stepFormatDropdownExpanded = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = stepOptions.getOrDefault(
+                                            StepTtsVoiceProvider.OPTION_RESPONSE_FORMAT, StepTtsVoiceProvider.DEFAULT_RESPONSE_FORMAT
+                                        ),
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text(stringResource(R.string.speech_services_step_response_format)) },
+                                        supportingText = {
+                                            Text(
+                                                text = stringResource(R.string.speech_services_step_response_format_hint),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(Icons.Default.ArrowDropDown, stringResource(R.string.speech_services_step_response_format_icon))
+                                        },
+                                        modifier = Modifier.menuAnchor().fillMaxWidth()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = stepFormatDropdownExpanded,
+                                        onDismissRequest = { stepFormatDropdownExpanded = false }
+                                    ) {
+                                        stepFormats.forEach { format ->
+                                            DropdownMenuItem(
+                                                text = { Text(format) },
+                                                onClick = {
+                                                    stepOptions = stepOptions + (StepTtsVoiceProvider.OPTION_RESPONSE_FORMAT to format)
+                                                    stepFormatDropdownExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                val stepVolumeInput = stepOptions.getOrDefault(
+                                    StepTtsVoiceProvider.OPTION_VOLUME, StepTtsVoiceProvider.DEFAULT_VOLUME
+                                ).toFloat()
+                                Text(
+                                    text = stringResource(R.string.speech_services_step_volume_value, stepVolumeInput),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Slider(
+                                    value = stepVolumeInput,
+                                    onValueChange = {
+                                        val volume = "%.1f".format(java.util.Locale.US, it)
+                                        stepOptions = stepOptions + (StepTtsVoiceProvider.OPTION_VOLUME to volume)
+                                    },
+                                    valueRange = 0.1f..2.0f,
+                                    steps = 18
+                                )
+                                Text(
+                                    text = stringResource(R.string.speech_services_step_volume_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                if (stepLabels.isNotEmpty()) {
+                                    var stepVoiceLabelDropdownExpanded by remember { mutableStateOf(false) }
+                                    val stepVoiceLabelInput = stepOptions[StepTtsVoiceProvider.OPTION_VOICE_LABEL]
+                                        ?.takeIf { it in stepLabels }.orEmpty()
+                                    ExposedDropdownMenuBox(
+                                        expanded = stepVoiceLabelDropdownExpanded,
+                                        onExpandedChange = { stepVoiceLabelDropdownExpanded = it }
+                                    ) {
+                                        OutlinedTextField(
+                                            value = stepVoiceLabelInput.ifBlank {
+                                                stringResource(R.string.speech_services_step_voice_label_none)
+                                            },
+                                            onValueChange = {},
+                                            readOnly = true,
+                                            label = { Text(stringResource(R.string.speech_services_step_voice_label)) },
+                                            supportingText = {
+                                                Text(
+                                                    text = stringResource(R.string.speech_services_step_voice_label_hint),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            },
+                                            trailingIcon = {
+                                                Icon(Icons.Default.ArrowDropDown, stringResource(R.string.speech_services_step_voice_label_icon))
+                                            },
+                                            modifier = Modifier.menuAnchor().fillMaxWidth()
+                                        )
+                                        ExposedDropdownMenu(
+                                            expanded = stepVoiceLabelDropdownExpanded,
+                                            onDismissRequest = { stepVoiceLabelDropdownExpanded = false }
+                                        ) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.speech_services_step_voice_label_none)) },
+                                                onClick = {
+                                                    stepOptions = stepOptions - StepTtsVoiceProvider.OPTION_VOICE_LABEL
+                                                    stepVoiceLabelDropdownExpanded = false
+                                                }
+                                            )
+                                            stepLabels.forEach { label ->
+                                                DropdownMenuItem(
+                                                    text = {
+                                                        Text(
+                                                            label + if (label in StepTtsVoiceProvider.EMOTION_LABELS) {
+                                                                stringResource(R.string.speech_services_step_voice_label_emotion_suffix)
+                                                            } else {
+                                                                stringResource(R.string.speech_services_step_voice_label_style_suffix)
+                                                            }
+                                                        )
+                                                    },
+                                                    onClick = {
+                                                        stepOptions = stepOptions + (StepTtsVoiceProvider.OPTION_VOICE_LABEL to label)
+                                                        stepVoiceLabelDropdownExpanded = false
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                if (stepInstructionLimit > 0) {
+                                    OutlinedTextField(
+                                        value = stepInstructionInput,
+                                        onValueChange = {
+                                            val key = StepTtsVoiceProvider.OPTION_INSTRUCTION
+                                            stepOptions = if (it.isEmpty()) stepOptions - key else stepOptions + (key to it)
+                                        },
+                                        isError = stepInstructionTooLong,
+                                        label = { Text(stringResource(R.string.speech_services_step_instruction)) },
+                                        placeholder = { Text(stringResource(R.string.speech_services_step_instruction_placeholder)) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        supportingText = {
+                                            Text(
+                                                text = stringResource(R.string.speech_services_step_instruction_hint),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
 

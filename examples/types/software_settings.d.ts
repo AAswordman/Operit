@@ -35,7 +35,7 @@ import {
  */
 export namespace SoftwareSettings {
     interface SpeechServicesUpdateOptions {
-        tts_service_type?: 'SIMPLE_TTS' | 'HTTP_TTS' | 'OPENAI_WS_TTS' | 'SILICONFLOW_TTS' | 'MINIMAX_TTS' | 'MIMO_TTS' | 'DOUBAO_TTS' | 'OPENAI_TTS' | 'VITS_TTS';
+        tts_service_type?: 'SIMPLE_TTS' | 'HTTP_TTS' | 'OPENAI_WS_TTS' | 'SILICONFLOW_TTS' | 'MINIMAX_TTS' | 'MIMO_TTS' | 'DOUBAO_TTS' | 'STEP_TTS' | 'OPENAI_TTS' | 'VITS_TTS';
         tts_url_template?: string;
         tts_api_key?: string;
         tts_headers?: string | Record<string, string>;

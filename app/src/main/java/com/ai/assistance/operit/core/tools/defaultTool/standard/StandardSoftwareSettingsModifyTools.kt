@@ -6,6 +6,7 @@ import com.ai.assistance.operit.api.chat.llmprovider.ModelConfigConnectionTester
 import com.ai.assistance.operit.api.chat.llmprovider.ModelConnectionTestOutcome
 import com.ai.assistance.operit.api.speech.SpeechServiceFactory
 import com.ai.assistance.operit.api.voice.HttpTtsResponsePipelineStep
+import com.ai.assistance.operit.api.voice.StepTtsVoiceProvider
 import com.ai.assistance.operit.api.voice.TtsException
 import com.ai.assistance.operit.api.voice.VoiceServiceFactory
 import com.ai.assistance.operit.core.tools.FunctionModelBindingResultData
@@ -468,7 +469,8 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                                 localeTag = ttsHttpConfig.localeTag,
                                 voiceId = ttsHttpConfig.voiceId,
                                 modelName = ttsHttpConfig.modelName,
-                                responsePipeline = ttsHttpConfig.responsePipeline
+                                responsePipeline = ttsHttpConfig.responsePipeline,
+                                options = ttsHttpConfig.options
                             ),
                         ttsVitsPackageConfig =
                             SpeechTtsVitsPackageConfigResultItem(
@@ -505,7 +507,6 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
             val currentTtsProfile = profilePrefs.getCurrentTtsProfile()
             val currentSttProfile = profilePrefs.getCurrentSttProfile()
             val currentTtsServiceType = currentTtsProfile.serviceType
-            val currentTtsHttpConfig = currentTtsProfile.httpConfig
             val currentTtsVitsConfig = currentTtsProfile.vitsConfig
             val currentTtsCleanerRegexs = currentTtsProfile.cleanerRegexs
             val currentTtsSpeechRate = currentTtsProfile.speechRate
@@ -523,6 +524,23 @@ class StandardSoftwareSettingsModifyTools(private val context: Context) {
                     } ?: throw IllegalArgumentException("Invalid tts_service_type: $raw")
                 } ?: currentTtsServiceType
 
+            // 工具切换预置时也要隔离端点和凭据，显式指定的字段在下方合并。
+            val currentTtsHttpConfig = when {
+                ttsServiceType == currentTtsServiceType -> currentTtsProfile.httpConfig
+                ttsServiceType == VoiceServiceFactory.VoiceServiceType.STEP_TTS ->
+                    currentTtsProfile.httpConfig.copy(
+                        urlTemplate = StepTtsVoiceProvider.DEFAULT_ENDPOINT_URL,
+                        apiKey = "",
+                        headers = emptyMap(),
+                        httpMethod = "POST",
+                        contentType = "application/json",
+                        modelName = StepTtsVoiceProvider.DEFAULT_MODEL_NAME,
+                        voiceId = StepTtsVoiceProvider.DEFAULT_VOICE_ID,
+                    )
+                currentTtsServiceType == VoiceServiceFactory.VoiceServiceType.STEP_TTS ->
+                    currentTtsProfile.httpConfig.copy(urlTemplate = "", apiKey = "", headers = emptyMap(), modelName = "", voiceId = "")
+                else -> currentTtsProfile.httpConfig
+            }
             val sttServiceType =
                 getParameterValue(tool, "stt_service_type")?.let { raw ->
                     when {

@@ -2339,7 +2339,8 @@ data class SpeechTtsHttpConfigResultItem(
     val localeTag: String,
     val voiceId: String,
     val modelName: String,
-    val responsePipeline: List<HttpTtsResponsePipelineStep>
+    val responsePipeline: List<HttpTtsResponsePipelineStep>,
+    val options: Map<String, String> = emptyMap()
 )
 
 /** 语音服务 TTS VITS/Piper 包配置条目 */
