@@ -97,6 +97,8 @@ internal class ToolPkgJsAiProviderService(
      */
     internal var mainHookRunnerOverride: ToolPkgMainHookRunner? = null
 
+    internal var basePayloadBuilderOverride: (suspend (Context?) -> JSONObject)? = null
+
     override suspend fun getModelsList(context: Context): Result<List<ModelOption>> {
         return runCatching {
             val decoded =
@@ -108,6 +110,8 @@ internal class ToolPkgJsAiProviderService(
                 )
             ensureNoFatalError(decoded)
             parseModelOptions(decoded)
+        }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
         }
     }
 
@@ -128,13 +132,31 @@ internal class ToolPkgJsAiProviderService(
     ): Stream<String> = com.ai.assistance.operit.util.stream.stream {
         var hasIntermediateTextChunk = false
         var hasLegacyUsage = false
+        val basePayload =
+            try {
+                buildBasePayload(context)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: com.ai.assistance.operit.core.auth.OAuthLoginRequired) {
+                onNonFatalError(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "Sign in to this provider in model settings"
+                )
+                throw error
+            } catch (error: IllegalStateException) {
+                onNonFatalError(
+                    error.message?.takeIf { it.isNotBlank() }
+                        ?: "OAuth authentication failed"
+                )
+                throw error
+            }
         val decoded =
             invokeProviderFunction(
                 functionName = provider.sendMessageFunctionName,
                 functionSource = provider.sendMessageFunctionSource,
                 event = TOOLPKG_EVENT_AI_PROVIDER_SEND_MESSAGE,
                 eventPayload =
-                    buildBasePayload(context).apply {
+                    basePayload.apply {
                         put("chatHistory", JSONArray(chatHistory.map(::serializePromptTurn)))
                         put("modelParameters", JSONArray(modelParameters.map(::serializeModelParameter)))
                         put(
@@ -177,20 +199,18 @@ internal class ToolPkgJsAiProviderService(
     }
 
     override suspend fun testConnection(context: Context): Result<String> {
-        val decoded =
-            try {
+        return runCatching {
+            val decoded =
                 invokeProviderFunction(
                     functionName = provider.testConnectionFunctionName,
                     functionSource = provider.testConnectionFunctionSource,
                     event = TOOLPKG_EVENT_AI_PROVIDER_TEST_CONNECTION,
                     eventPayload = buildBasePayload(context),
                 )
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            }
-        return runCatching {
             ensureNoFatalError(decoded)
             parseConnectionMessage(decoded)
+        }.onFailure { error ->
+            if (error is kotlinx.coroutines.CancellationException) throw error
         }
     }
 
@@ -301,13 +321,26 @@ internal class ToolPkgJsAiProviderService(
         }
     }
 
-    private fun buildBasePayload(context: Context?): JSONObject {
-        return jsonObjectOf(
+    private suspend fun buildBasePayload(context: Context?): JSONObject {
+        basePayloadBuilderOverride?.let { return it(context) }
+        val payload = jsonObjectOf(
             "providerId" to provider.providerId,
             "providerDisplayName" to provider.displayName,
             "providerDescription" to provider.description,
             "config" to serializeModelConfig(context)
         )
+        // Token estimation is local and must not require login or cause refresh/network traffic.
+        // Refresh tokens and authorization codes never enter the plugin event payload.
+        if (provider.auth != null && context != null) {
+            val token = com.ai.assistance.operit.plugins.toolpkg.ToolPkgProviderOAuth
+                .getInstance(context).accessToken(provider, config)
+            payload.put("auth", jsonObjectOf(
+                "type" to "oauth2",
+                "accessToken" to token,
+                "tokenType" to "Bearer"
+            ))
+        }
+        return payload
     }
 
     private fun serializeModelConfig(context: Context?): JSONObject {
@@ -316,7 +349,7 @@ internal class ToolPkgJsAiProviderService(
             "name" to config.name,
             "apiProviderType" to config.apiProviderTypeId,
             "apiProviderTypeId" to config.apiProviderTypeId,
-            "apiKey" to config.apiKey,
+            "apiKey" to if (provider.auth == null) config.apiKey else "",
             "apiEndpoint" to config.apiEndpoint,
             "modelName" to config.modelName,
             "customHeaders" to decodeJsonObjectString(config.customHeaders),
