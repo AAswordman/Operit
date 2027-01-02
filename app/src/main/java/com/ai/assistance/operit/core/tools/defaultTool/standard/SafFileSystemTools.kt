@@ -138,8 +138,12 @@ class SafFileSystemTools(
         if (idx <= 0 || idx >= path.length - 1) return null
         val parent = path.substring(0, idx)
         val name = path.substring(idx + 1)
-        if (parent.startsWith("content://", ignoreCase = true) && name.isNotBlank()) {
-            return parent to name
+        if (isContentUri(parent) && name.isNotBlank()) {
+            // Only a name appended to a tree or document URI is synthetic.
+            val segments = Uri.parse(parent).pathSegments
+            if (segments.firstOrNull() == "tree" &&
+                (segments.size == 2 || (segments.size == 4 && segments[2] == "document"))
+            ) return parent to name
         }
         return null
     }
@@ -413,6 +417,10 @@ class SafFileSystemTools(
                         error = "Invalid source uri: $sourcePath"
                     )
 
+                val destination = Uri.parse(destPath)
+                require(sourceDocUri != (toTreeDocumentUri(destination) ?: destination)) {
+                    "Source and destination must be different"
+                }
                 val sourceName = queryDisplayName(sourceDocUri) ?: ""
                 val sourceIsDir = isDirectoryUri(sourceUri)
                 val sourceMime = queryMimeType(sourceDocUri) ?: if (sourceIsDir) DocumentsContract.Document.MIME_TYPE_DIR else "application/octet-stream"
@@ -558,6 +566,15 @@ class SafFileSystemTools(
 
         return withContext(Dispatchers.IO) {
             try {
+                if (sourceIsContent) {
+                    val source = Uri.parse(sourcePath)
+                    if (DocumentsContract.isTreeUri(source)) {
+                        val document = requireNotNull(toTreeDocumentUri(source)) { "Invalid repository document" }
+                        require(DocumentsContract.getDocumentId(document) != DocumentsContract.getTreeDocumentId(source)) {
+                            "Cannot move the repository root"
+                        }
+                    }
+                }
                 val copyResult = copyFile(tool.copy(name = "copy_file"))
                 if (!copyResult.success) {
                     return@withContext ToolResult(
@@ -602,11 +619,16 @@ class SafFileSystemTools(
 
 
     private fun toTreeDocumentUri(uri: Uri): Uri? {
-        val authority = uri.authority ?: return null
-        val treeId = runCatching { DocumentsContract.getTreeDocumentId(uri) }.getOrNull() ?: return null
-        val treeUri = DocumentsContract.buildTreeDocumentUri(authority, treeId)
-        val docId = if (DocumentsContract.isTreeUri(uri)) treeId else runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: treeId
-        return DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+        if (!DocumentsContract.isTreeUri(uri)) return null
+        // isTreeUri also matches /tree/<root>/document/<child>. Preserve the child ID.
+        val segments = uri.pathSegments
+        return when {
+            segments.size == 2 -> DocumentsContract.buildDocumentUriUsingTree(
+                uri, DocumentsContract.getTreeDocumentId(uri)
+            )
+            segments.size == 4 && segments[2] == "document" -> uri
+            else -> null
+        }
     }
 
     private fun queryMimeType(uri: Uri): String? {
@@ -631,7 +653,7 @@ class SafFileSystemTools(
     private fun isDirectoryUri(uri: Uri): Boolean {
         val docUri = toTreeDocumentUri(uri) ?: uri
         val mime = queryMimeType(docUri)
-        return mime == DocumentsContract.Document.MIME_TYPE_DIR || DocumentsContract.isTreeUri(uri)
+        return mime == DocumentsContract.Document.MIME_TYPE_DIR
     }
 
     private fun openInputStreamOrNull(uri: Uri) = runCatching { contentResolver.openInputStream(uri) }.getOrNull()
@@ -657,7 +679,7 @@ class SafFileSystemTools(
     private fun ensureDirectoryDocumentUriOrNull(uri: Uri): Uri? {
         val docUri = toTreeDocumentUri(uri) ?: return null
         val mime = queryMimeType(docUri)
-        return if (mime == DocumentsContract.Document.MIME_TYPE_DIR || DocumentsContract.isTreeUri(uri)) docUri else null
+        return if (mime == DocumentsContract.Document.MIME_TYPE_DIR) docUri else null
     }
 
     private fun createChildDocumentOrNull(parentDirUri: Uri, name: String, mimeType: String): Uri? {
@@ -673,7 +695,7 @@ class SafFileSystemTools(
     private fun deleteRecursive(uri: Uri) {
         val docUri = toTreeDocumentUri(uri) ?: uri
         val mime = queryMimeType(docUri)
-        if (mime == DocumentsContract.Document.MIME_TYPE_DIR || DocumentsContract.isTreeUri(uri)) {
+        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
             val childrenQuery = resolveChildrenQueryUri(uri) ?: resolveChildrenQueryUri(docUri)
             if (childrenQuery != null) {
                 val treeUri = toTreeUriOrNull(uri) ?: toTreeUriOrNull(docUri)
@@ -1103,17 +1125,8 @@ class SafFileSystemTools(
 
     private fun resolveChildrenQueryUri(pathUri: Uri): Pair<Uri, String>? {
         val treeUri = toTreeUriOrNull(pathUri) ?: return null
-        val docId = when {
-            android.provider.DocumentsContract.isDocumentUri(context, pathUri) -> {
-                runCatching { android.provider.DocumentsContract.getDocumentId(pathUri) }.getOrNull()
-            }
-            android.provider.DocumentsContract.isTreeUri(pathUri) -> {
-                runCatching { android.provider.DocumentsContract.getTreeDocumentId(pathUri) }.getOrNull()
-            }
-            else -> {
-                runCatching { android.provider.DocumentsContract.getDocumentId(pathUri) }.getOrNull()
-            }
-        } ?: return null
+        val documentUri = toTreeDocumentUri(pathUri) ?: return null
+        val docId = DocumentsContract.getDocumentId(documentUri)
         val childrenUri = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
         return childrenUri to docId
     }
@@ -1210,7 +1223,7 @@ class SafFileSystemTools(
             try {
                 val docUri = toTreeDocumentUri(uri) ?: uri
                 val mime = queryMimeType(docUri)
-                val isDirectory = mime == DocumentsContract.Document.MIME_TYPE_DIR || DocumentsContract.isTreeUri(uri)
+                val isDirectory = mime == DocumentsContract.Document.MIME_TYPE_DIR
                 if (isDirectory) {
                     return@withContext ToolResult(
                         toolName = tool.name,
@@ -1271,7 +1284,7 @@ class SafFileSystemTools(
             try {
                 val displayName = queryDisplayName(uri) ?: ""
                 val size = querySize(uri) ?: 0L
-                val fileType = if (android.provider.DocumentsContract.isTreeUri(uri)) "directory" else "file"
+                val fileType = if (isDirectoryUri(uri)) "directory" else "file"
                 val lastModified = formatLastModified(queryLastModifiedMillis(uri))
                 val rawInfo = buildString {
                     append("Uri: $path\n")
@@ -1323,8 +1336,22 @@ class SafFileSystemTools(
 
         return withContext(Dispatchers.IO) {
             try {
-                val deletedCount = contentResolver.delete(uri, null, null)
-                if (deletedCount > 0) {
+                val deleted = if (DocumentsContract.isTreeUri(uri)) {
+                    val document = requireNotNull(toTreeDocumentUri(uri)) { "Invalid repository document" }
+                    require(DocumentsContract.getDocumentId(document) != DocumentsContract.getTreeDocumentId(uri)) {
+                        "Cannot delete the repository root"
+                    }
+                    val mime = requireNotNull(queryMimeType(document)) { "Cannot determine document type" }
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        require(tool.parameters.any { it.name == "recursive" && it.value.toBoolean() }) {
+                            "Deleting a repository directory requires recursive=true"
+                        }
+                    }
+                    DocumentsContract.deleteDocument(contentResolver, document)
+                } else {
+                    contentResolver.delete(uri, null, null) > 0
+                }
+                if (deleted) {
                     ToolResult(
                         toolName = tool.name,
                         success = true,

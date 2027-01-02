@@ -21,6 +21,7 @@ object SystemToolPrompts {
 **Attached Local Storage Repository:**
 - environment (optional): you can also use `environment="repo:<repositoryName>"` to operate in an attached local storage repository.
 - Paths are absolute (e.g., `/`, `/work/index.html`).
+- Create parent directories before writing. Copy and move between two repository paths are unsupported.
 - Available repositories: $listed
 """.trimEnd()
     }
@@ -34,6 +35,7 @@ object SystemToolPrompts {
 **附加本地储存仓库：**
 - environment（可选）：也可以使用 `environment="repo:<仓库名>"` 在附加本地储存仓库中操作。
 - 路径使用绝对路径（例如 `/`、`/work/index.html`）。
+- 写入前请先创建父目录。暂不支持在两个仓库逻辑路径之间复制或移动。
 - 当前可用仓库：$listed
 """.trimEnd()
     }
