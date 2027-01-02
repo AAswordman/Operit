@@ -41,6 +41,9 @@ abstract class TokenUsageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insertRecords(records: List<TokenUsageRecordEntity>)
 
+    @Query("DELETE FROM token_usage_records")
+    abstract suspend fun deleteAllUsageRecords()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun upsertStatsModel(model: TokenStatsModelEntity)
 

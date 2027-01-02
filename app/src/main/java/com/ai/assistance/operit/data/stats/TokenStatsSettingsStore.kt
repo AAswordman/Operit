@@ -8,6 +8,8 @@ interface TokenStatsSettingsStore {
 
     suspend fun saveRate(rate: Double)
 
+    suspend fun resetRate()
+
     suspend fun loadTargetCurrency(): PricingCurrency
 
     suspend fun saveTargetCurrency(currency: PricingCurrency)
@@ -35,6 +37,10 @@ class TokenStatsPreferencesStore(context: Context) : TokenStatsSettingsStore {
 
     override suspend fun saveRate(rate: Double) {
         preferences.saveRate(rate)
+    }
+
+    override suspend fun resetRate() {
+        preferences.resetRate()
     }
 
     override suspend fun loadTargetCurrency(): PricingCurrency {

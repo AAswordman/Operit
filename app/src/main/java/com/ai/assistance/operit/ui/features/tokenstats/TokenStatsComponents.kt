@@ -1248,6 +1248,8 @@ internal fun TokenStatsSettingsCard(
     manualRate: Double,
     rateIsEstimated: Boolean,
     onSaveRate: (Double) -> Boolean,
+    onResetRate: () -> Unit,
+    onResetUsage: () -> Unit,
 ) {
     val colors = LocalTokenStatsColors.current
     var rateInput by remember { mutableStateOf(formatRateInput(manualRate)) }
@@ -1260,7 +1262,7 @@ internal fun TokenStatsSettingsCard(
         },
     )
     // 汇率外部变化（如从 DataStore 重新加载）时同步输入框
-    LaunchedEffect(manualRate) {
+    LaunchedEffect(manualRate, rateIsEstimated) {
         rateInput = formatRateInput(manualRate)
     }
     LaunchedEffect(targetCurrency) {
@@ -1355,6 +1357,16 @@ internal fun TokenStatsSettingsCard(
                                 )
                             }
                         }
+                        if (!rateIsEstimated) {
+                            TextButton(
+                                onClick = {
+                                    rateEditing = false
+                                    onResetRate()
+                                },
+                            ) {
+                                Text(stringResource(R.string.reset_to_default))
+                            }
+                        }
                     }
                 } else {
                     Row(
@@ -1393,6 +1405,10 @@ internal fun TokenStatsSettingsCard(
                         }
                     }
                 }
+            }
+            HorizontalDivider(color = colors.cardBorder)
+            TextButton(onClick = onResetUsage) {
+                Text(stringResource(R.string.settings_reset_all_counts), color = MaterialTheme.colorScheme.error)
             }
         }
     }

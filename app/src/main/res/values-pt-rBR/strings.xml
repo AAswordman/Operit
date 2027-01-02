@@ -7510,4 +7510,5 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="token_activity_chart_tap_hint">Toque no gráfico para ver dados detalhados</string>
     <string name="token_activity_total_tokens">Tokens acumulados</string>
     <string name="token_activity_peak_tokens">Pico de tokens</string>
+    <string name="settings_token_stats_reset_failed">Falha ao redefinir as estatísticas. Tente novamente.</string>
 </resources>

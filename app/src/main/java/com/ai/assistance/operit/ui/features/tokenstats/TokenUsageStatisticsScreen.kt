@@ -176,6 +176,7 @@ private fun TokenStatsPageContent(
     onSelectDateRange: () -> Unit,
 ) {
     val lifetime = state.lifetime ?: return
+    var showResetUsage by rememberSaveable { mutableStateOf(false) }
     val hasAnyData =
         lifetime.totals.requests > 0L || lifetime.totals.totalTokens.totalEventCount > 0L
     val context = LocalContext.current
@@ -314,7 +315,7 @@ private fun TokenStatsPageContent(
             }
         }
 
-        // 10. 统计设置：币种 + 汇率 + 保存
+        // 10. 统计设置：币种、汇率和用量重置
         item {
             val rateInvalidText = stringResource(R.string.token_stats_rate_invalid)
             TokenStatsSettingsCard(
@@ -322,6 +323,8 @@ private fun TokenStatsPageContent(
                 onSelectCurrency = viewModel::setTargetCurrency,
                 manualRate = state.manualRate,
                 rateIsEstimated = state.rateIsEstimated,
+                onResetRate = viewModel::resetManualRate,
+                onResetUsage = { showResetUsage = true },
                 onSaveRate = { rate ->
                     val ok = viewModel.setManualRate(rate)
                     if (!ok) {
@@ -335,6 +338,27 @@ private fun TokenStatsPageContent(
         item {
             Spacer(Modifier.height(96.dp))
         }
+    }
+
+    if (showResetUsage) {
+        AlertDialog(
+            onDismissRequest = { showResetUsage = false },
+            title = { Text(stringResource(R.string.settings_reset_confirmation)) },
+            text = { Text(stringResource(R.string.settings_reset_warning)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showResetUsage = false
+                    viewModel.resetUsage()
+                }) {
+                    Text(stringResource(R.string.settings_reset), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetUsage = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

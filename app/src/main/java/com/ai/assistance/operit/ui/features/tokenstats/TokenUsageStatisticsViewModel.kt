@@ -24,6 +24,7 @@ import com.ai.assistance.operit.data.stats.TokenStatsSettingsManager
 import com.ai.assistance.operit.data.stats.TokenStatsSettingsStore
 import com.ai.assistance.operit.data.stats.TokenStatsTimeRange
 import com.ai.assistance.operit.data.stats.TokenStatsTimeRanges
+import com.ai.assistance.operit.data.stats.TokenUsageRepository
 import com.ai.assistance.operit.util.AppLogger
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -366,6 +367,43 @@ class TokenUsageStatisticsViewModel(
             load()
         }
         return true
+    }
+
+    fun resetManualRate() = runReset { settings.resetRate() }
+
+    fun resetUsage() = runReset {
+        TokenUsageRepository.getInstance(appContext).resetUsage()
+        modeRangeJob?.cancel()
+        knownModelNames.clear()
+        knownModelProviderModels.clear()
+        _state.update {
+            it.copy(
+                loading = true,
+                lifetime = null,
+                range = null,
+                selectedModels = emptySet(),
+                availableDisplayModels = emptyList(),
+                knownModelNames = emptyMap(),
+                activity = it.activity.copy(rangeData = null),
+            )
+        }
+    }
+
+    private fun runReset(reset: suspend () -> Unit) {
+        viewModelScope.launch(dispatcher) {
+            try {
+                reset()
+                load()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(tag, "Token statistics reset failed", e)
+                _actionMessage.value = TokenStatsActionMessage(
+                    stringResolver(R.string.settings_token_stats_reset_failed),
+                    isError = true,
+                )
+            }
+        }
     }
 
     fun savePrice(draft: TokenStatsPriceDraft) {

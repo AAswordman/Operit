@@ -52,6 +52,10 @@ internal class TokenStatsPreferences(context: Context) {
         dataStore.edit { preferences -> preferences[USD_TO_CNY_RATE] = rate }
     }
 
+    suspend fun resetRate() {
+        dataStore.edit { preferences -> preferences.remove(USD_TO_CNY_RATE) }
+    }
+
     suspend fun loadTargetCurrency(): PricingCurrency {
         val stored = dataStore.data.first()[TARGET_CURRENCY]
         return stored?.let { PricingCurrency.valueOf(it) } ?: PricingCurrency.CNY

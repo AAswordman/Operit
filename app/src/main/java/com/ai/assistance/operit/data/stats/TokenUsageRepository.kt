@@ -100,6 +100,10 @@ class TokenUsageRepository private constructor(context: Context) {
         return withDatabaseAccess { block(AppDatabase.getDatabase(appContext).tokenUsageDao()) }
     }
 
+    suspend fun resetUsage() {
+        withDao { dao -> dao.deleteAllUsageRecords() }
+    }
+
     suspend fun record(record: TokenUsageRecordEntity) {
         withDao { dao -> dao.insertRecord(record) }
     }

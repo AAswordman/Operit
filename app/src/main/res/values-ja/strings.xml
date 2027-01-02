@@ -295,4 +295,10 @@
     <string name="test_media_unverified">接続できましたが、確認できませんでした</string>
     <string name="test_result_expand">展開</string>
     <string name="test_result_collapse">折りたたむ</string>
+    <string name="settings_token_stats_reset_failed">統計をリセットできませんでした。もう一度お試しください。</string>
+    <string name="reset_to_default">デフォルトに戻す</string>
+    <string name="settings_reset_all_counts">すべてのカウントをリセット</string>
+    <string name="settings_reset_confirmation">リセットの確認</string>
+    <string name="settings_reset_warning">すべてのトークン使用履歴が削除されます。この操作は取り消せません。</string>
+    <string name="settings_reset">リセット</string>
 </resources>
