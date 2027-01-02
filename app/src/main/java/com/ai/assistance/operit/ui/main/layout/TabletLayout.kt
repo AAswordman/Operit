@@ -3,6 +3,10 @@ package com.ai.assistance.operit.ui.main.layout
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalDragOrCancellation
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.ai.assistance.operit.ui.common.NavItem
@@ -96,6 +101,31 @@ fun TabletLayout(
                         label = "sidebarWidth"
                 )
 
+        val sidebarGestures = Modifier.pointerInput(isTabletSidebarExpanded) {
+                val edgeSwipeWidthPx = 24.dp.toPx()
+                val sidebarSwipeThresholdPx = 40.dp.toPx()
+                awaitEachGesture {
+                        // 快速滑动超过触摸阈值时，手指可能已经离开边缘，按最初落点判断。
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (!isTabletSidebarExpanded && down.position.x > edgeSwipeWidthPx) {
+                                return@awaitEachGesture
+                        }
+                        var drag = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                change.consume()
+                        } ?: return@awaitEachGesture
+                        while (drag.pressed && drag.id == down.id) {
+                                val totalDragPx = drag.position.x - down.position.x
+                                val distance = if (isTabletSidebarExpanded) -totalDragPx else totalDragPx
+                                if (distance >= sidebarSwipeThresholdPx) {
+                                        onToggleSidebar()
+                                        break
+                                }
+                                drag = awaitHorizontalDragOrCancellation(drag.id) ?: break
+                                drag.consume()
+                        }
+                }
+        }
+
         // 使用Box作为顶层容器，这样可以允许子元素重叠
         Box(modifier = Modifier.fillMaxSize()) {
                 // 计算主内容区域的宽度（屏幕宽度减去侧边栏宽度），轻微调整动画时间
@@ -121,6 +151,8 @@ fun TabletLayout(
                         modifier =
                                 Modifier.width(animatedSidebarWidth)
                                         .fillMaxHeight()
+                                        // 手势绑定在侧栏本身，避免主内容的横向手势被拦截。
+                                        .then(sidebarGestures)
                                         .waterGlass(
                                                 enabled = drawerAppearance.waterGlassEnabled,
                                                 shape = MaterialTheme.shapes.medium,
