@@ -66,10 +66,8 @@
     <string name="floating_processing">İşleniyor...</string>
     <string name="floating_hold_microphone_to_speak">Konuşmaya başlamak için aşağıdaki mikrofonu tutun</string>
     <string name="floating_thinking">Düşünüyorum...</string>
-    <string name="floating_cannot_get_input_service">Giriş yöntemi hizmeti alınamıyor</string>
     <string name="floating_close_floating_window">Kayan pencereyi kapat</string>
     <string name="floating_add_attachment">Dosya ekle</string>
-    <string name="floating_cannot_get_focus">Odak alınamıyor</string>
     <string name="floating_listening">Dinleniyor...</string>
     <string name="floating_hold_microphone">Mikrofon düğmesini basılı tutun</string>
     <string name="floating_start_recording_failed">Kayıt başlatılamadı</string>

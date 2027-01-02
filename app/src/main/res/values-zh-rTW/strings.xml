@@ -73,10 +73,8 @@
     <string name="floating_processing">處理中...</string>
     <string name="floating_hold_microphone_to_speak">長按下方麥克風開始說話</string>
     <string name="floating_thinking">思考中...</string>
-    <string name="floating_cannot_get_input_service">無法取得輸入法服務</string>
     <string name="floating_close_floating_window">關閉浮動視窗</string>
     <string name="floating_add_attachment">新增附件</string>
-    <string name="floating_cannot_get_focus">無法取得焦點</string>
     <string name="floating_listening">正在聆聽...</string>
     <string name="floating_hold_microphone">長按麥克風</string>
     <string name="floating_start_recording_failed">啟動錄音失敗</string>
