@@ -22,6 +22,8 @@ Tools.Chat
 
 这些方法都通过 ToolPkg 的异步工具桥接执行。宿主工具返回失败结果时，facade 返回的 Promise 会 rejected；成功结果只暴露结果数据对象，不包含宿主内部的 `ToolResult` 包装层。除特别说明外，空白字符串参数会在宿主侧被视为缺失参数。
 
+工作流中的 `extended_chat:chat_with_agent` 在后台运行。创建独立会话时传入 `setAsCurrentChat = false`，再将会话 ID 传给 `sendMessage`。整个过程不会打开浮窗，也不会切换主界面或已有浮窗的会话。`notify_reply` 控制应用在后台时的回复完成通知。
+
 ### `startService(options?)`
 
 ```ts
@@ -44,7 +46,7 @@ startService(options?: {
 createNew(group?: string, setAsCurrentChat?: boolean, characterCardId?: string): Promise<ChatCreationResultData>
 ```
 
-创建新的聊天会话。`group` 和 `characterCardId` 会转为字符串并忽略空白值；`setAsCurrentChat` 默认是 `true`，只接受 `true` 或 `false`。宿主等待新会话 ID 最多 5 秒；要求聊天服务已连接，并在请求切换当前会话时再等待最多 5 秒。
+创建新会话无需启动浮窗服务。`group` 和 `characterCardId` 会转为字符串并忽略空白值。`setAsCurrentChat` 默认是 `true`，只接受 `true` 或 `false`。宿主等待新会话 ID 最多 5 秒，请求切换当前会话时再等待最多 5 秒。
 
 角色卡可在高级选项中选择一个仓库书签作为默认工作区。新建该角色的会话时，宿主将仍然存在的书签绑定到仓库根目录。留空、书签已失效或使用角色群组时不绑定。切换角色和修改默认值不会改变已有会话的工作区。
 
@@ -95,7 +97,7 @@ agentStatus(chatId: string): Promise<AgentStatusResultData>
 
 查询会话输入处理状态。`state` 当前可能是 `idle`、`completed`、`processing`、`connecting`、`receiving`、`executing_tool`、`tool_progress`、`processing_tool_result`、`summarizing`、`executing_plan` 或 `error`。`idle` 和 `completed` 将 `isIdle` 设为 `true`；处理中状态将 `isProcessing` 设为 `true`，相关阶段消息放在 `message` 中。
 
-聊天不存在或浮窗服务未连接时调用失败；未提供状态时宿主按 `idle` 处理。
+查询状态无需启动浮窗服务。聊天不存在时调用失败，未提供状态时宿主按 `idle` 处理。
 
 ### `switchTo(chatId)`
 

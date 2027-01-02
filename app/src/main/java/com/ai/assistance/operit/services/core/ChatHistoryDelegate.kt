@@ -784,11 +784,14 @@ class ChatHistoryDelegate(
         group: String? = null,
         inheritGroupFromCurrent: Boolean = true,
         setAsCurrentChat: Boolean = true,
-        characterCardId: String? = null
+        characterCardId: String? = null,
+        onCreated: (String) -> Unit = {}
     ) {
         coroutineScope.launch {
-            val (inputTokens, outputTokens, windowSize) = getChatStatistics()
-            saveCurrentChat(inputTokens, outputTokens, windowSize) // 使用获取到的完整统计数据
+            if (setAsCurrentChat) {
+                val (inputTokens, outputTokens, windowSize) = getChatStatistics()
+                saveCurrentChat(inputTokens, outputTokens, windowSize)
+            }
 
             // 获取当前对话ID，以便继承分组
             val currentChatId = _currentChatId.value
@@ -853,6 +856,7 @@ class ChatHistoryDelegate(
                 }
             }
             
+            onCreated(newChat.id)
             if (setAsCurrentChat) {
                 if (selectionMode == ChatSelectionMode.FOLLOW_GLOBAL) {
                     // FOLLOW_GLOBAL 由 currentChatId 的 collector 负责驱动切换与加载。

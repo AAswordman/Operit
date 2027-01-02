@@ -457,12 +457,6 @@ const HistoryChat = (function () {
             }
         }
 
-        try {
-            await Tools.Chat.startService();
-        } catch {
-            // ignore service start errors to avoid blocking agent message
-        }
-
         let chatId = (params?.chat_id ?? '').toString().trim();
         if (!chatId) {
             const lang = (getLang() || '').toLowerCase();
@@ -482,7 +476,10 @@ const HistoryChat = (function () {
                 match: 'exact',
                 index: 0,
             });
-            const boundName = findResult?.chat?.characterCardName ?? null;
+            if (!findResult.chat || findResult.chat.id !== chatId) {
+                throw new Error(`Chat ID not found: ${chatId}`);
+            }
+            const boundName = findResult.chat.characterCardName;
             if (boundName && boundName !== characterCardName) {
                 throw new Error(`Chat ${chatId} 已绑定角色 ${boundName}，不能与 ${characterCardName} 共用会话`);
             }

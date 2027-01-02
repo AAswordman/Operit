@@ -56,7 +56,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -824,17 +823,7 @@ class StandardChatManagerTool(private val context: Context) {
                 )
             }
 
-            val connected = ensureServiceConnected()
-            val chatService = chatCore
-            if (!connected || chatService == null) {
-                return ToolResult(
-                    toolName = tool.name,
-                    success = false,
-                    result = AgentStatusResultData(chatId = chatId, state = "unknown"),
-                    error = "Chat service not connected"
-                )
-            }
-
+            val chatService = chatRuntimeHolder.getCore(ChatRuntimeSlot.FLOATING)
             val state = chatService.inputProcessingStateByChatId.value[chatId] ?: InputProcessingState.Idle
             var stateKey = "idle"
             var message: String? = null
@@ -962,15 +951,14 @@ class StandardChatManagerTool(private val context: Context) {
 
             val targetIndex = index ?: 0
             val chatHistoryManager = ChatHistoryManager.getInstance(appContext)
-            val chatHistories = chatHistoryManager.chatHistoriesFlow.first()
             val currentChatId = chatHistoryManager.currentChatIdFlow.first()
             val messageCounts = chatHistoryManager.getMessageCountsByChatId()
 
-            val idMatches = chatHistories.filter { chat -> chat.id == query }
-            val matched = if (idMatches.isNotEmpty()) {
-                idMatches
+            val byId = chatHistoryManager.getChatHistorySnapshot(query)
+            val matched = if (byId != null) {
+                listOf(byId)
             } else {
-                chatHistories.filter { chat -> isMatchTitle(chat.title, query, matchMode) }
+                chatHistoryManager.getChatHistoriesSnapshot().filter { isMatchTitle(it.title, query, matchMode) }
             }
             if (matched.isEmpty()) {
                 return ToolResult(
@@ -1448,25 +1436,6 @@ class StandardChatManagerTool(private val context: Context) {
      */
     suspend fun createNewChat(tool: AITool): ToolResult {
         return try {
-            if (!ensureServiceConnected()) {
-                return ToolResult(
-                    toolName = tool.name,
-                    success = false,
-                    result = ChatCreationResultData(chatId = ""),
-                    error = "Service not connected"
-                )
-            }
-
-            val core = chatCore ?: return ToolResult(
-                toolName = tool.name,
-                success = false,
-                result = ChatCreationResultData(chatId = ""),
-                error = "ChatServiceCore not initialized"
-            )
-
-            // 获取创建前的 chat list
-            val previousChatIds = core.chatHistories.value.map { it.id }.toSet()
-
             val group = tool.parameters.find { it.name == "group" }?.value?.trim()
             val effectiveGroup = group?.takeIf { it.isNotBlank() }
 
@@ -1502,64 +1471,42 @@ class StandardChatManagerTool(private val context: Context) {
                 }
             }
             
-            // 创建新对话（不切换当前对话）
+            // 直接接收本次插入的 ID。冷启动加载历史或并发新建时，列表差集无法识别目标。
+            val core = chatRuntimeHolder.getCore(ChatRuntimeSlot.FLOATING)
+            val createdId = CompletableDeferred<String>()
             core.createNewChat(
                 group = effectiveGroup,
                 setAsCurrentChat = setAsCurrentChat,
-                characterCardId = characterCardId
+                characterCardId = characterCardId,
+                onCreated = { createdId.complete(it) }
             )
-
-            val newChatId = try {
-                withTimeout(5000L) {
-                    var newId: String? = null
-                    while (newId == null) {
-                        val newChat = core.chatHistories.value.firstOrNull { it.id !in previousChatIds }
-                        newId = newChat?.id
-                        if (newId == null) {
-                            delay(50)
-                        }
-                    }
-                    newId
-                }
-            } catch (_: TimeoutCancellationException) {
-                null
-            }
-
-            if (newChatId != null) {
-                if (setAsCurrentChat) {
-                    val switched = try {
-                        withTimeout(5000L) {
-                            while (core.currentChatId.value != newChatId) {
-                                delay(50)
-                            }
-                            true
-                        }
-                    } catch (_: TimeoutCancellationException) {
-                        false
-                    }
-                    if (!switched) {
-                        return ToolResult(
-                            toolName = tool.name,
-                            success = false,
-                            result = ChatCreationResultData(chatId = newChatId),
-                            error = "Chat created but current chat switch did not complete in time"
-                        )
-                    }
-                }
-
-                ToolResult(
-                    toolName = tool.name,
-                    success = true,
-                    result = ChatCreationResultData(chatId = newChatId)
-                )
-            } else {
-                ToolResult(
+            val newChatId = withTimeoutOrNull(5000L) { createdId.await() }
+                ?: return ToolResult(
                     toolName = tool.name,
                     success = false,
                     result = ChatCreationResultData(chatId = ""),
                     error = "Failed to create chat, unable to get new chat ID"
                 )
+
+            if (setAsCurrentChat) {
+                val switched = withTimeoutOrNull(5000L) {
+                    core.currentChatId.first { it == newChatId }
+                }
+                if (switched == null) {
+                    return ToolResult(
+                        toolName = tool.name,
+                        success = false,
+                        result = ChatCreationResultData(chatId = newChatId),
+                        error = "Chat created but current chat switch did not complete in time"
+                    )
+                }
             }
+
+            ToolResult(
+                toolName = tool.name,
+                success = true,
+                result = ChatCreationResultData(chatId = newChatId)
+            )
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to create new chat", e)
             ToolResult(
@@ -1949,18 +1896,30 @@ class StandardChatManagerTool(private val context: Context) {
 
             try {
                 // 可选的 chat_id 参数
-                val targetChatId = tool.parameters.find { it.name == "chat_id" }?.value?.trim()
-                val hasTargetChat = !targetChatId.isNullOrBlank()
+                val targetChatId = tool.parameters.find { it.name == "chat_id" }?.value?.trim()?.ifBlank { null }
 
-                if (hasTargetChat) {
-                    val chatExists = core.chatHistories.value.any { it.id == targetChatId }
-                    if (!chatExists) {
+                if (targetChatId != null) {
+                    if (!ChatHistoryManager.getInstance(appContext).chatExists(targetChatId)) {
                         return MessageSendStreamStartResult.Failed(
                             ToolResult(
                                 toolName = tool.name,
                                 success = false,
-                                result = MessageSendResultData(chatId = targetChatId!!, message = message),
+                                result = MessageSendResultData(chatId = targetChatId, message = message),
                                 error = "Specified chat does not exist: $targetChatId"
+                            )
+                        )
+                    }
+                    // 定向发送从运行时读取角色和工作区，等目标元数据就绪，不切换当前会话。
+                    val loaded = withTimeoutOrNull(remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)) {
+                        core.chatHistories.first { chats -> chats.any { it.id == targetChatId } }
+                    }
+                    if (loaded == null) {
+                        return MessageSendStreamStartResult.Failed(
+                            ToolResult(
+                                toolName = tool.name,
+                                success = false,
+                                result = MessageSendResultData(chatId = targetChatId, message = message),
+                                error = "Timed out loading chat: $targetChatId"
                             )
                         )
                     }
@@ -1987,12 +1946,12 @@ class StandardChatManagerTool(private val context: Context) {
                     }
                 }
 
-                if (hasTargetChat) {
+                if (targetChatId != null) {
                     // 后台发送到指定对话，不切换 UI
                     core.sendUserMessage(
                         promptFunctionType = PromptFunctionType.CHAT,
                         roleCardIdOverride = roleCardId,
-                        chatIdOverride = preflightChatId,
+                        chatIdOverride = targetChatId,
                         messageTextOverride = message,
                         proxySenderNameOverride = proxySenderName,
                         turnOptions = turnOptions
@@ -2008,7 +1967,7 @@ class StandardChatManagerTool(private val context: Context) {
                     )
                 }
 
-                val resolvedChatId = if (hasTargetChat) {
+                val resolvedChatId = if (targetChatId != null) {
                     preflightChatId
                 } else {
                     withTimeoutOrNull(remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)) {

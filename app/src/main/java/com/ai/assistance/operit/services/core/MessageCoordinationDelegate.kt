@@ -540,8 +540,9 @@ class MessageCoordinationDelegate(
         }
         val isBackgroundSend =
             !chatIdOverride.isNullOrBlank() && chatIdOverride != chatHistoryDelegate.currentChatId.value
-        // 自动续聊由总结消息中的续接指令驱动，不能消费用户尚未提交的编辑器状态。
-        val shouldReadComposerState = !isBackgroundSend && !isAutoContinuation
+        // 即使定向消息恰好发往当前对话，也不能带走用户尚未发送的附件和引用。
+        val isTargetedSend = !chatIdOverride.isNullOrBlank() && messageTextOverride != null && !isGroupOrchestrationTurn
+        val shouldReadComposerState = !isBackgroundSend && !isAutoContinuation && !isTargetedSend
         val effectiveMessageTextOverride = if (isAutoContinuation) "" else messageTextOverride
         // 获取当前聊天ID和工作区路径
         val chatId = chatIdOverride ?: chatHistoryDelegate.currentChatId.value
@@ -751,7 +752,7 @@ class MessageCoordinationDelegate(
         )
 
         // 只有在非续写（即用户主动发送）时才清空附件和UI状态
-        if (!isBackgroundSend && !isContinuation) {
+        if (!isBackgroundSend && !isContinuation && !isTargetedSend) {
             if (currentAttachments.isNotEmpty()) {
                 attachmentDelegate.clearAttachments()
             }

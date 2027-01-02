@@ -510,6 +510,9 @@ class ChatHistoryManager private constructor(private val context: Context) {
             emptyList()
         )
 
+    // 后台工具首次查询时，惰性 StateFlow 的初始空列表不代表数据库为空。
+    suspend fun getChatHistoriesSnapshot(): List<ChatHistory> = _chatHistoriesFlow.first()
+
     /** Reads persisted metadata for a specific chat without subscribing to the UI cache. */
     suspend fun getChatHistorySnapshot(chatId: String): ChatHistory? =
         withContext(Dispatchers.IO) {
