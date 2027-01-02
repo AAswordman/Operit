@@ -612,8 +612,8 @@
     {
       name: "debug_install_toolpkg"
       description: {
-        zh: '''根据 Android 侧的 ToolPkg 目录、manifest 或现成 `.toolpkg`，直接打包/烧录到外部 packages 目录，并触发 ToolPkg 安装与刷新链路。'''
-        en: '''Package or install an Android-side ToolPkg folder, manifest, or existing `.toolpkg` into the external packages directory and trigger the ToolPkg install/refresh flow.'''
+        zh: '''根据 Android 侧的 ToolPkg 目录、manifest 或现成 `.toolpkg`，直接打包/烧录到外部 packages 目录，并触发 ToolPkg 安装与刷新链路。从目录打包时跳过 `.backup`、`backup`、`.operit`、`.git` 和 `__pycache__` 目录。'''
+        en: '''Package or install an Android-side ToolPkg folder, manifest, or existing `.toolpkg` into the external packages directory and trigger the ToolPkg install/refresh flow. Folder packaging skips `.backup`, `backup`, `.operit`, `.git` and `__pycache__` directories.'''
       }
       parameters: [
         {
@@ -2486,7 +2486,7 @@ description: one-line summary of what this skill does
     const TOOLPKG_ID_PATTERN = /^\s*["']?toolpkg_id["']?\s*:\s*["']([^"']+)["']/m;
     const TOOLPKG_MAIN_PATTERN = /^\s*["']?main["']?\s*:\s*["']([^"']+)["']/m;
     const TOOLPKG_SUBPACKAGE_ID_PATTERN = /^\s*["']?id["']?\s*:\s*["']([^"']+)["']/gm;
-    const TOOLPKG_SKIP_DIR_NAMES = new Set([".git", "__pycache__"]);
+    const TOOLPKG_SKIP_DIR_NAMES = new Set([".git", "__pycache__", ".backup", "backup", ".operit"]);
     const TOOLPKG_SKIP_FILE_NAMES = new Set([".DS_Store", "Thumbs.db"]);
     function collect_related_package_load_errors(payload, packageName, ...relatedPaths) {
         const normalizedPackageName = normalize_package_key(packageName);
@@ -2772,13 +2772,13 @@ description: one-line summary of what this skill does
         };
     }
     async function find_toolpkg_manifest_in_folder(folderPath) {
-        const manifestJson = path_join(folderPath, "manifest.json");
-        if (await android_path_exists(manifestJson)) {
-            return manifestJson;
-        }
         const manifestHjson = path_join(folderPath, "manifest.hjson");
         if (await android_path_exists(manifestHjson)) {
             return manifestHjson;
+        }
+        const manifestJson = path_join(folderPath, "manifest.json");
+        if (await android_path_exists(manifestJson)) {
+            return manifestJson;
         }
         throw new Error(`Missing manifest.json or manifest.hjson in folder: ${folderPath}`);
     }
@@ -2833,18 +2833,46 @@ description: one-line summary of what this skill does
             temporaryPaths
         };
     }
-    async function build_toolpkg_archive_from_folder(source) {
+    async function copy_toolpkg_sources_filtered(sourceDir, targetDir, buildDirName) {
+        await ensure_android_directory(targetDir);
+        const listing = await Tools.Files.list(sourceDir, "android");
+        for (const entry of listing.entries) {
+            const entryName = entry.name.trim();
+            if (!entryName || entryName === "." || entryName === ".." || /[\\/]/.test(entryName)) {
+                continue;
+            }
+            const sourceEntryPath = path_join(sourceDir, entryName);
+            const targetEntryPath = path_join(targetDir, entryName);
+            if (entry.isDirectory) {
+                if (TOOLPKG_SKIP_DIR_NAMES.has(entryName) || entryName === buildDirName) {
+                    continue;
+                }
+                await copy_toolpkg_sources_filtered(sourceEntryPath, targetEntryPath, buildDirName);
+            } else if (!TOOLPKG_SKIP_FILE_NAMES.has(entryName)) {
+                await Tools.Files.copy(sourceEntryPath, targetEntryPath, false, "android", "android");
+            }
+        }
+    }
+    async function build_toolpkg_archive_from_folder(source, cleanupPaths) {
         const tempBuildDir = path_join(OPERIT_CLEAN_ON_EXIT_DIR, `operit_editor_toolpkg_build_${safe_debug_file_stem(source.packageId, "toolpkg")}_${Date.now()}`);
         await ensure_android_directory(tempBuildDir);
+        cleanupPaths.push(tempBuildDir);
         const archivePath = path_join(tempBuildDir, `${safe_debug_file_stem(source.packageId, "toolpkg")}.toolpkg`);
-        await Tools.Files.zip(source.folderPath, archivePath, "android", false);
+        // 工作区绑定对话后会生成 .backup/（含聊天记录与快照），且在工作区文件树中不可见。
+        // 直接 zip 整个目录会把它打进 toolpkg，因此先按排除名单拷贝出一份干净的打包源。
+        const stageDir = path_join(tempBuildDir, "stage");
+        await copy_toolpkg_sources_filtered(source.folderPath, stageDir, path_basename(tempBuildDir));
+        if (!(await android_path_exists(path_join(stageDir, path_basename(source.manifestPath))))) {
+            throw new Error(`Root manifest is missing after filtering source folder: ${source.folderPath}`);
+        }
+        if (!(await android_path_exists(path_join(stageDir, source.mainEntry)))) {
+            throw new Error(`Missing manifest.main after filtering source folder: ${source.mainEntry}`);
+        }
+        await Tools.Files.zip(stageDir, archivePath, "android", false);
         if (!(await android_path_exists(archivePath))) {
             throw new Error(`Failed to create ToolPkg archive: ${archivePath}`);
         }
-        return {
-            archivePath,
-            temporaryPaths: [tempBuildDir]
-        };
+        return archivePath;
     }
     function parse_requested_package_ids(raw) {
         const input = String(raw ?? "").trim();
@@ -3015,9 +3043,7 @@ description: one-line summary of what this skill does
             let archivePath = resolvedSource.archivePath ?? "";
             if (resolvedSource.sourceKind === "folder") {
                 logStep("Source is a folder; building temporary .toolpkg archive.");
-                const builtArchive = await build_toolpkg_archive_from_folder(resolvedSource);
-                archivePath = builtArchive.archivePath;
-                cleanupPaths.push(...builtArchive.temporaryPaths);
+                archivePath = await build_toolpkg_archive_from_folder(resolvedSource, cleanupPaths);
                 logStep(`Built archive -> ${archivePath}`);
             }
             await ensure_android_directory(SANDBOX_EXTERNAL_PACKAGES_DIR);

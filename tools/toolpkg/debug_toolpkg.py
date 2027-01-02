@@ -19,7 +19,7 @@ DEBUG_APP_PACKAGE = "com.ai.assistance.operit.debug"
 RELEASE_APP_PACKAGE = "com.ai.assistance.operit"
 SUPPORTED_APP_PACKAGES = (DEBUG_APP_PACKAGE, RELEASE_APP_PACKAGE)
 APP_PACKAGE_ENV = "OPERIT_APP_PACKAGE"
-MANIFEST_FILENAMES = ("manifest.json", "manifest.hjson")
+MANIFEST_FILENAMES = ("manifest.hjson", "manifest.json")
 DEFAULT_LOG_WAIT_SECONDS = 6
 LOGCAT_TAGS = (
     "ToolPkgDebugInstallReceiver:*",
@@ -115,17 +115,32 @@ def load_manifest_from_folder(folder: Path) -> tuple[Path, str, str]:
 
 def load_manifest_from_archive(archive_path: Path) -> tuple[str, str]:
     with zipfile.ZipFile(archive_path, "r") as archive:
-        names = archive.namelist()
-        manifest_name = next(
-            (name for name in names if Path(name).name in MANIFEST_FILENAMES),
-            None,
+        names = {
+            name.replace("\\", "/").strip().lstrip("/"): name
+            for name in archive.namelist()
+            if ".." not in name
+        }
+        # Match ToolPkgArchiveParser even when a nested manifest precedes the root.
+        manifest_name = min(
+            (name for name in names if name.rsplit("/", 1)[-1].lower() in MANIFEST_FILENAMES),
+            key=lambda name: (
+                "/" in name,
+                not name.lower().endswith(".hjson"),
+                name.count("/"),
+                name.lower(),
+                name,
+            ),
+            default=None,
         )
         if manifest_name is None:
             raise ToolPkgDebugError(
                 f"Archive does not contain manifest.json or manifest.hjson: {archive_path}"
             )
-        text = archive.read(manifest_name).decode("utf-8")
+        text = archive.read(names[manifest_name]).decode("utf-8")
         package_id, main_entry = parse_manifest_text(text, archive_path / manifest_name)
+        manifest_dir = manifest_name.rpartition("/")[0]
+        if manifest_dir:
+            main_entry = f"{manifest_dir}/{main_entry}"
         if main_entry not in names:
             raise ToolPkgDebugError(
                 f"manifest.main entry is missing in archive: {archive_path} -> {main_entry}"
@@ -171,16 +186,13 @@ def resolve_source(raw_path: str) -> ToolPkgSource:
 
 def iter_folder_files(source_dir: Path) -> list[Path]:
     files: list[Path] = []
-    for candidate in sorted(source_dir.rglob("*")):
-        if not candidate.is_file():
-            continue
-        relative_parts = candidate.relative_to(source_dir).parts
-        if any(part in SKIP_DIR_NAMES for part in relative_parts[:-1]):
-            continue
-        if candidate.name in SKIP_FILE_NAMES:
-            continue
-        files.append(candidate)
-    return files
+    for root, dirs, names in os.walk(source_dir):
+        dirs[:] = [name for name in dirs if name not in SKIP_DIR_NAMES]
+        for name in names:
+            candidate = Path(root) / name
+            if name not in SKIP_FILE_NAMES and candidate.is_file():
+                files.append(candidate)
+    return sorted(files)
 
 
 def safe_remote_file_name(package_id: str) -> str:
@@ -191,12 +203,15 @@ def safe_remote_file_name(package_id: str) -> str:
 
 
 def build_temp_archive(source: ToolPkgSource) -> Path:
+    files = iter_folder_files(source.source_path)
+    if source.source_path / source.main_entry not in files:
+        raise ToolPkgDebugError(f"Missing manifest.main after filtering: {source.main_entry}")
     archive_name = safe_remote_file_name(source.package_id)
     temp_dir = tempfile.mkdtemp(prefix="operit-toolpkg-debug-")
     archive_path = Path(temp_dir) / archive_name
 
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for file_path in iter_folder_files(source.source_path):
+        for file_path in files:
             archive.write(file_path, file_path.relative_to(source.source_path).as_posix())
 
     return archive_path

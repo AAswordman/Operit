@@ -149,17 +149,8 @@ object ToolPkgArtifactMinifier {
                 } else {
                     emptySet()
                 }
-            if (minify) {
-                // 剪枝以 manifest 所在目录为根。若这里选错了 manifest（例如包内混入嵌套 manifest），
-                // 真正的入口会被判为不可达并整包丢弃，产出"能装但内容为空壳"的包，因此必须显式校验。
-                require(manifestEntryName in reachableEntryNames) {
-                    "Minified toolpkg lost its manifest entry: $manifestEntryName"
-                }
-                val missingExecutables = executableEntryNames.filterNot { it in reachableEntryNames }
-                require(missingExecutables.isEmpty()) {
-                    "Minified toolpkg lost executable entries: ${missingExecutables.joinToString()}"
-                }
-            }
+            // Reachability includes every declared entry, even if the archive lacks its file.
+            val missingEntries = executableEntryNames.toMutableSet().apply { add(manifestEntryName) }
             ZipOutputStream(outputBytes).use { zipOutput ->
                 archiveEntries.forEach { entry ->
                     val normalizedName = ToolPkgArchiveParser.normalizeZipEntryPath(entry.name)
@@ -214,8 +205,14 @@ object ToolPkgArtifactMinifier {
                                 else -> originalBytes
                             }
                         zipOutput.write(outputEntryBytes)
+                        if (normalizedName != null) missingEntries.remove(normalizedName)
                     }
                     zipOutput.closeEntry()
+                }
+            }
+            if (minify) {
+                require(missingEntries.isEmpty()) {
+                    "Minified toolpkg lost required entries: ${missingEntries.joinToString()}"
                 }
             }
         }
