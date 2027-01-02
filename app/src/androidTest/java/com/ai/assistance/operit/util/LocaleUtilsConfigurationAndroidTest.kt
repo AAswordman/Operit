@@ -43,6 +43,22 @@ class LocaleUtilsConfigurationAndroidTest {
         )
     }
 
+    @Test fun chineseLocales_respectScriptBeforeRegion() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        fun settingsLabel(tag: String): String {
+            val locale = LocaleUtils.getLocaleForLanguageCode(tag)
+            val config = LocaleUtils.createLocaleOverrideConfiguration(locale)
+            return context.createConfigurationContext(config).getString(R.string.nav_settings)
+        }
+
+        for (tag in listOf("zh-TW", "zh-Hant", "zh-Hant-CN", "zh-HK", "zh-MO")) {
+            assertEquals(tag, "設定", settingsLabel(tag))
+        }
+        for (tag in listOf("zh", "zh-CN", "zh-SG", "zh-Hans-HK")) {
+            assertEquals(tag, "设置", settingsLabel(tag))
+        }
+    }
+
     @Test fun japaneseOverride_usesEnglishAfterJapanese() {
         val override = LocaleUtils.createLocaleOverrideConfiguration(Locale.JAPANESE)
 

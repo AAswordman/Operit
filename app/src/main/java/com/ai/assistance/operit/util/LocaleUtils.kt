@@ -19,6 +19,7 @@ object LocaleUtils {
     object LanguageCodes {
         const val AUTO = "system"
         const val CHINESE = "zh"
+        const val TRADITIONAL_CHINESE = "zh-TW"
         const val ENGLISH = "en"
         const val JAPANESE = "ja"
         const val KOREAN = "ko"
@@ -43,7 +44,8 @@ object LocaleUtils {
     private val supportedLanguages =
             listOf(
                     Language(LanguageCodes.AUTO, "Follow system", "跟随系统"),
-                    Language(LanguageCodes.CHINESE, "Chinese", "中文"),
+                    Language(LanguageCodes.CHINESE, "Chinese (Simplified)", "简体中文"),
+                    Language(LanguageCodes.TRADITIONAL_CHINESE, "Chinese (Traditional)", "繁體中文"),
                     Language(LanguageCodes.ENGLISH, "English", "English"),
                     Language(LanguageCodes.JAPANESE, "Japanese", "日本語"),
                     Language(LanguageCodes.KOREAN, "Korean", "한국어"),
@@ -276,6 +278,13 @@ object LocaleUtils {
                         .takeIf { it.language.isNotBlank() }
                         ?: return normalizedCode
         val language = locale.language.lowercase(Locale.ROOT)
+
+        // An explicit script takes precedence over the region (e.g. zh-Hans-HK).
+        if (language == LanguageCodes.CHINESE &&
+                (locale.script == "Hant" ||
+                        (locale.script.isEmpty() && locale.country in setOf("TW", "HK", "MO")))) {
+            return LanguageCodes.TRADITIONAL_CHINESE
+        }
 
         val languageOnlyMatch =
                 supportedLanguageCodes.firstOrNull { it.equals(language, ignoreCase = true) }
