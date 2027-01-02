@@ -74,6 +74,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.skill.SkillPackage
+import com.ai.assistance.operit.core.tools.skill.listSkillContents
 import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
 import com.ai.assistance.operit.data.skill.SkillRepository
 import com.ai.assistance.operit.ui.common.displays.MarkdownTextComposable
@@ -829,12 +830,6 @@ private fun buildSkillDetailDialogData(
     var folderCount = 0
     val previewLimit = 18
 
-    fun sortedChildren(parent: File): List<File> {
-        return parent.listFiles()
-            ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-            ?: emptyList()
-    }
-
     fun addPreviewLine(depth: Int, label: String) {
         if (previewLines.size < previewLimit) {
             previewLines += "${"  ".repeat(depth)}$label"
@@ -845,7 +840,7 @@ private fun buildSkillDetailDialogData(
         if (node.isDirectory) {
             folderCount += 1
             addPreviewLine(depth, "${node.name}/")
-            sortedChildren(node).forEach { child ->
+            skill.listSkillContents(node).forEach { child ->
                 walk(child, depth + 1)
             }
         } else {
@@ -854,7 +849,7 @@ private fun buildSkillDetailDialogData(
         }
     }
 
-    sortedChildren(skill.directory).forEach { child ->
+    skill.listSkillContents(skill.directory).forEach { child ->
         walk(child, depth = 0)
     }
 
@@ -993,7 +988,7 @@ private fun SkillDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDelete) {
+            TextButton(onClick = onDelete, enabled = skill.nestedSkillDirectories.isEmpty()) {
                 Text(text = stringResource(R.string.skillmgr_delete))
             }
         },

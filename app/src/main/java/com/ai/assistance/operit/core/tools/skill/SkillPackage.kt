@@ -7,4 +7,6 @@ data class SkillPackage(
     val description: String,
     val directory: File,
     val skillFile: File
-)
+) {
+    internal val nestedSkillDirectories = mutableSetOf<File>()
+}

@@ -94,7 +94,8 @@
 3) 添加方式（按这个做）：
 - 先从可信来源下载 Skill（zip 或仓库源码均可）
 - 把下载内容解压后，直接放到 /sdcard/Download/Operit/skills/
-- 最终目录结构必须是 /sdcard/Download/Operit/skills/<skill_name>/，且该目录内有 SKILL.md
+- 刷新后，Operit 会在 skills/ 下扫描最多三层目录，例如 skills/<技能>/ 或 skills/<合集>/<分类>/<技能>/。同名时使用层级较浅的技能。
+- 每个技能的文件列表只展示自己的内容。删除合集入口前，先移走其中的子技能。
 4) 元数据解析：
 - 优先读取 frontmatter 中的 name/description
 - 若缺失，回退读取文件前40行里的 name:/description:
@@ -354,7 +355,8 @@
 3) How to add a skill (use this workflow):
 - Download the skill from a trusted source (zip or repository source code).
 - Extract it, then place the folder directly under /sdcard/Download/Operit/skills/
-- Final structure must be /sdcard/Download/Operit/skills/<skill_name>/ and that folder must contain SKILL.md
+- Refresh to scan up to three levels below skills/, such as skills/<skill>/ or skills/<collection>/<category>/<skill>/. The shallower skill wins a name conflict.
+- Each skill lists its own files. Move nested skills out before deleting a collection entry.
 4) Metadata parsing:
 - Prefer frontmatter name/description
 - Fallback to name:/description: in the first 40 lines

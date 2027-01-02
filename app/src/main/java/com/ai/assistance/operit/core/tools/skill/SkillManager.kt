@@ -8,6 +8,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.zip.ZipInputStream
+import kotlin.io.path.ExperimentalPathApi
+import kotlin.io.path.deleteRecursively
 
 class SkillManager private constructor(private val context: Context) {
 
@@ -58,46 +60,45 @@ class SkillManager private constructor(private val context: Context) {
             return
         }
 
-        val children = skillsDir.listFiles() ?: emptyArray()
-        for (child in children) {
-            if (!child.isDirectory) continue
+        val skillFiles = discoverSkillFiles(skillsDir) { root ->
+            skillLoadErrors[root.name] = context.getString(
+                R.string.skill_error_missing_skill_md,
+                root.absolutePath
+            )
+        }
+        val loadedByDirectory = mutableMapOf<File, SkillPackage>()
+        for ((child, skillFile) in skillFiles) {
+            // Mark the boundary even if the child has duplicate or unreadable metadata.
+            val parentSkill = generateSequence(child.parentFile) { it.parentFile }
+                .takeWhile { it != skillsDir }
+                .firstNotNullOfOrNull { loadedByDirectory[it] }
+            parentSkill?.nestedSkillDirectories?.add(child)
 
-            val skillFile = File(child, "SKILL.md").let { primary ->
-                if (primary.exists()) primary else File(child, "skill.md")
-            }
-
-            if (!skillFile.exists() || !skillFile.isFile) {
-                skillLoadErrors[child.name] = context.getString(
-                    R.string.skill_error_missing_skill_md,
-                    child.absolutePath
-                )
-                continue
-            }
-
+            val relativePath = child.relativeTo(skillsDir).path
             try {
                 val (name, description) = parseSkillMetadata(skillFile)
                 val skillName = name.ifBlank { child.name }
-                val skillDesc = description.ifBlank { "" }
-
-                if (availableSkills.containsKey(skillName)) {
-                    val existingDirName = availableSkills[skillName]?.directory?.name ?: skillName
-                    skillLoadErrors[child.name] = context.getString(
+                val existing = availableSkills[skillName]
+                if (existing != null) {
+                    skillLoadErrors[relativePath] = context.getString(
                         R.string.skill_error_duplicate_scanned_name,
                         skillName,
-                        existingDirName
+                        existing.directory.relativeTo(skillsDir).path
                     )
                     continue
                 }
 
-                availableSkills[skillName] = SkillPackage(
+                val skill = SkillPackage(
                     name = skillName,
-                    description = skillDesc,
+                    description = description.ifBlank { "" },
                     directory = child,
                     skillFile = skillFile
                 )
+                loadedByDirectory[child] = skill
+                availableSkills[skillName] = skill
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Error loading skill from ${skillFile.absolutePath}", e)
-                skillLoadErrors[child.name] = context.getString(
+                skillLoadErrors[relativePath] = context.getString(
                     R.string.skill_error_scan_failed,
                     e.message ?: e.javaClass.simpleName
                 )
@@ -180,15 +181,16 @@ class SkillManager private constructor(private val context: Context) {
         }
     }
 
+    @OptIn(ExperimentalPathApi::class)
     fun deleteSkill(skillName: String): Boolean {
         refreshAvailableSkills()
         val skill = availableSkills[skillName] ?: return false
+        if (skill.nestedSkillDirectories.isNotEmpty()) return false
         return try {
-            val ok = skill.directory.deleteRecursively()
-            if (ok) {
-                availableSkills.remove(skillName)
-            }
-            ok
+            // Path deletion does not follow symbolic links out of the skill directory.
+            skill.directory.toPath().deleteRecursively()
+            availableSkills.remove(skillName)
+            true
         } catch (e: Exception) {
             AppLogger.e(TAG, "Failed to delete skill $skillName", e)
             false
@@ -216,7 +218,7 @@ class SkillManager private constructor(private val context: Context) {
         sb.appendLine("SKILL.md path: ${skill.skillFile.absolutePath}")
         sb.appendLine("Skill directory: ${skill.directory.absolutePath}")
         sb.appendLine("Directory structure:")
-        sb.appendLine(buildDirectoryTreeText(skill.directory))
+        sb.appendLine(buildDirectoryTreeText(skill))
         sb.appendLine()
         sb.appendLine("SKILL.md:")
         sb.appendLine(content)
@@ -224,15 +226,11 @@ class SkillManager private constructor(private val context: Context) {
         return sb.toString()
     }
 
-    private fun buildDirectoryTreeText(rootDir: File): String {
+    private fun buildDirectoryTreeText(skill: SkillPackage): String {
         val sb = StringBuilder()
 
         fun walk(dir: File, indent: String) {
-            val children = dir.listFiles()
-                ?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() }))
-                ?: emptyList()
-
-            for (child in children) {
+            for (child in skill.listSkillContents(dir)) {
                 sb.append(indent)
                 sb.append("- ")
                 sb.append(child.name)
@@ -245,7 +243,7 @@ class SkillManager private constructor(private val context: Context) {
             }
         }
 
-        walk(rootDir, indent = "")
+        walk(skill.directory, indent = "")
 
         if (sb.length == 0) return "(empty directory)"
         return sb.toString().trimEnd()
