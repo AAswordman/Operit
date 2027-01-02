@@ -26,52 +26,32 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.ai.assistance.operit.ui.common.NavItem
-import com.ai.assistance.operit.ui.main.NavigationTransitionSource
-import com.ai.assistance.operit.ui.main.TopBarTitleContent
 import com.ai.assistance.operit.ui.main.navigation.NavigationEntrySpec
-import com.ai.assistance.operit.ui.main.navigation.RouteEntry
-import com.ai.assistance.operit.ui.main.components.AppContent
 import com.ai.assistance.operit.ui.main.components.CollapsedDrawerContent
 import com.ai.assistance.operit.ui.main.components.DrawerContent
 import com.ai.assistance.operit.ui.main.components.rememberNavigationDrawerAppearance
 import com.ai.assistance.operit.ui.main.screens.Screen
 import com.ai.assistance.operit.ui.theme.waterGlass
 import kotlinx.coroutines.CoroutineScope
-import androidx.compose.foundation.layout.RowScope
 
 /** Layout for tablet devices with a permanent side navigation drawer */
 @Composable
 fun TabletLayout(
-        currentRouteEntry: RouteEntry,
-        currentScreen: Screen,
         selectedItem: NavItem?,
         isTabletSidebarExpanded: Boolean,
-        isLoading: Boolean,
         navItems: List<NavItem>,
         pluginSidebarEntries: List<NavigationEntrySpec>,
         selectedRouteId: String,
         isNetworkAvailable: Boolean,
         networkType: String,
-        navController: androidx.navigation.NavController,
         scope: CoroutineScope,
         drawerState: androidx.compose.material3.DrawerState,
-        showFpsCounter: Boolean,
-        enableNavigationAnimation: Boolean,
-        navigationTransitionSource: NavigationTransitionSource,
         tabletSidebarWidth: androidx.compose.ui.unit.Dp,
         collapsedTabletSidebarWidth: androidx.compose.ui.unit.Dp,
-        onScreenChange: (Screen) -> Unit,
         onDrawerItemSelected: (Screen) -> Unit,
         onNavigationEntrySelected: (NavigationEntrySpec) -> Unit,
         onToggleSidebar: () -> Unit,
-        navigateToTokenConfig: () -> Unit,
-        canGoBack: Boolean,
-        onGoBack: () -> Unit,
-        isNavigatingBack: Boolean = false,
-        topBarActions: @Composable RowScope.() -> Unit = {},
-        topBarTitleContent: TopBarTitleContent? = null,
-        /** 当前导航栈中仍存活的路由 screenKey（路由级 ViewModelStore 清理依据）。 */
-        aliveScreenKeys: Set<String>
+        content: @Composable () -> Unit
 ) {
         val drawerAppearance = rememberNavigationDrawerAppearance()
         val sidebarWidthAnimationDurationMillis = 280
@@ -209,33 +189,7 @@ fun TabletLayout(
                                         .offset(x = animatedSidebarWidth)
                                         .zIndex(1f)
                 ) {
-                        AppContent(
-                                currentRouteEntry = currentRouteEntry,
-                                currentScreen = currentScreen,
-                                selectedItem = selectedItem,
-                                useTabletLayout = true,
-                                isTabletSidebarExpanded = isTabletSidebarExpanded,
-                                isLoading = isLoading,
-                                navController = navController,
-                                scope = scope,
-                                drawerState = drawerState,
-                                showFpsCounter = showFpsCounter,
-                                enableNavigationAnimation = enableNavigationAnimation,
-                                navigationTransitionSource = navigationTransitionSource,
-                                onScreenChange = onScreenChange,
-                                onToggleSidebar = onToggleSidebar,
-                                navigateToTokenConfig = navigateToTokenConfig,
-                                onGestureConsumed = { consumed ->
-                                        // 当聊天页面的手势被消费时，这里不需要特别处理
-                                        // 因为平板模式不像手机模式那样有侧滑抽屉
-                                },
-                                canGoBack = canGoBack,
-                                onGoBack = onGoBack,
-                                isNavigatingBack = isNavigatingBack,
-                                actions = topBarActions,
-                                titleContent = topBarTitleContent,
-                                aliveScreenKeys = aliveScreenKeys
-                        )
+                        content()
                 }
         }
 }

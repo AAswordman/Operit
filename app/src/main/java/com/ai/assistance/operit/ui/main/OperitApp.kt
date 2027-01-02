@@ -10,9 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -34,6 +36,7 @@ import com.ai.assistance.operit.data.preferences.RemoteAnnouncementPreferences
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.ui.features.announcement.RemoteAnnouncementDialog
+import com.ai.assistance.operit.ui.main.components.AppContent
 import com.ai.assistance.operit.ui.main.layout.PhoneLayout
 import com.ai.assistance.operit.ui.main.layout.TabletLayout
 import com.ai.assistance.operit.ui.main.navigation.AppNavigationModel
@@ -559,74 +562,73 @@ fun OperitApp(
                 topBarTitleContent = titleContent
             }
         ) {
-            if (useTabletLayout) {
-                // Tablet layout
-                TabletLayout(
+            val toggleSidebar = { isTabletSidebarExpanded = !isTabletSidebarExpanded }
+            // 跨过 600dp 时只移动页面，保留页面缓存、滚动位置和输入状态。
+            val appContent by rememberUpdatedState<@Composable () -> Unit> {
+                AppContent(
                     currentRouteEntry = currentRouteEntry,
                     currentScreen = currentScreen,
                     selectedItem = selectedItem,
+                    useTabletLayout = useTabletLayout,
                     isTabletSidebarExpanded = isTabletSidebarExpanded,
                     isLoading = isLoading,
-                    navItems = navItems,
-                    pluginSidebarEntries = pluginSidebarEntries,
-                    selectedRouteId = currentRouteEntry.routeId,
-                    isNetworkAvailable = isNetworkAvailable,
-                    networkType = networkType,
                     navController = navController,
                     scope = scope,
                     drawerState = drawerState,
                     showFpsCounter = showFpsCounter,
                     enableNavigationAnimation = enableNavigationAnimation,
                     navigationTransitionSource = navigationTransitionSource,
-                    tabletSidebarWidth = tabletSidebarWidth,
-                    collapsedTabletSidebarWidth = collapsedTabletSidebarWidth,
                     onScreenChange = { screen -> navigateTo(screen) },
-                    onDrawerItemSelected = { screen ->
-                        navigateTo(screen, fromDrawer = true)
-                    },
-                    onNavigationEntrySelected = ::navigateToNavigationEntry,
-                    onToggleSidebar = {
-                        isTabletSidebarExpanded = !isTabletSidebarExpanded
-                    },
+                    onToggleSidebar = toggleSidebar,
                     navigateToTokenConfig = ::navigateToTokenConfig,
                     canGoBack = canGoBack,
                     onGoBack = ::requestGoBack,
                     isNavigatingBack = isNavigatingBack,
-                    topBarActions = { topBarActions() },
-                    topBarTitleContent = topBarTitleContent,
+                    actions = { topBarActions() },
+                    titleContent = topBarTitleContent,
                     aliveScreenKeys = aliveScreenKeys
+                )
+            }
+            val movableAppContent = remember { movableContentOf { appContent() } }
+            if (useTabletLayout) {
+                // Tablet layout
+                TabletLayout(
+                    selectedItem = selectedItem,
+                    isTabletSidebarExpanded = isTabletSidebarExpanded,
+                    navItems = navItems,
+                    pluginSidebarEntries = pluginSidebarEntries,
+                    selectedRouteId = currentRouteEntry.routeId,
+                    isNetworkAvailable = isNetworkAvailable,
+                    networkType = networkType,
+                    scope = scope,
+                    drawerState = drawerState,
+                    tabletSidebarWidth = tabletSidebarWidth,
+                    collapsedTabletSidebarWidth = collapsedTabletSidebarWidth,
+                    onDrawerItemSelected = { screen ->
+                        navigateTo(screen, fromDrawer = true)
+                    },
+                    onNavigationEntrySelected = ::navigateToNavigationEntry,
+                    onToggleSidebar = toggleSidebar,
+                    content = movableAppContent
                 )
             } else {
                 // Phone layout
                 PhoneLayout(
-                    currentRouteEntry = currentRouteEntry,
-                    currentScreen = currentScreen,
                     selectedItem = selectedItem,
-                    isLoading = isLoading,
                     navItems = navItems,
                     pluginSidebarEntries = pluginSidebarEntries,
                     selectedRouteId = currentRouteEntry.routeId,
                     isNetworkAvailable = isNetworkAvailable,
                     networkType = networkType,
                     drawerWidth = drawerWidth,
-                    navController = navController,
                     scope = scope,
                     drawerState = drawerState,
-                    showFpsCounter = showFpsCounter,
                     enableNavigationAnimation = enableNavigationAnimation,
-                    navigationTransitionSource = navigationTransitionSource,
-                    onScreenChange = { screen -> navigateTo(screen) },
                     onDrawerItemSelected = { screen ->
                         navigateTo(screen, fromDrawer = true)
                     },
                     onNavigationEntrySelected = ::navigateToNavigationEntry,
-                    navigateToTokenConfig = ::navigateToTokenConfig,
-                    canGoBack = canGoBack,
-                    onGoBack = ::requestGoBack,
-                    isNavigatingBack = isNavigatingBack,
-                    topBarActions = { topBarActions() },
-                    topBarTitleContent = topBarTitleContent,
-                    aliveScreenKeys = aliveScreenKeys
+                    content = movableAppContent
                 )
             }
         }
