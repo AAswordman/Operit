@@ -1134,7 +1134,7 @@ class MCPRepository(private val context: Context) {
         }
 
         val mcpManager = MCPManager.getInstance(context)
-        mcpManager.registerRuntime(pluginId, createRuntimeDescriptor(metadata))
+        mcpManager.registerRuntime(pluginId, createRuntimeDescriptor(pluginId, metadata))
         val session = mcpManager.getOrCreateSession(pluginId)
             ?: return emptyList()
         val discoveredTools = session.listTools()
@@ -1205,17 +1205,8 @@ class MCPRepository(private val context: Context) {
             }
 
             val mcpManager = MCPManager.getInstance(context)
-            val runtimeDescriptor = createRuntimeDescriptor(pluginMetadata)
-            val serverConfig = MCPServerConfig(
-                name = pluginId,
-                endpoint = when (runtimeDescriptor) {
-                    is McpRuntimeDescriptor.Local -> "mcp://plugin/${runtimeDescriptor.serviceName}"
-                    is McpRuntimeDescriptor.Remote -> runtimeDescriptor.endpoint
-                },
-                description = pluginMetadata.description,
-                capabilities = listOf("tools"),
-                extraData = emptyMap()
-            )
+            val runtimeDescriptor = createRuntimeDescriptor(pluginId, pluginMetadata)
+            val serverConfig = pluginMetadata.serverConfig(pluginId, runtimeDescriptor)
             mcpManager.registerServer(pluginId, serverConfig, runtimeDescriptor)
             AppLogger.d(TAG, "已在MCPManager中注册服务器: $pluginId (类型: ${pluginMetadata.type})")
 
@@ -1336,6 +1327,7 @@ class MCPRepository(private val context: Context) {
     }
 
     private fun createRuntimeDescriptor(
+        pluginId: String,
         metadata: MCPLocalServer.PluginMetadata
     ): McpRuntimeDescriptor = when (metadata.type) {
         "local" -> {
@@ -1345,19 +1337,34 @@ class MCPRepository(private val context: Context) {
             ) { "Missing MCP service name for local plugin ${metadata.id}" }
             McpRuntimeDescriptor.Local(serviceName)
         }
-        "remote" -> McpRuntimeDescriptor.Remote(
-            endpoint = requireNotNull(metadata.endpoint) {
-                "Missing endpoint for remote plugin ${metadata.id}"
-            },
-            connectionType = requireNotNull(metadata.connectionType) {
-                "Missing connection type for remote plugin ${metadata.id}"
-            },
-            bearerToken = metadata.bearerToken,
-            headers = metadata.headers.orEmpty()
-        )
+        "remote" -> requireNotNull(metadata.remoteDescriptor(pluginId)) {
+            "Remote MCP server ${metadata.id} is disabled, not installed or incorrectly configured"
+        }
         else -> error("Unsupported MCP plugin type: ${metadata.type}")
     }
 }
+
+/** Only the current, enabled configuration can supply credentials for a remote runtime. */
+internal fun MCPLocalServer.PluginMetadata.remoteDescriptor(pluginId: String): McpRuntimeDescriptor.Remote? {
+    if (type != "remote" || id != pluginId || !isInstalled || disabled || endpoint.isNullOrBlank()) return null
+    val transport = connectionType ?: return null
+    if (transport != "httpStream" && transport != "sse") return null
+    return McpRuntimeDescriptor.Remote(endpoint, transport, bearerToken, headers.orEmpty())
+}
+
+internal fun MCPLocalServer.PluginMetadata.serverConfig(
+    pluginId: String,
+    descriptor: McpRuntimeDescriptor
+) = MCPServerConfig(
+    name = pluginId,
+    endpoint = when (descriptor) {
+        is McpRuntimeDescriptor.Local -> "mcp://plugin/${descriptor.serviceName}"
+        is McpRuntimeDescriptor.Remote -> descriptor.endpoint
+    },
+    description = description,
+    capabilities = listOf("tools"),
+    extraData = emptyMap()
+)
 
 // ==================== 数据类定义 ====================
 

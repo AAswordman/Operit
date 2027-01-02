@@ -1,6 +1,10 @@
 package com.ai.assistance.operit.core.tools.mcp
 
 import android.content.Context
+import com.ai.assistance.operit.data.mcp.MCPLocalServer
+import com.ai.assistance.operit.data.mcp.remoteDescriptor
+import com.ai.assistance.operit.data.mcp.serverConfig
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -111,6 +115,24 @@ class McpServerRegistrationTest {
 
         assertFalse(manager.isServerRegistered(PLUGIN_ID))
         assertTrue(manager.getRegisteredServers().isEmpty())
+    }
+
+    @Test
+    fun `only an enabled installed remote can rebuild its authenticated runtime`() {
+        val metadata = MCPLocalServer.PluginMetadata(
+            id = PLUGIN_ID, name = PLUGIN_ID, description = "Remote MCP service",
+            type = "remote", isInstalled = true, endpoint = remoteDescriptor.endpoint,
+            connectionType = remoteDescriptor.connectionType, bearerToken = remoteDescriptor.bearerToken,
+            headers = remoteDescriptor.headers
+        )
+        val descriptor = requireNotNull(metadata.remoteDescriptor(PLUGIN_ID))
+        assertEquals(remoteDescriptor, descriptor)
+        assertEquals(remoteServerConfig(), metadata.serverConfig(PLUGIN_ID, descriptor))
+        assertNull(metadata.copy(disabled = true).remoteDescriptor(PLUGIN_ID))
+        assertNull(metadata.copy(isInstalled = false).remoteDescriptor(PLUGIN_ID))
+        assertNull(metadata.copy(type = "local").remoteDescriptor(PLUGIN_ID))
+        assertNull(metadata.copy(endpoint = "").remoteDescriptor(PLUGIN_ID))
+        assertNull(metadata.remoteDescriptor("other"))
     }
 
     private companion object {

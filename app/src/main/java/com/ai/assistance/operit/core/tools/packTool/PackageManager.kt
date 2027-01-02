@@ -18,6 +18,10 @@ import com.ai.assistance.operit.core.tools.mcp.MCPManager
 import com.ai.assistance.operit.core.tools.mcp.MCPPackage
 import com.ai.assistance.operit.core.tools.mcp.MCPServerConfig
 import com.ai.assistance.operit.core.tools.mcp.MCPToolExecutor
+import com.ai.assistance.operit.data.mcp.MCPLocalServer
+import com.ai.assistance.operit.data.mcp.remoteDescriptor
+import com.ai.assistance.operit.data.mcp.serverConfig
+import com.ai.assistance.operit.util.toStableNameOrderedMap
 import com.ai.assistance.operit.core.tools.skill.SkillManager
 import com.ai.assistance.operit.data.security.PluginDenylistRepository
 import com.ai.assistance.operit.data.preferences.SkillVisibilityPreferences
@@ -3320,9 +3324,17 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      * @param packageName The name of the enabled package to use
      * @return Package description and tools for AI prompt enhancement, or error message
      */
-    fun usePackage(packageName: String): String {
+    fun usePackage(packageName: String): String =
+        activatePackage(packageName).getOrElse { it.message.orEmpty() }
+
+    private fun activatePackage(packageName: String): Result<String> {
         ensureInitialized()
-        val normalizedPackageName = normalizePackageName(packageName)
+        val name = normalizePackageName(packageName)
+        useNonMcpPackage(name)?.let { return Result.success(it) }
+        return activateMCPServer(name)
+    }
+
+    private fun useNonMcpPackage(normalizedPackageName: String): String? {
 
         val containerRuntime = toolPkgContainers[normalizedPackageName]
         if (containerRuntime != null) {
@@ -3431,17 +3443,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             return "Skill '$normalizedPackageName' is set to not show to AI"
         }
 
-        val skillPrompt = skillManager.getSkillSystemPrompt(normalizedPackageName)
-        if (skillPrompt != null) {
-            return skillPrompt
-        }
-
-        // Next check if it's an MCP server by checking with MCPManager
-        if (isRegisteredMCPServer(normalizedPackageName)) {
-            return useMCPServer(normalizedPackageName)
-        }
-
-        return "Package not found: $normalizedPackageName. Please import it first or register it as an MCP server."
+        return skillManager.getSkillSystemPrompt(normalizedPackageName)
     }
 
     fun getActivePackageStateId(packageName: String): String? {
@@ -3485,31 +3487,24 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             )
         }
 
-        val text = usePackage(normalizedPackageName)
+        val activation = activatePackage(normalizedPackageName)
         return ToolResult(
             toolName = toolName,
-            success = true,
-            result = StringResultData(text)
+            success = activation.isSuccess,
+            result = StringResultData(activation.getOrNull().orEmpty()),
+            error = activation.exceptionOrNull()?.message
         )
     }
 
-    /**
-     * 检查是否是已注册的MCP服务器
-     *
-     * @param serverName 服务器名称
-     * @return 如果是已注册的MCP服务器则返回true
-     */
-    private fun isRegisteredMCPServer(serverName: String): Boolean {
-        return mcpManager.isServerRegistered(serverName)
-    }
-
-    /**
-     * 获取所有可用的MCP服务器包
-     *
-     * @return MCP服务器列表
-     */
+    /** Include configured activation targets in role filtering without opening any connections. */
     fun getAvailableServerPackages(): Map<String, MCPServerConfig> {
-        return mcpManager.getRegisteredServers()
+        val plugins = MCPLocalServer.getInstance(context).getAllPluginMetadata()
+        val available = mcpManager.getRegisteredServers().filterKeys { plugins[it]?.type == "local" }.toMutableMap()
+        plugins.forEach { (id, metadata) ->
+            val descriptor = metadata.remoteDescriptor(id) ?: return@forEach
+            available[id] = metadata.serverConfig(id, descriptor)
+        }
+        return available.toStableNameOrderedMap()
     }
 
     // Helper function to determine if a package is an MCP server
@@ -3955,24 +3950,41 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
      * @param serverName 服务器名称
      * @return 成功或失败的消息
      */
-    fun useMCPServer(serverName: String): String {
-        // 检查服务器是否已注册
-        if (!mcpManager.isServerRegistered(serverName)) {
-            return "MCP server '$serverName' does not exist or is not registered."
+    fun useMCPServer(serverName: String): String =
+        activateMCPServer(serverName).getOrElse { it.message.orEmpty() }
+
+    private fun activateMCPServer(serverName: String): Result<String> {
+        fun failure(message: String): Result<String> = Result.failure(IllegalStateException(message))
+
+        val servers = MCPLocalServer.getInstance(context)
+        val metadata = servers.getPluginMetadata(serverName)
+        val remote = metadata?.remoteDescriptor(serverName)
+        val config = when {
+            metadata?.type == "remote" -> {
+                if (metadata.disabled) return failure("MCP server '$serverName' is disabled.")
+                if (remote == null) {
+                    return failure("MCP server '$serverName' is configured but unavailable. Check its installation and connection settings.")
+                }
+                // A startup check may have failed before publishing the server. Discover tools
+                // on the authenticated session before making any executors available.
+                mcpManager.registerRuntime(serverName, remote)
+                metadata.serverConfig(serverName, remote)
+            }
+            metadata?.type == "local" && mcpManager.isServerRegistered(serverName) -> mcpManager.getRegisteredServers()[serverName]
+                ?: return failure("MCP server '$serverName' is no longer registered.")
+            metadata != null -> return failure("MCP server '$serverName' is configured but not registered. Check its startup status.")
+            else -> return failure("Package not found: $serverName. Please import it first or register it as an MCP server.")
         }
-
-        // 获取服务器配置
-        val serverConfig =
-            mcpManager.getRegisteredServers()[serverName]
-                ?: return "Cannot get MCP server configuration: $serverName"
-
-        // 创建MCP包
-        val mcpLoadResult = MCPPackage.loadFromServer(context, serverConfig)
-        val mcpPackage =
-            mcpLoadResult.mcpPackage
-                ?: return mcpLoadResult.errorMessage?.let {
-                    "Cannot connect to MCP server '$serverName': $it"
-                } ?: "Cannot connect to MCP server: $serverName"
+        val load = MCPPackage.loadFromServer(context, config)
+        val mcpPackage = load.mcpPackage
+            ?: return failure("Cannot connect to MCP server '$serverName': ${load.errorMessage}")
+        if (remote != null) {
+            if (servers.getPluginMetadata(serverName)?.remoteDescriptor(serverName) != remote) {
+                return failure("MCP server '$serverName' changed during activation.")
+            }
+            if (mcpPackage.mcpTools.isEmpty()) return failure("MCP server '$serverName' returned no tools.")
+            mcpManager.registerServer(serverName, config, remote)
+        }
 
         // 转换为标准工具包
         val toolPackage = mcpPackage.toToolPackage()
@@ -3993,7 +4005,7 @@ private constructor(private val context: Context, private val aiToolHandler: AIT
             AppLogger.d(TAG, "Registered MCP tool: $toolName")
         }
 
-        return generateMCPSystemPrompt(toolPackage, serverName)
+        return Result.success(generateMCPSystemPrompt(toolPackage, serverName))
     }
 
     /** 为MCP服务器生成系统提示 */

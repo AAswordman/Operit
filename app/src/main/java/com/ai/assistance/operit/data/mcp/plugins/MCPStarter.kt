@@ -6,6 +6,7 @@ import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.tools.mcp.MCPManager
 import com.ai.assistance.operit.core.tools.mcp.McpRuntimeDescriptor
 import com.ai.assistance.operit.data.mcp.MCPLocalServer
+import com.ai.assistance.operit.data.mcp.remoteDescriptor
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import com.ai.assistance.operit.data.mcp.McpStdioConfigResolver
 import com.ai.assistance.operit.core.tools.system.Terminal
@@ -623,20 +624,10 @@ class MCPStarter(
 
             when (pluginInfo.type) {
                 "remote" -> {
-                    mcpManager.registerRuntime(
-                        pluginId,
-                        McpRuntimeDescriptor.Remote(
-                            endpoint = requireNotNull(pluginInfo.endpoint) {
-                                "Remote service is missing endpoint: $pluginId"
-                            },
-                            connectionType = requireNotNull(pluginInfo.connectionType) {
-                                "Remote service is missing connection type: $pluginId"
-                            },
-                            bearerToken = pluginInfo.bearerToken,
-                            headers = pluginInfo.headers.orEmpty()
-                        )
-                    )
-                    return PluginRegistration(serverName)
+                    val descriptor = pluginInfo.remoteDescriptor(pluginId)
+                    ?: return PluginRegistration(null, "Remote MCP server $pluginId is disabled, not installed or incorrectly configured")
+                mcpManager.registerRuntime(pluginId, descriptor)
+                return PluginRegistration(serverName)
                 }
 
                 "local" -> {

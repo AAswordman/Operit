@@ -593,6 +593,7 @@ class MCPLocalServer private constructor(private val context: Context) {
      * 删除MCP服务器配置
      */
     suspend fun removeMCPServer(serverId: String) {
+        val remote = getPluginMetadata(serverId)?.type == "remote"
         _mcpConfig.update { currentConfig ->
             val newServers = currentConfig.mcpServers.toMutableMap()
             newServers.remove(serverId)
@@ -602,7 +603,7 @@ class MCPLocalServer private constructor(private val context: Context) {
 
         // 同时清理相关的元数据和状态
         removePluginMetadata(serverId)
-        removeServerStatus(serverId)
+        if (remote) resetRuntimeState(serverId) else removeServerStatus(serverId)
         
         AppLogger.d(TAG, "MCP服务器配置已删除: $serverId")
     }
