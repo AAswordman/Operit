@@ -34,7 +34,7 @@ import org.json.JSONObject
  */
 object MemoryLibrary {
     private const val TAG = "MemoryLibrary"
-    private const val DEFAULT_ANALYSIS_HISTORY_MESSAGE_COUNT = 10
+    internal const val DEFAULT_ANALYSIS_HISTORY_MESSAGE_COUNT = 10
     private val coroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var apiPreferences: ApiPreferences? = null
     private val mutex = Mutex()

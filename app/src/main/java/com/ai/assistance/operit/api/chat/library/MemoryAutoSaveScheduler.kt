@@ -23,7 +23,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -94,7 +93,6 @@ class MemoryAutoSaveScheduler(
         private const val LOOP_TICK_MS = 60 * 1000L
         const val DEFAULT_POLL_INTERVAL_MS =
             MemorySearchSettingsPreferences.DEFAULT_AUTO_SAVE_INTERVAL_MINUTES * 60 * 1000L
-        private const val MAX_MESSAGES_PER_BATCH = 48
         private const val MAX_CANDIDATES_PER_RUN_PER_CHAT = 20
         private const val MIN_TOTAL_CANDIDATES_TO_EXTRACT = 5
 
@@ -260,113 +258,103 @@ class MemoryAutoSaveScheduler(
         memoryService: AIService,
         summary: MemoryAutoSaveRunSummary
     ) {
-        val isSelectedUserBatch =
-            candidates.all {
-                MemoryAutoSaveCandidate.isSelectedUserMessageSource(it.sourceType)
-            }
-        val candidateIds = candidates.map { it.id }
-        repository.markProcessing(candidateIds)
-
-        try {
-            val messages =
-                if (isSelectedUserBatch) {
-                    val selectedMessages =
-                        withContext(Dispatchers.IO) {
-                            candidates
-                                .mapNotNull { candidate ->
-                                    chatContentDao.getMessageByTimestamp(
-                                        chatId = chatId,
-                                        timestamp = candidate.triggerMessageTimestamp
-                                    )?.toChatMessage()
-                                }
-                        }
-                    selectedMessages
-                        .filter { it.sender == "user" && it.content.isNotBlank() }
-                        .sortedBy { it.timestamp }
-                } else {
-                    val latestTriggerTimestamp = candidates.maxOf { it.triggerMessageTimestamp }
-                    withContext(Dispatchers.IO) {
-                        chatContentDao.getMessagesForChatBeforeTimestampDesc(
-                            chatId = chatId,
-                            maxTimestamp = latestTriggerTimestamp,
-                            limit = MAX_MESSAGES_PER_BATCH
-                        )
-                    }.asReversed().map { it.toChatMessage() }
-                }
-
-            // A missing source is not a successful empty model response. Keep it retryable.
-            check(!isSelectedUserBatch || messages.size == candidates.size) {
-                "Missing selected memory source message"
-            }
-            val conversationHistory = messages.mapNotNull { message ->
-                when (message.sender) {
-                    "user" -> "user" to message.content
-                    "ai", "assistant" -> "assistant" to message.content
-                    else -> null
-                }
-            }
-            check(conversationHistory.any { it.first == "user" && it.second.isNotBlank() }) {
-                "Missing user context for memory extraction"
-            }
-
-            val memoryContent =
-                if (isSelectedUserBatch) {
-                    conversationHistory
-                        .filter { it.first == "user" }
-                        .joinToString("\n\n") { it.second }
-                        .trim()
-                } else {
-                    conversationHistory.lastOrNull { (role, content) ->
-                        role == "assistant" && content.isNotBlank()
-                    }?.second.orEmpty()
-                }
-
-            check(memoryContent.isNotBlank()) { "Missing memory source content" }
-
-            val saveResult =
-                MemoryLibrary.saveMemoryNow(
-                    context = context,
-                    toolHandler = toolHandler,
-                    conversationHistory = conversationHistory,
-                    content = memoryContent,
-                    aiService = memoryService,
-                    profileIdOverride = profileId
-                )
-            repository.deleteCandidates(candidateIds)
-            when (saveResult) {
-                MemoryLibrary.MemorySaveResult.SAVED -> {
-                    summary.recordSaved()
-                    AppLogger.d(
-                        TAG,
-                        "长期记忆候选已写入记忆库: profileId=$profileId, chatId=$chatId, candidates=${candidateIds.size}"
-                    )
-                }
-                MemoryLibrary.MemorySaveResult.NO_MEMORY_EXTRACTED -> {
-                    summary.recordNoMemory()
-                    AppLogger.d(
-                        TAG,
-                        "长期记忆候选无需保存: profileId=$profileId, chatId=$chatId, candidates=${candidateIds.size}，模型未提取到需要保存的记忆"
-                    )
-                }
-            }
-        } catch (e: CancellationException) {
-            try {
-                repository.markPending(candidateIds)
-            } catch (restoreError: Exception) {
-                // Leave PROCESSING rows for recovery, preserving the original cancellation.
-                e.addSuppressed(restoreError)
-            }
-            throw e
-        } catch (e: Exception) {
+        fun recordFailure(ids: List<Long>, e: Exception) {
             summary.recordFailed()
             AppLogger.e(TAG, "长期记忆候选处理失败: profileId=$profileId, chatId=$chatId", e)
             val deadLetterCount =
-                repository.markFailed(candidateIds, e.message ?: e.javaClass.simpleName)
+                repository.markFailed(ids, e.message ?: e.javaClass.simpleName)
             if (deadLetterCount > 0) {
                 AppLogger.w(
                     TAG,
                     "长期记忆候选达到重试上限，停止自动重试: profileId=$profileId, chatId=$chatId, deadLetter=$deadLetterCount"
                 )
+            }
+        }
+
+        val isSelectedUserBatch =
+            MemoryAutoSaveCandidate.isSelectedUserMessageSource(candidates.first().sourceType)
+        val windows = try {
+            if (isSelectedUserBatch) {
+                val selected = MemoryAutoSaveWindow.selected(candidates) { timestamp ->
+                    chatContentDao.getMessageByTimestamp(chatId, timestamp)
+                }
+                listOf(selected)
+            } else {
+                MemoryAutoSaveWindow.automatic(candidates) { trigger ->
+                    chatContentDao.getMessagesForChatBeforeTimestampDesc(
+                        chatId = chatId,
+                        maxTimestamp = trigger,
+                        limit = MemoryAutoSaveWindow.MAX_MESSAGES_PER_BATCH
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordFailure(candidates.map { it.id }, e)
+            return
+        }
+
+        currentCoroutineContext().ensureActive()
+        val coveredIds = windows.flatMap { it.candidateIds }.toSet()
+        val missingIds = candidates.map { it.id } - coveredIds
+        if (missingIds.isNotEmpty()) {
+            recordFailure(missingIds, IllegalStateException("Missing source messages for memory extraction"))
+        }
+
+        for (window in windows) {
+            val candidateIds = window.candidateIds
+            if (candidateIds.isEmpty()) continue
+            val conversationHistory = window.messages.map { message ->
+                val role = if (message.sender == "user") "user" else "assistant"
+                role to message.content
+            }
+            val memoryContent = if (isSelectedUserBatch) {
+                conversationHistory.joinToString("\n\n") { it.second }.trim()
+            } else {
+                conversationHistory.last { it.first == "assistant" }.second
+            }
+
+            currentCoroutineContext().ensureActive()
+            repository.markProcessing(candidateIds)
+            try {
+                val saveResult =
+                    MemoryLibrary.saveMemoryWindowNow(
+                        context = context,
+                        toolHandler = toolHandler,
+                        conversationHistory = conversationHistory,
+                        content = memoryContent,
+                        aiService = memoryService,
+                        profileIdOverride = profileId,
+                        analysisHistoryLimit = conversationHistory.size
+                    )
+                repository.deleteCandidates(candidateIds)
+                when (saveResult) {
+                    MemoryLibrary.MemorySaveResult.SAVED -> {
+                        summary.recordSaved()
+                        AppLogger.d(
+                            TAG,
+                            "长期记忆候选已写入记忆库: profileId=$profileId, chatId=$chatId, candidates=${candidateIds.size}"
+                        )
+                    }
+                    MemoryLibrary.MemorySaveResult.NO_MEMORY_EXTRACTED -> {
+                        summary.recordNoMemory()
+                        AppLogger.d(
+                            TAG,
+                            "长期记忆候选无需保存: profileId=$profileId, chatId=$chatId, candidates=${candidateIds.size}，模型未提取到需要保存的记忆"
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                try {
+                    repository.markPending(candidateIds)
+                } catch (restoreError: Exception) {
+                    // Leave PROCESSING rows for recovery, preserving the original cancellation.
+                    e.addSuppressed(restoreError)
+                }
+                throw e
+            } catch (e: Exception) {
+                recordFailure(candidateIds, e)
             }
         }
     }
