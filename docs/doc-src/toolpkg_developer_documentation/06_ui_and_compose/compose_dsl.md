@@ -134,6 +134,31 @@ setter 只接受新值，不支持 React 风格的 updater function；如果把�
 
 `createWebViewController(key)` 要求非空 key，创建绑定当前 route instance 与 execution context 的 controller。可调用 `loadUrl(url, headers?)`、`loadHtml(html, options?)`、`reload()`、`stopLoading()`、`goBack()`、`goForward()`、`clearHistory()`、`getState()`、`addJavascriptInterface(name, object)` 和 `removeJavascriptInterface(name)`；这些同步命令通过 native bridge 派发并通常返回 `void`。空 URL、空 interface name 或非对象 interface 会在 JS 层抛错；host 返回结构化失败时会抛出 bridge error，但缺失 native 方法/调用异常在当前 `invokeNative` 路径可能被转成 `undefined`，不能把每个同步调用都当成可靠的失败异常。`evaluateJavascript(script)` 通过 suspend callback 返回 Promise，native callback 报错时 reject。
 
+### 媒体播放与编码
+
+`UI.WebView` 中的 `<video>` 由系统 WebView 解码播放。支持的编码取决于 WebView 版本和设备解码器。在系统播放器里能打开的 MP4 文件，在 WebView 中也可能只有声音。
+
+面向多种设备时，建议使用 MP4 容器、H.264 视频和 AAC 音频，或使用 WebM 容器和 VP9 视频。HEVC 和 AV1 需要核对设备支持情况。使用包含 `libx264` 的 FFmpeg 构建时，可用 `ffmpeg -i input.mp4 -c:v libx264 -pix_fmt yuv420p -c:a aac output.mp4` 转码。
+
+部分设备播放 MPEG-4 Part 2 视频（`mp4v`）时会跳过视频轨。此时 `play()` 仍可能成功，也可能收不到 `error` 事件。对已知包含视频轨的文件，可以在 `loadedmetadata` 后检查画面尺寸，并在尺寸变化时更新提示。尺寸为零只能表明当前没有可用画面，无法单凭它确定编码。
+
+```html
+<video id="player" controls></video>
+<p id="status"></p>
+<script>
+  const player = document.getElementById("player");
+  const hint = document.getElementById("status");
+  function checkVideo() {
+    hint.textContent = player.videoWidth === 0 || player.videoHeight === 0
+      ? "未检测到视频画面，请检查视频轨或尝试转为 H.264。"
+      : "";
+  }
+  player.addEventListener("loadedmetadata", checkVideo);
+  player.addEventListener("resize", checkVideo);
+  player.src = "demo.mp4";
+</script>
+```
+
 ## Modifier
 
 `Modifier` 是链式动态 Proxy。每次调用都会返回新 proxy，并在 `__modifierOps` 中追加 `{ name, args }`；`toJSON()` 复制当前操作列表。声明的操作全集为：
