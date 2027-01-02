@@ -44,6 +44,7 @@ import com.ai.assistance.operit.services.floating.FloatingWindowState
 import com.ai.assistance.operit.services.floating.StatusIndicatorStyle
 import com.ai.assistance.operit.ui.floating.FloatingMode
 import com.ai.assistance.operit.util.AppLogger
+import com.ai.assistance.operit.util.LocaleUtils
 import com.ai.assistance.operit.util.FileUtils
 import com.ai.assistance.operit.util.WaifuMessageProcessor
 import com.google.gson.Gson
@@ -300,8 +301,9 @@ class FloatingChatService : Service(), FloatingWindowCallback {
                             lifecycleOwner,
                             this
                     )
-            createNotificationChannel()
-            val notification = createNotification()
+            val localizedContext = LocaleUtils.getLocalizedContext(this)
+            createNotificationChannel(localizedContext)
+            val notification = createNotification(localizedContext)
             ForegroundServiceCompat.startForeground(
                 service = this,
                 notificationId = NOTIFICATION_ID,
@@ -347,10 +349,10 @@ class FloatingChatService : Service(), FloatingWindowCallback {
         }
     }
 
-    private fun createNotificationChannel() {
+    private fun createNotificationChannel(localizedContext: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val name = getString(R.string.floating_chat_window_title)
-            val descriptionText = getString(R.string.floating_service_description)
+            val name = localizedContext.getString(R.string.floating_chat_window_title)
+            val descriptionText = localizedContext.getString(R.string.floating_service_description)
             val importance = NotificationManager.IMPORTANCE_LOW
             val channel =
                     NotificationChannel(CHANNEL_ID, name, importance).apply {
@@ -362,11 +364,11 @@ class FloatingChatService : Service(), FloatingWindowCallback {
         }
     }
 
-    private fun createNotification() =
+    private fun createNotification(localizedContext: Context) =
             NotificationCompat.Builder(this, CHANNEL_ID)
                     .setSmallIcon(android.R.drawable.ic_dialog_info)
-                    .setContentTitle(getString(R.string.floating_chat_window_title))
-                    .setContentText(getString(R.string.floating_chat_running_in_background))
+                    .setContentTitle(localizedContext.getString(R.string.floating_chat_window_title))
+                    .setContentText(localizedContext.getString(R.string.floating_chat_running_in_background))
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .setOngoing(true)
                     .setCategory(NotificationCompat.CATEGORY_SERVICE)

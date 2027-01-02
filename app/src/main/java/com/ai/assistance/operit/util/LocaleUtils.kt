@@ -3,6 +3,7 @@ package com.ai.assistance.operit.util
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
 import androidx.appcompat.app.AppCompatDelegate
@@ -144,22 +145,22 @@ object LocaleUtils {
      * @return 当前语言代码，如zh、en
      */
     fun getCurrentLanguage(context: Context): String {
+        val selected = getSelectedLanguage(context)
+        return if (selected == LanguageCodes.AUTO) getCurrentSystemLanguageCode(context) else selected
+    }
+
+    /** Keep the saved choice distinct from the language currently used for rendering. */
+    fun getSelectedLanguage(context: Context): String {
         try {
             val savedLanguage =
                     UserPreferencesManager.getInstance(context).getCurrentLanguage()
-            if (savedLanguage.isNotEmpty() && savedLanguage != LanguageCodes.AUTO) {
+            if (savedLanguage.isNotEmpty()) {
                 return resolveSupportedLanguageCode(savedLanguage)
             }
         } catch (e: Exception) {
             AppLogger.e("LocaleUtils", "读取应用语言设置失败", e)
         }
-
-        return getCurrentSystemLanguage(context)
-    }
-
-    /** 获取系统当前语言 */
-    private fun getCurrentSystemLanguage(context: Context): String {
-        return getCurrentSystemLanguageCode(context)
+        return LanguageCodes.AUTO
     }
 
     /**
@@ -187,7 +188,11 @@ object LocaleUtils {
         // 根据Android版本应用语言设置
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             // Android 13+ 使用AppCompatDelegate API
-            val localeList = createCompatLocaleList(localeToSet)
+            val localeList = if (languageCode == LanguageCodes.AUTO) {
+                LocaleListCompat.getEmptyLocaleList()
+            } else {
+                createCompatLocaleList(localeToSet)
+            }
             AppCompatDelegate.setApplicationLocales(localeList)
         } else {
             // 较旧版本Android使用资源配置
@@ -228,12 +233,13 @@ object LocaleUtils {
     }
 
     private fun getCurrentSystemLocale(context: Context): Locale {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            context.resources.configuration.locales.get(0)
-        } else {
-            @Suppress("DEPRECATION")
-            context.resources.configuration.locale
+        // The activity and application contexts may still carry the old in-app override.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val manager = requireNotNull(context.getSystemService(android.app.LocaleManager::class.java))
+            val appLocales = manager.applicationLocales
+            return if (appLocales.isEmpty) manager.systemLocales[0] else appLocales[0]
         }
+        return Resources.getSystem().configuration.locales[0]
     }
 
     private fun getCurrentSystemLanguageCode(context: Context): String {

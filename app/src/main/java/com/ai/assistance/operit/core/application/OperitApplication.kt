@@ -557,6 +557,8 @@ class OperitApplication : Application(), ImageLoaderFactory, WorkConfiguration.P
             LocaleUtils.setDefaultLocales(locale)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                // Do not pin the current system language as an explicit app locale.
+                if (languageCode == LocaleUtils.LanguageCodes.AUTO) return
                 // Android 13+ 使用AppCompatDelegate API
                 val localeList = LocaleUtils.createCompatLocaleList(locale)
                 AppCompatDelegate.setApplicationLocales(localeList)

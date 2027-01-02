@@ -39,8 +39,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -55,6 +58,10 @@ import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModelStoreOwner
@@ -68,11 +75,13 @@ import com.ai.assistance.operit.data.model.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.PromptFunctionType
+import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.ui.common.displays.RainbowBorderOverlay
 import com.ai.assistance.operit.ui.floating.FloatingChatWindow
 import com.ai.assistance.operit.ui.floating.FloatingMode
 import com.ai.assistance.operit.ui.floating.FloatingWindowTheme
+import com.ai.assistance.operit.util.LocaleUtils
 
 enum class StatusIndicatorStyle {
     FULLSCREEN_RAINBOW,
@@ -196,10 +205,7 @@ class FloatingWindowManager(
                         setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
 
                         setContent {
-                            FloatingWindowTheme(
-                                    colorScheme = callback.getColorScheme(),
-                                    typography = callback.getTypography()
-                            ) { FloatingChatUi() }
+                            LocalizedFloatingWindow { FloatingChatUi() }
                         }
                     }
 
@@ -284,6 +290,30 @@ class FloatingWindowManager(
                 !windowPersistentHidden &&
                 windowDisplayEnabled
         view.visibility = if (canShow) View.VISIBLE else View.GONE
+    }
+
+    // The service and its ComposeViews can outlive the activity that changed the language.
+    @Composable
+    private fun LocalizedFloatingWindow(content: @Composable () -> Unit) {
+        val preferences = remember { UserPreferencesManager.getInstance(context) }
+        val language by preferences.appLanguage.collectAsState(
+            initial = remember { LocaleUtils.getCurrentLanguage(context) }
+        )
+        val localized = remember(language, LocalConfiguration.current) {
+            val locale = LocaleUtils.getLocaleForLanguageCode(language, context)
+            context.createConfigurationContext(LocaleUtils.createLocaleOverrideConfiguration(locale))
+        }
+        CompositionLocalProvider(
+            LocalContext provides localized,
+            LocalConfiguration provides localized.resources.configuration,
+            LocalResources provides localized.resources
+        ) {
+            FloatingWindowTheme(
+                colorScheme = callback.getColorScheme(),
+                typography = callback.getTypography(),
+                content = content
+            )
+        }
     }
 
     @Composable
@@ -406,7 +436,7 @@ class FloatingWindowManager(
                     strokeWidth = 2.5.dp
                 )
                 Text(
-                    text = context.getString(R.string.ui_automation_in_progress),
+                    text = stringResource(R.string.ui_automation_in_progress),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer
                 )
@@ -424,10 +454,7 @@ class FloatingWindowManager(
             setViewTreeSavedStateRegistryOwner(savedStateRegistryOwner)
 
             setContent {
-                FloatingWindowTheme(
-                    colorScheme = callback.getColorScheme(),
-                    typography = callback.getTypography()
-                ) {
+                LocalizedFloatingWindow {
                     when (style) {
                         StatusIndicatorStyle.FULLSCREEN_RAINBOW -> FullscreenRainbowStatusIndicator()
                         StatusIndicatorStyle.TOP_BAR -> TopBarStatusIndicator()

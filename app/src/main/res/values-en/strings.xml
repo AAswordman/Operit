@@ -54,10 +54,10 @@
     <!-- Floating Window Module -->
     <string name="floating_screen_content">Screen Content</string>
     <string name="floating_notification">Notification</string>
-    <string name="floating_position">Position</string>
+    <string name="floating_position">Location</string>
     <string name="floating_ocr_selected">Selected</string>
-    <string name="floating_ocr_select">Select to Recognize</string>
-    <string name="floating_input_or_hold_voice">Input or hold for voice</string>
+    <string name="floating_ocr_select">Select text area</string>
+    <string name="floating_input_or_hold_voice">Type or hold to speak</string>
     <string name="floating_voice_call">Voice Call</string>
     <string name="floating_send">Send</string>
     <string name="floating_release_to_cancel">Release to Cancel</string>
