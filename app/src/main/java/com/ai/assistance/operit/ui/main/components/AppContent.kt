@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.layout.Box
@@ -23,12 +24,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -37,6 +40,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -45,10 +49,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.data.preferences.DisplayPreferencesManager
+import com.ai.assistance.operit.data.preferences.OrientationReloadPolicy
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.ui.common.NavItem
 import com.ai.assistance.operit.ui.common.displays.FpsCounter
+import com.ai.assistance.operit.ui.features.startup.screens.LocalPluginLoadingState
 import com.ai.assistance.operit.ui.main.NavigationTransitionSource
 import com.ai.assistance.operit.ui.main.TopBarTitleContent
 import com.ai.assistance.operit.ui.main.navigation.RouteEntry
@@ -73,8 +80,10 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -720,7 +729,12 @@ fun AppContent(
                                                     }
                                                 }
                                             ) {
-                                                screenContent()
+                                                var reloadCount by rememberSaveable { mutableIntStateOf(0) }
+                                                if (isCurrentScreen) {
+                                                    OrientationReloadEffect { reloadCount++ }
+                                                }
+                                                // 仅重载当前页面，保留导航栈、其他页面和路由 ViewModel。
+                                                key(reloadCount) { screenContent() }
                                             }
                                         }
                                     }
@@ -742,4 +756,54 @@ fun AppContent(
             }
         }
     }
+}
+
+@Composable
+private fun OrientationReloadEffect(onReload: () -> Unit) {
+    val context = LocalContext.current
+    val preferences = remember(context) { DisplayPreferencesManager.getInstance(context) }
+    val policy by preferences.orientationReloadPolicy.collectAsState(initial = OrientationReloadPolicy.NEVER)
+    if (policy == OrientationReloadPolicy.NEVER) return
+
+    val loading by LocalPluginLoadingState.current.isVisible.collectAsState()
+    if (loading) return
+
+    val orientation = LocalConfiguration.current.orientation
+    if (orientation != Configuration.ORIENTATION_PORTRAIT &&
+        orientation != Configuration.ORIENTATION_LANDSCAPE
+    ) return
+
+    // 未选择前转回原方向时，弹窗自然消失。进入页面或切换策略时以当前方向为准。
+    var handledOrientation by remember(policy) { mutableIntStateOf(orientation) }
+    if (orientation == handledOrientation) return
+
+    fun reload() {
+        handledOrientation = orientation
+        onReload()
+    }
+
+    if (policy == OrientationReloadPolicy.ASK) {
+        OrientationChangeDialog(onConfirm = ::reload, onDismiss = { handledOrientation = orientation })
+    } else {
+        LaunchedEffect(orientation) { reload() }
+    }
+}
+
+@Composable
+private fun OrientationChangeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(id = R.string.dialog_title_orientation_change)) },
+        text = { Text(text = stringResource(id = R.string.dialog_message_orientation_change)) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(id = R.string.dialog_button_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(id = R.string.dialog_button_dismiss))
+            }
+        }
+    )
 }

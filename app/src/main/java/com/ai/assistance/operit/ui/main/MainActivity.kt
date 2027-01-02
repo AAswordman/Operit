@@ -4,7 +4,6 @@ import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import com.ai.assistance.operit.util.AppLogger
@@ -16,17 +15,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Box
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.remember
@@ -61,7 +55,6 @@ import kotlinx.coroutines.launch
 import com.ai.assistance.operit.data.mcp.MCPRepository
 import android.content.Intent
 import android.net.Uri
-import androidx.compose.ui.res.stringResource
 import com.ai.assistance.operit.widget.ToolPkgDesktopWidgetHost
 import org.json.JSONObject
 import com.ai.assistance.operit.ui.main.navigation.AppNavigationViewModel
@@ -74,11 +67,6 @@ class MainActivity : ComponentActivity() {
 
     private val TAG = "MainActivity"
     private val navigationViewModel: AppNavigationViewModel by viewModels()
-
-    // ======== 屏幕方向变更状态 ========
-    private var showOrientationChangeDialog by mutableStateOf(false)
-
-    private var lastOrientation: Int? = null
 
     // ======== 工具和管理器 ========
     private lateinit var toolHandler: AIToolHandler
@@ -206,7 +194,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        lastOrientation = resources.configuration.orientation
         AppLogger.d(TAG, "onCreate: Android SDK version: ${Build.VERSION.SDK_INT}")
 
         // Set window background to solid color to prevent system theme leaking through
@@ -511,32 +498,6 @@ class MainActivity : ComponentActivity() {
         anrMonitor.stop()
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        AppLogger.d(TAG, "onConfigurationChanged: new orientation=${newConfig.orientation}, last orientation=${lastOrientation}")
-
-        // 屏幕方向变化时，确保加载界面不可见
-        pluginLoadingState.hide()
-
-        // 仅当方向确实发生变化时才处理
-        if (newConfig.orientation != lastOrientation) {
-            // 记录变化前的方向
-            val orientationBeforeChange = lastOrientation
-            // 更新最后的方向记录
-            lastOrientation = newConfig.orientation
-
-            // 检查是否是“转回去”的操作
-            if (showOrientationChangeDialog && newConfig.orientation == orientationBeforeChange) {
-                // 如果是，隐藏弹窗并结束
-                showOrientationChangeDialog = false
-                return
-            }
-            
-            // 如果不是“转回去”，或者弹窗还未显示，则显示弹窗
-            showOrientationChangeDialog = true
-        }
-    }
-
     // ======== 初始化组件 ========
     private fun initializeComponents() {
         // 初始化工具处理器（工具注册已在Application中完成）
@@ -730,20 +691,6 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.zIndex(10f) // 确保加载界面在最上层
                     )
                 }
-
-                // 方向改变时显示对话框
-                if (showOrientationChangeDialog) {
-                    OrientationChangeDialog(
-                        onConfirm = {
-                            showOrientationChangeDialog = false
-                            // 重新创建Activity以重新加载页面
-                            recreate()
-                        },
-                        onDismiss = {
-                            showOrientationChangeDialog = false
-                        }
-                    )
-                }
             }
         }
 
@@ -861,23 +808,4 @@ class MainActivity : ComponentActivity() {
         ).show()
     }
 
-}
-
-@Composable
-private fun OrientationChangeDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(id = R.string.dialog_title_orientation_change)) },
-        text = { Text(text = stringResource(id = R.string.dialog_message_orientation_change)) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(stringResource(id = R.string.dialog_button_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(id = R.string.dialog_button_dismiss))
-            }
-        }
-    )
 }

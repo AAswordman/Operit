@@ -325,4 +325,13 @@
     <string name="settings_env_vars_subtitle">ツールパッケージの API キーはここで設定し、チャットには送信しないでください</string>
     <string name="context_window">コンテキスト: %1$s</string>
     <string name="context_window_with_reported">コンテキスト: %1$s（前回の報告値 %2$s）</string>
+    <string name="orientation_reload_policy">画面の向きが変わったとき</string>
+    <string name="orientation_reload_policy_description">現在のページを再読み込みすると、未保存の入力内容が失われたり、スクロール位置がリセットされたりすることがあります。</string>
+    <string name="orientation_reload_always">自動で再読み込み</string>
+    <string name="orientation_reload_ask">毎回確認する</string>
+    <string name="orientation_reload_never">再読み込みしない</string>
+    <string name="dialog_title_orientation_change">画面の向きの変更</string>
+    <string name="dialog_message_orientation_change">画面の向きが変わりました。ページを再読み込みしますか？</string>
+    <string name="dialog_button_confirm">再読み込み</string>
+    <string name="dialog_button_dismiss">キャンセル</string>
 </resources>
