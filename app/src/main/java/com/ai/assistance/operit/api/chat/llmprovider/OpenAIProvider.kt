@@ -1822,6 +1822,54 @@ open class OpenAIProvider(
         return request
     }
 
+    // Only plaintext reasoning belongs in continuation history. Summary events are display-only.
+    internal class ResponsesReasoningBuffer {
+        private class Item {
+            var id: String? = null
+            val parts = sortedMapOf<Int, StringBuilder>()
+        }
+
+        private val items = mutableMapOf<Int, Item>()
+
+        fun record(event: JSONObject) {
+            val index = event.optInt("output_index", -1)
+            if (index < 0) return
+            val type = event.optString("type")
+            val text = when (type) {
+                "response.reasoning_text.delta" -> event.optString("delta", "")
+                "response.reasoning_text.done" -> event.optString("text", "")
+                else -> return
+            }
+            if (text.isEmpty()) return
+            val item = items.getOrPut(index) { Item() }
+            (event.opt("item_id") as? String)?.takeIf { it.isNotBlank() }?.let { item.id = it }
+            val part = item.parts.getOrPut(event.optInt("content_index", 0)) { StringBuilder() }
+            // A done event carries the complete part, including the deltas already displayed.
+            if (type == "response.reasoning_text.done") part.clear()
+            part.append(text)
+        }
+
+        fun finish(index: Int, item: JSONObject): JSONObject {
+            val stream = items.remove(index) ?: return item
+            val snapshot = item.optJSONArray("content")
+            if (snapshot != null) {
+                for (i in 0 until snapshot.length()) {
+                    val part = snapshot.optJSONObject(i) ?: continue
+                    val text = part.optString("text", "")
+                    if (part.optString("type") == "reasoning_text" && text.isNotEmpty()) {
+                        stream.parts[i] = StringBuilder(text)
+                    }
+                }
+            }
+            val content = JSONArray()
+            stream.parts.values.forEach { text ->
+                content.put(JSONObject().put("type", "reasoning_text").put("text", text.toString()))
+            }
+            (item.opt("id") as? String)?.takeIf { it.isNotBlank() }?.let { stream.id = it }
+            return JSONObject().put("type", "reasoning").put("id", stream.id).put("content", content)
+        }
+    }
+
     /**
      * 流式响应处理状态
      */
@@ -1842,6 +1890,7 @@ open class OpenAIProvider(
         val responsesWebSearchItems: MutableMap<Int, JSONObject> = linkedMapOf(),
         val emittedResponsesWebSearchKeys: MutableSet<String> = mutableSetOf(),
         val emittedResponsesOutputItemMetadataKeys: MutableSet<String> = mutableSetOf(),
+        val responsesReasoning: ResponsesReasoningBuffer = ResponsesReasoningBuffer(),
         val responsesOutputTextBuffers: MutableMap<Int, StringBuilder> = linkedMapOf(),
         val responsesMessageItems: MutableMap<Int, JSONObject> = linkedMapOf(),
         val responsesLiveEmittedOutputIndexes: MutableSet<Int> = mutableSetOf()
@@ -2070,7 +2119,7 @@ open class OpenAIProvider(
         response: JSONObject? = null
     ): String? = null
 
-    protected open val bufferResponsesOutputTextUntilItemDone: Boolean = false
+    protected open val bufferResponsesTextUntilItemDone: Boolean = false
 
     protected open fun isResponsesCommentaryMessage(item: JSONObject): Boolean = false
 
@@ -2556,6 +2605,9 @@ open class OpenAIProvider(
         attemptNumber: Int = 1
     ) {
         val eventType = jsonResponse.optString("type", "")
+        if (bufferResponsesTextUntilItemDone && eventType.startsWith("response.reasoning_text.")) {
+            state.responsesReasoning.record(jsonResponse)
+        }
 
         if (eventType.startsWith("response.image_generation_call.")) {
             val normalized = JSONObject(jsonResponse.toString())
@@ -2573,7 +2625,7 @@ open class OpenAIProvider(
                 val delta = jsonResponse.optString("delta", "")
                 if (delta.isNotEmpty()) {
                     val outputIndex = jsonResponse.optInt("output_index", -1)
-                    if (bufferResponsesOutputTextUntilItemDone && outputIndex >= 0) {
+                    if (bufferResponsesTextUntilItemDone && outputIndex >= 0) {
                         // Keep a buffer for commentary metadata. Visible final text is emitted
                         // live once output_item.added has shown this item is not commentary.
                         state.responsesOutputTextBuffers.getOrPut(outputIndex) { StringBuilder() }
@@ -2633,7 +2685,7 @@ open class OpenAIProvider(
                         // Responses output item 的顺序是 reasoning -> web search -> message。
                         // 消息边界只负责把已完成的搜索来源放到正文之前。
                         emitResponsesWebSearchDisplayFromResponse(context, null, state, emitter)
-                        if (bufferResponsesOutputTextUntilItemDone && outputIndex >= 0) {
+                        if (bufferResponsesTextUntilItemDone && outputIndex >= 0) {
                             state.responsesMessageItems[outputIndex] = JSONObject(item.toString())
                             val pendingText =
                                 state.responsesOutputTextBuffers[outputIndex]?.toString().orEmpty()
@@ -2655,7 +2707,7 @@ open class OpenAIProvider(
                             } else {
                                 ""
                             }
-                        if (bufferResponsesOutputTextUntilItemDone) {
+                        if (bufferResponsesTextUntilItemDone) {
                             if (outputIndex in state.responsesLiveEmittedOutputIndexes) {
                                 state.responsesOutputTextBuffers.remove(outputIndex)
                             } else {
@@ -2691,7 +2743,8 @@ open class OpenAIProvider(
                             emitter
                         )
                         closeReasoningModeIfOpen(state, emitter)
-                        createResponsesReasoningMetadataTag(item)?.let { metadataTag ->
+                        val historyItem = state.responsesReasoning.finish(outputIndex, item)
+                        createResponsesReasoningMetadataTag(historyItem)?.let { metadataTag ->
                             emitter.emitMetadataTag(metadataTag)
                         }
                     }

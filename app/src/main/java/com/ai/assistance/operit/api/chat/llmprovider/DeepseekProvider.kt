@@ -701,15 +701,15 @@ object DeepseekResponsesPayloadAdapter {
             return null
         }
 
-        val id = item.optString("id", "").trim()
         val content = item.optJSONArray("content") ?: return null
-        val hasReasoningText = containsReasoningText(content)
-        if (id.isEmpty() || !hasReasoningText) {
+        if (!containsReasoningText(content)) {
             return null
         }
 
         val payload = JSONObject().apply {
-            put("reasoning_id", id)
+            (item.opt("id") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                put("reasoning_id", it)
+            }
             put("content", JSONArray(content.toString()))
         }
         val payloadBase64 = Base64.getEncoder().encodeToString(payload.toString().toByteArray(Charsets.UTF_8))
@@ -744,31 +744,14 @@ object DeepseekResponsesPayloadAdapter {
     }
 
     fun createStreamingCommentaryMetadataTag(item: JSONObject, commentaryText: String): String? {
-        if (item.optString("type", "") != "message" ||
-            !item.optString("phase", "").trim().equals("commentary", ignoreCase = true) ||
-            commentaryText.isEmpty()
-        ) {
-            return null
+        if (!item.optString("phase").trim().equals("commentary", ignoreCase = true)) return null
+        val content = item.optJSONArray("content")
+        if (commentaryText.isNotEmpty() && (content == null || !containsCommentaryText(content))) {
+            val part = JSONObject().put("type", "output_text").put("text", commentaryText)
+            val message = JSONObject(item.toString()).put("content", JSONArray().put(part))
+            return createCommentaryMetadataTag(message)
         }
-
-        val payload = JSONObject().apply {
-            put("type", "message")
-            put("role", "assistant")
-            val id = item.optString("id", "").trim()
-            if (id.isNotEmpty()) {
-                put("id", id)
-            }
-            put(
-                "content",
-                JSONArray().put(
-                    JSONObject()
-                        .put("type", "output_text")
-                        .put("text", commentaryText)
-                )
-            )
-        }
-        val payloadBase64 = Base64.getEncoder().encodeToString(payload.toString().toByteArray(Charsets.UTF_8))
-        return ChatMarkupRegex.openAiResponsesOutputItemMetaTag(payloadBase64)
+        return createCommentaryMetadataTag(item)
     }
 
     private fun moveReasoningEffortToReasoningObject(requestJson: JSONObject) {
@@ -1142,16 +1125,17 @@ object DeepseekResponsesPayloadAdapter {
     }
 
     private fun appendReasoningItemFromMetadata(metadata: JSONObject, input: JSONArray): Boolean {
-        val reasoningId = metadata.optString("reasoning_id", "").trim()
         val content = metadata.optJSONArray("content") ?: return false
-        if (reasoningId.isEmpty() || !containsReasoningText(content)) {
+        if (!containsReasoningText(content)) {
             return false
         }
 
         input.put(
             JSONObject().apply {
                 put("type", "reasoning")
-                put("id", reasoningId)
+                (metadata.opt("reasoning_id") as? String)?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                    put("id", it)
+                }
                 put("content", JSONArray(content.toString()))
             }
         )
@@ -1279,7 +1263,7 @@ private class DeepseekResponsesProvider(
     thinkingOptionId = thinkingOptionId
 ) {
     override val useResponsesApi: Boolean = true
-    override val bufferResponsesOutputTextUntilItemDone: Boolean = true
+    override val bufferResponsesTextUntilItemDone: Boolean = true
 
     override fun isResponsesCommentaryMessage(item: JSONObject): Boolean {
         return item.optString("phase", "").trim().equals("commentary", ignoreCase = true)

@@ -153,6 +153,52 @@ class DeepseekResponsesPayloadAdapterTest {
         assertEquals("function_call_output", input.getJSONObject(2).getString("type"))
     }
 
+    @Test
+    fun `streamed reasoning parts replay once on their own tool turn without a synthetic id`() {
+        val buffer = OpenAIProvider.ResponsesReasoningBuffer()
+        fun delta(index: Int, part: Int, text: String) {
+            buffer.record(
+                JSONObject().put("type", "response.reasoning_text.delta")
+                    .put("output_index", index).put("content_index", part).put("delta", text)
+            )
+        }
+        delta(0, 0, "first")
+        delta(2, 0, "other")
+        delta(0, 1, "sec")
+        delta(0, 1, "ond")
+        buffer.record(
+            JSONObject("""{"type":"response.reasoning_text.done","output_index":0,"content_index":0,"text":"first"}""")
+        )
+        val item = buffer.finish(0, JSONObject("""{"type":"reasoning","content":[]}"""))
+        val tag = requireNotNull(DeepseekResponsesPayloadAdapter.createReasoningMetadataTag(item))
+        val input = DeepseekResponsesPayloadAdapter.toResponsesRequest(
+            singleToolContinuationRequest(tag, "call_1", "read_file", "{}")
+        ).getJSONArray("input")
+
+        assertEquals(3, input.length())
+        val reasoning = input.getJSONObject(0)
+        assertFalse(reasoning.has("id"))
+        val parts = reasoning.getJSONArray("content")
+        assertEquals(2, parts.length())
+        assertEquals("first", parts.getJSONObject(0).getString("text"))
+        assertEquals("second", parts.getJSONObject(1).getString("text"))
+        assertEquals("function_call", input.getJSONObject(1).getString("type"))
+        assertEquals("function_call_output", input.getJSONObject(2).getString("type"))
+    }
+
+    @Test
+    fun `streamed commentary can arrive entirely in the completed item`() {
+        val item = JSONObject(
+            """{"type":"message","phase":"commentary","content":[{"type":"output_text","text":"inspect"}]}"""
+        )
+        val tag = requireNotNull(DeepseekResponsesPayloadAdapter.createStreamingCommentaryMetadataTag(item, ""))
+        val input = DeepseekResponsesPayloadAdapter.toResponsesRequest(
+            singleToolContinuationRequest(tag, "call_2", "read_file", "{}")
+        ).getJSONArray("input")
+        assertEquals("inspect", input.getJSONObject(0).getJSONArray("content").getJSONObject(0).getString("text"))
+        assertEquals("function_call", input.getJSONObject(1).getString("type"))
+    }
+
     private fun singleToolContinuationRequest(
         assistantContent: String,
         callId: String,

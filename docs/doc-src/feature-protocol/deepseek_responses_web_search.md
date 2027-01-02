@@ -51,7 +51,7 @@ provider 从 `web_search_call.action.queries` 生成 `<query>` 子节点；从 `
 
 `call_id` 从 Responses 输出进入内部工具调用标记，经过并行执行后写入对应的工具结果标记。下一轮按该 ID 绑定调用与结果，不依赖并行任务的完成顺序。旧聊天记录没有 `call_id` 时仍按已发布版本的位置关系读取。
 
-思考模式下发生客户端函数调用时，DeepSeek 返回的纯文本 `reasoning` item 与 `message.phase=commentary` 都属于后续请求必须携带的无状态历史。`reasoning` item 使用 Responses reasoning 隐藏 metadata 保存，并在下一轮 input 中恢复到对应的 assistant message 与 `function_call` 之前；它同时是用户可见的 `<think>` 来源。`commentary` message 使用 Responses output item 隐藏 metadata 保存，界面不渲染这段文本；回放到 input 时改写成带 `reasoning_text` 的 `reasoning` item。思考模式里 `function_call` 前面必须是 `reasoning_text`，把 commentary 原样写成 `output_text` 消息会返回 400。纯文本 `reasoning` content 必须保留原始 `reasoning_text` 和 item ID；OpenAI Responses 的加密 reasoning item 继续使用既有 `encrypted_content` 格式。
+思考模式下发生客户端函数调用时，DeepSeek 返回的纯文本 `reasoning` item 与 `message.phase=commentary` 都属于后续请求必须携带的无状态历史。`reasoning` item 使用 Responses reasoning 隐藏 metadata 保存，并在下一轮 input 中恢复到对应的 assistant message 与 `function_call` 之前；它同时是用户可见的 `<think>` 来源。`commentary` message 使用 Responses output item 隐藏 metadata 保存，界面不渲染这段文本；回放到 input 时改写成带 `reasoning_text` 的 `reasoning` item。思考模式里 `function_call` 前面必须是 `reasoning_text`，把 commentary 原样写成 `output_text` 消息会返回 400。纯文本 `reasoning` 按 `output_index` 和 `content_index` 记录 `reasoning_text`，同一分段的完整文本替换增量。`output_item.done` 时只保存一次，保留服务端提供的 ID，无 ID 时只回传类型和内容。`reasoning_summary_text` 仅用于展示。OpenAI Responses 的加密 reasoning item 继续使用既有 `encrypted_content` 格式。
 
 `reasoning_text` 的保存与恢复由 `DeepseekResponsesProvider` 和 `DeepseekResponsesPayloadAdapter` 负责。通用 OpenAI Responses adapter 只维护 OpenAI Responses 的加密 reasoning 历史格式。
 
