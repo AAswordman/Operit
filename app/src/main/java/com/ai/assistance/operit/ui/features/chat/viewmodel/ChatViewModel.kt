@@ -39,9 +39,11 @@ import com.ai.assistance.operit.ui.floating.FloatingMode
 import com.ai.assistance.operit.ui.permissions.PermissionLevel
 import com.ai.assistance.operit.ui.permissions.ToolPermissionSystem
 import java.io.IOException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -134,6 +136,10 @@ class ChatViewModel(private val context: Context) : ViewModel() {
     // 添加语音服务
     private var voiceService: VoiceService? = null
     private var voiceStateCollectionJob: Job? = null
+    private data class SpeechRequest(val generation: Long, val action: suspend () -> Unit)
+
+    private val speechRequests = Channel<SpeechRequest>(Channel.UNLIMITED)
+    private var speechGeneration = 0L
     private var speechPlaybackJob: Job? = null
     private var speechControlsHideJob: Job? = null
     private val speechServiceProfiles = SpeechServiceProfilesPreferences(context)
@@ -424,6 +430,17 @@ class ChatViewModel(private val context: Context) : ViewModel() {
 
         // 初始化语音服务
         initializeVoiceService()
+        viewModelScope.launch {
+            for (request in speechRequests) {
+                // 先登记再启动，防止打断发生在出队和 Main.immediate 执行之间。
+                val job = synchronized(speechRequests) {
+                    if (request.generation != speechGeneration) return@synchronized null
+                    launch(start = CoroutineStart.LAZY) { request.action() }
+                        .also { speechPlaybackJob = it }
+                }
+                job?.join()
+            }
+        }
 
         // 配置提示只跟随当前活跃聊天配置，避免被其他未使用配置误伤。
         viewModelScope.launch {
@@ -2441,6 +2458,7 @@ class ChatViewModel(private val context: Context) : ViewModel() {
 
     override fun onCleared() {
         super.onCleared()
+        speechRequests.cancel()
         inputProcessingStateListenerJob?.cancel()
         voiceStateCollectionJob?.cancel()
         // 清理悬浮窗资源
@@ -3017,17 +3035,25 @@ class ChatViewModel(private val context: Context) : ViewModel() {
         speakMessage(message, interrupt = true)
     }
 
-    fun speakMessage(message: String, interrupt: Boolean) {
-        if (interrupt) {
-            speechPlaybackJob?.cancel()
-            logSpeechState("cancelPlaybackJob", "reason=newInterruptingSpeak")
+    // 流式分句来自后台线程，必须在分发到 IO 之前固定提交顺序。
+    private fun enqueueSpeech(interrupt: Boolean, action: suspend () -> Unit) {
+        synchronized(speechRequests) {
+            if (interrupt) {
+                speechGeneration++
+                speechPlaybackJob?.cancel()
+                while (speechRequests.tryReceive().isSuccess) {
+                    // 丢弃上一轮还未提交给语音引擎的句子。
+                }
+            }
+            speechRequests.trySend(SpeechRequest(speechGeneration, action))
         }
-        speechPlaybackJob = viewModelScope.launch {
+    }
+
+    fun speakMessage(message: String, interrupt: Boolean) {
+        enqueueSpeech(interrupt) {
             try {
                 cancelSpeechControlsHide("newSpeak")
                 val currentVoiceService = ensureActiveVoiceService()
-                _isSpeechSessionActive.value = true
-                _isSpeechPaused.value = false
                 logSpeechState(
                     "speakMessage.start",
                     "interrupt=$interrupt provider=${currentVoiceService?.javaClass?.simpleName} rawLen=${message.length} preview=\"${speechPreview(message)}\""
@@ -3037,7 +3063,7 @@ class ChatViewModel(private val context: Context) : ViewModel() {
                     logSpeechState("speakMessage.abort", "reason=noVoiceService")
                     uiStateDelegate.showToast(context.getString(R.string.chat_voice_service_init_failed))
                     AppLogger.e(TAG, "语音服务不可用")
-                    return@launch
+                    return@enqueueSpeech
                 }
 
                 val cleanerRegexs = speechServiceProfiles.getCurrentTtsProfile().cleanerRegexs
@@ -3050,11 +3076,12 @@ class ChatViewModel(private val context: Context) : ViewModel() {
 
                 if (cleanMessage.isBlank()) {
                     AppLogger.d(TAG, "朗读内容为空，跳过请求")
-                    _isSpeechSessionActive.value = false
                     logSpeechState("speakMessage.abort", "reason=blankAfterClean")
-                    return@launch
+                    return@enqueueSpeech
                 }
 
+                if (interrupt) _isSpeechPaused.value = false
+                _isSpeechSessionActive.value = true
                 val segments = TtsSegmenter.split(cleanMessage)
                 AppLogger.d(TAG, "speech[segments] count=${segments.size} lengths=${segments.joinToString(prefix = "[", postfix = "]") { it.length.toString() }}")
                 var isFirstSegment = true
@@ -3099,12 +3126,10 @@ class ChatViewModel(private val context: Context) : ViewModel() {
 
     /** 停止朗读 */
     fun stopSpeaking() {
-        viewModelScope.launch {
+        enqueueSpeech(interrupt = true) {
             try {
                 logSpeechState("stopSpeaking.request")
                 cancelSpeechControlsHide("stopSpeaking")
-                speechPlaybackJob?.cancel()
-                speechPlaybackJob = null
                 ensureActiveVoiceService()?.stop()
                 _isSpeechPaused.value = false
                 _isSpeechSessionActive.value = false
@@ -3121,9 +3146,6 @@ class ChatViewModel(private val context: Context) : ViewModel() {
             try {
                 logSpeechState("pauseSpeaking.request")
                 cancelSpeechControlsHide("pauseSpeaking")
-                speechPlaybackJob?.cancel()
-                speechPlaybackJob = null
-                logSpeechState("pauseSpeaking.cancelPlaybackJob")
                 val success = ensureActiveVoiceService()?.pause() == true
                 if (success) {
                     _isSpeechPaused.value = true

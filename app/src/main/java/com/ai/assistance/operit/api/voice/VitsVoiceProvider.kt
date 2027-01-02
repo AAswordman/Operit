@@ -221,6 +221,8 @@ class VitsVoiceProvider(
                         request.completion.complete(false)
                     } else {
                         playbackQueue.send(prepared)
+                        // 入队后即可预合成下一句，播放仍由单个消费者按顺序推进。
+                        request.completion.complete(request.generation == stopGeneration.get())
                     }
                 } catch (e: Exception) {
                     request.completion.completeExceptionally(e)
@@ -231,18 +233,16 @@ class VitsVoiceProvider(
         providerScope.launch {
             for (prepared in playbackQueue) {
                 try {
-                    if (prepared.request.generation != stopGeneration.get()) {
-                        prepared.request.completion.complete(false)
-                        continue
-                    }
-
-                    val result = playbackMutex.withLock {
+                    playbackMutex.withLock {
                         val generation = synchronized(stateLock) { playbackGeneration }
-                        playPcm16(prepared.pcm, prepared.sampleRate, generation)
+                        if (prepared.request.generation != stopGeneration.get()) return@withLock
+                        val played = playPcm16(prepared.pcm, prepared.sampleRate, generation)
+                        if (!played && prepared.request.generation == stopGeneration.get()) {
+                            AppLogger.e(TAG, "VITS 音频播放失败")
+                        }
                     }
-                    prepared.request.completion.complete(result)
                 } catch (e: Exception) {
-                    prepared.request.completion.completeExceptionally(e)
+                    AppLogger.e(TAG, "TTS 播放队列处理失败", e)
                 }
             }
         }

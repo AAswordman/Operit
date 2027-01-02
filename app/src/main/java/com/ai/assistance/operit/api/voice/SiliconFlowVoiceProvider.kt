@@ -76,7 +76,7 @@ class SiliconFlowVoiceProvider(
 
     private val speakScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val speakQueue = Channel<SpeakRequest>(Channel.UNLIMITED)
-    private val playbackQueue = Channel<PreparedRequest>(Channel.UNLIMITED)
+    private val playbackQueue = Channel<PreparedRequest>(capacity = 1)
     private val stopGeneration = AtomicLong(0)
     private val isPaused = AtomicBoolean(false)
 
@@ -95,7 +95,6 @@ class SiliconFlowVoiceProvider(
 
     private data class SpeakRequest(
         val text: String,
-        val interrupt: Boolean,
         val rate: Float?,
         val pitch: Float?,
         val extraParams: Map<String, String>,
@@ -117,6 +116,8 @@ class SiliconFlowVoiceProvider(
                         request.completion.complete(false)
                     } else {
                         playbackQueue.send(prepared)
+                        // 入队后即可预合成下一句，播放仍由单个消费者按顺序推进。
+                        request.completion.complete(request.generation == stopGeneration.get())
                     }
                 } catch (e: Exception) {
                     request.completion.completeExceptionally(e)
@@ -127,10 +128,9 @@ class SiliconFlowVoiceProvider(
         speakScope.launch {
             for (prepared in playbackQueue) {
                 try {
-                    val result = playPreparedRequest(prepared)
-                    prepared.request.completion.complete(result)
+                    playPreparedRequest(prepared)
                 } catch (e: Exception) {
-                    prepared.request.completion.completeExceptionally(e)
+                    AppLogger.e(TAG, "TTS 播放队列处理失败", e)
                 }
             }
         }
@@ -167,10 +167,10 @@ class SiliconFlowVoiceProvider(
             TAG,
             "speak request interrupt=$interrupt len=${text.length} preview=\"${speechPreview(text)}\" rate=$rate pitch=$pitch voice=$voiceId paused=${isPaused.get()} initialized=$isInitialized extraKeys=${extraParams.keys}"
         )
+        if (interrupt) stop()
         val completion = CompletableDeferred<Boolean>()
         val request = SpeakRequest(
             text = text,
-            interrupt = interrupt,
             rate = rate,
             pitch = pitch,
             extraParams = extraParams,
@@ -188,9 +188,6 @@ class SiliconFlowVoiceProvider(
         }
 
         try {
-            if (request.interrupt && isSpeaking) {
-                stopPlaybackOnly()
-            }
 
             if (request.generation != stopGeneration.get()) {
                 return null
@@ -314,15 +311,6 @@ class SiliconFlowVoiceProvider(
         }
     }
 
-    private suspend fun playPreparedRequest(prepared: PreparedRequest): Boolean {
-        if (prepared.request.generation != stopGeneration.get()) {
-            prepared.audioFile.delete()
-            return false
-        }
-
-        return playAudioFileAndAwait(prepared.audioFile)
-    }
-
     private fun clearPendingRequests() {
         while (true) {
             val request = speakQueue.tryReceive().getOrNull() ?: break
@@ -338,6 +326,7 @@ class SiliconFlowVoiceProvider(
         }
     }
 
+    @Synchronized
     private fun stopPlaybackOnly(): Boolean {
         return try {
             isPaused.set(false)
@@ -360,21 +349,26 @@ class SiliconFlowVoiceProvider(
         }
     }
 
-    private suspend fun playAudioFileAndAwait(file: File): Boolean {
+    private suspend fun playPreparedRequest(prepared: PreparedRequest) {
+        val file = prepared.audioFile
+        if (prepared.request.generation != stopGeneration.get()) {
+            file.delete()
+            return
+        }
         if (!file.exists() || file.length() == 0L) {
             AppLogger.e(TAG, "Audio file is invalid: ${file.absolutePath}")
-            return false
+            return
         }
 
         currentPlaybackFile?.delete()
         currentPlaybackFile = file
 
-        return try {
+        try {
             AppLogger.d(TAG, "playAudioFileAndAwait start path=${file.absolutePath} size=${file.length()} paused=${isPaused.get()}")
             isPaused.set(false)
             withContext(Dispatchers.Main) {
                 mediaPlayer?.release()
-                mediaPlayer = MediaPlayer().apply {
+                val player = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
                             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
@@ -387,11 +381,18 @@ class SiliconFlowVoiceProvider(
                         true
                     }
                     prepare()
-                    start()
+                }
+                synchronized(this@SiliconFlowVoiceProvider) {
+                    if (prepared.request.generation != stopGeneration.get()) {
+                        player.release()
+                        return@withContext
+                    }
+                    mediaPlayer = player
+                    player.start()
+                    _isSpeaking.value = true
                 }
             }
 
-            _isSpeaking.value = true
             while (true) {
                 val player = mediaPlayer ?: break
                 if (!player.isPlaying && !isPaused.get()) {
@@ -400,10 +401,8 @@ class SiliconFlowVoiceProvider(
                 delay(100)
             }
             AppLogger.d(TAG, "playAudioFileAndAwait waitLoopExit paused=${isPaused.get()} speaking=${_isSpeaking.value}")
-            true
         } catch (e: Exception) {
             AppLogger.e(TAG, "播放音频失败", e)
-            false
         } finally {
             _isSpeaking.value = false
             isPaused.set(false)
@@ -431,7 +430,8 @@ class SiliconFlowVoiceProvider(
     override suspend fun pause(): Boolean {
         return try {
             AppLogger.d(TAG, "pause request paused=${isPaused.get()} speaking=${_isSpeaking.value} playerExists=${mediaPlayer != null}")
-            mediaPlayer?.pause()
+            val player = mediaPlayer ?: return false
+            player.pause()
             isPaused.set(true)
             _isSpeaking.value = false
             AppLogger.d(TAG, "pause result=true paused=${isPaused.get()} speaking=${_isSpeaking.value}")
@@ -445,7 +445,8 @@ class SiliconFlowVoiceProvider(
     override suspend fun resume(): Boolean {
         return try {
             AppLogger.d(TAG, "resume request paused=${isPaused.get()} speaking=${_isSpeaking.value} playerExists=${mediaPlayer != null}")
-            mediaPlayer?.start()
+            val player = mediaPlayer ?: return false
+            player.start()
             isPaused.set(false)
             _isSpeaking.value = true
             AppLogger.d(TAG, "resume result=true paused=${isPaused.get()} speaking=${_isSpeaking.value}")

@@ -59,6 +59,8 @@ internal class QueuedTtsPlayback(
                         request.completion.complete(false)
                     } else {
                         playbackQueue.send(PreparedRequest(request, audioFile))
+                        // 入队后即可预合成下一句，播放仍由单个消费者按顺序推进。
+                        request.completion.complete(isCurrent(request))
                     }
                 } catch (e: Exception) {
                     request.completion.completeExceptionally(e)
@@ -69,10 +71,9 @@ internal class QueuedTtsPlayback(
         scope.launch {
             for (prepared in playbackQueue) {
                 try {
-                    val result = playPreparedRequest(prepared)
-                    prepared.request.completion.complete(result)
+                    playPreparedRequest(prepared)
                 } catch (e: Exception) {
-                    prepared.request.completion.completeExceptionally(e)
+                    AppLogger.e(tag, "TTS 播放队列处理失败", e)
                 }
             }
         }
@@ -187,6 +188,7 @@ internal class QueuedTtsPlayback(
         stopPlaybackOnly()
     }
 
+    @Synchronized
     private fun stopPlaybackOnly(): Boolean {
         return try {
             isPaused.set(false)
@@ -204,15 +206,9 @@ internal class QueuedTtsPlayback(
         }
     }
 
-    private suspend fun playPreparedRequest(prepared: PreparedRequest): Boolean {
-        if (!isCurrent(prepared.request)) {
-            return false
-        }
-        playAudioFile(prepared.audioFile)
-        return true
-    }
-
-    private suspend fun playAudioFile(audioFile: File) {
+    private suspend fun playPreparedRequest(prepared: PreparedRequest) {
+        if (!isCurrent(prepared.request)) return
+        val audioFile = prepared.audioFile
         if (!audioFile.exists() || audioFile.length() == 0L) {
             AppLogger.e(tag, "Audio file is invalid: ${audioFile.absolutePath}")
             return
@@ -231,12 +227,18 @@ internal class QueuedTtsPlayback(
                         )
                         setDataSource(fis.fd)
                         prepare()
-                        start()
                     }
 
-                    mediaPlayer?.release()
-                    mediaPlayer = mp
-                    _isSpeaking.value = true
+                    synchronized(this@QueuedTtsPlayback) {
+                        // prepare 期间可能收到停止请求，检查与启动必须和 stop 互斥。
+                        if (!isCurrent(prepared.request)) {
+                            mp.release()
+                            return@withContext
+                        }
+                        mediaPlayer = mp
+                        mp.start()
+                        _isSpeaking.value = true
+                    }
                 }
             }
 

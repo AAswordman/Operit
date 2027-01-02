@@ -28,7 +28,9 @@ interface VoiceService {
      * @param rate 语速覆盖值（可选）。为 null 时使用设置中的全局语速。
      * @param pitch 音调覆盖值（可选）。为 null 时使用设置中的全局音调。
      * @param extraParams 额外的请求参数，用于传递特定于实现的参数
-     * @return 操作是否成功
+     * @return 系统 TTS 在提交成功时返回 true，带预合成队列的实现（HTTP、硅基流动、
+     * VITS）在合成并入队后返回 true，播放阶段错误由播放器记录。调用方不能依赖此函数
+     * 等待播放结束，播放状态请观察 [speakingStateFlow]。
      */
     suspend fun speak(
             text: String,
