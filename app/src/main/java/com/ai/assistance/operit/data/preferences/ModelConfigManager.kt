@@ -1,6 +1,7 @@
 package com.ai.assistance.operit.data.preferences
 
 import android.content.Context
+import com.ai.assistance.operit.api.chat.llmprovider.ThinkingQualityControl
 import com.ai.assistance.operit.api.chat.llmprovider.ThinkingQualityMappingRegistry
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.R
@@ -21,6 +22,7 @@ import com.ai.assistance.operit.data.model.StandardModelParameters
 import com.ai.assistance.operit.data.model.SummarySectionOverride
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ApiKeyInfo
+import com.ai.assistance.operit.data.model.getModelByIndex
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -405,19 +407,25 @@ class ModelConfigManager(
                 } else {
                     thinkingRulesForProvider(providerTypeId)
                 }
+    }
 
-        internal fun nextThinkingOptionIdForProvider(
-                current: ModelConfigData,
-                providerTypeId: String,
-                modelName: String,
-                apiEndpoint: String = ""
-        ): String =
-                // Keep a model's choice while editing it; built-in defaults apply only on provider changes.
-                if (current.apiProviderTypeId == providerTypeId) {
-                    current.thinkingOptionId
-                } else {
-                    firstThinkingOptionIdForModel(providerTypeId, modelName, apiEndpoint)
-                }
+    // Connection tests use the first configured model, before the chat slider can select a level.
+    private fun ModelConfigData.withAlignedThinkingOption(
+            previousProviderId: String = apiProviderTypeId
+    ): ModelConfigData {
+        val model = getModelByIndex(modelName, 0)
+        if (previousProviderId != apiProviderTypeId) {
+            val firstOption = firstThinkingOptionIdForRules(apiProviderTypeId, model, thinkingConfigurations, apiEndpoint)
+            return copy(thinkingOptionId = firstOption)
+        }
+        val mapping = ThinkingQualityMappingRegistry.resolve(apiProviderTypeId, model, apiEndpoint, thinkingConfigurations)
+        if (mapping.control != ThinkingQualityControl.LEVELS ||
+                mapping.options.isEmpty() ||
+                mapping.optionFor(thinkingOptionId) != null
+        ) {
+            return this
+        }
+        return copy(thinkingOptionId = mapping.options.first().id)
     }
 
     // Json解析器，支持宽松模式
@@ -485,10 +493,7 @@ class ModelConfigManager(
 
     // 保存配置
     suspend fun saveModelConfig(config: ModelConfigData) {
-        val configKey = stringPreferencesKey("config_${config.id}")
-        configDataStore.edit { preferences ->
-            preferences[configKey] = json.encodeToString(config)
-        }
+        saveConfigToDataStore(config.withAlignedThinkingOption())
     }
 
     // 从DataStore加载配置
@@ -678,7 +683,7 @@ class ModelConfigManager(
             modelName: String
     ): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(apiKey = apiKey, apiEndpoint = apiEndpoint, modelName = modelName)
+            it.copy(apiKey = apiKey, apiEndpoint = apiEndpoint, modelName = modelName).withAlignedThinkingOption()
         }
     }
 
@@ -698,9 +703,8 @@ class ModelConfigManager(
                     modelName = modelName,
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
-                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
-                    thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint)
-            )
+                    thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint)
+            ).withAlignedThinkingOption(it.apiProviderTypeId)
         }
     }
 
@@ -723,10 +727,9 @@ class ModelConfigManager(
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
                     thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
-                    thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint),
                     mnnForwardType = mnnForwardType,
                     mnnThreadCount = mnnThreadCount
-            )
+            ).withAlignedThinkingOption(it.apiProviderTypeId)
         }
     }
 
@@ -759,7 +762,6 @@ class ModelConfigManager(
                     apiProviderType = apiProviderType,
                     apiProviderTypeId = apiProviderTypeId,
                     thinkingConfigurations = nextThinkingRulesForProvider(it, apiProviderTypeId, apiEndpoint),
-                    thinkingOptionId = nextThinkingOptionIdForProvider(it, apiProviderTypeId, modelName, apiEndpoint),
                     mnnForwardType = mnnForwardType,
                     mnnThreadCount = mnnThreadCount,
                     llamaThreadCount = llamaThreadCount.coerceAtLeast(1),
@@ -773,13 +775,13 @@ class ModelConfigManager(
                     enableCodexWebSearch = enableCodexWebSearch,
                     enableClaude1hPromptCache = enableClaude1hPromptCache,
                     enableToolCall = enableToolCall
-            )
+            ).withAlignedThinkingOption(it.apiProviderTypeId)
         }
     }
 
     suspend fun updateThinkingConfigurations(configId: String, thinkingConfigurations: String): ModelConfigData {
         return updateConfigInternal(configId) {
-            it.copy(thinkingConfigurations = thinkingConfigurations)
+            it.copy(thinkingConfigurations = thinkingConfigurations).withAlignedThinkingOption()
         }
     }
 

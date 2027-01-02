@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ai.assistance.operit.api.chat.llmprovider.ThinkingConfigurationApplier
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.data.model.ModelConfigSummary
@@ -14,7 +15,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.mockito.Mockito
 import kotlinx.serialization.encodeToString
@@ -69,6 +72,82 @@ class ModelConfigSummariesFlowTest {
         assertEquals(thinkingConfigurations, afterUpdateSummaries.first().thinkingConfigurations)
         assertEquals("think-1", afterUpdateSummaries.first().thinkingOptionId)
         collector.join()
+    }
+
+    private val userLevelsRules =
+        """
+        [
+          {
+            "id": "user-reasoning-effort",
+            "control": "levels",
+            "parameterLabel": "reasoning_effort",
+            "required": true,
+            "options": [
+              {"id": "low", "label": "low", "path": "reasoning_effort", "value": "low"},
+              {"id": "high", "label": "high", "path": "reasoning_effort", "value": "high"},
+              {"id": "max", "label": "max", "path": "reasoning_effort", "value": "max"}
+            ]
+          }
+        ]
+        """.trimIndent()
+
+    private fun testManager() = ModelConfigManager(
+        Mockito.mock(Context::class.java),
+        TestPreferencesDataStore(MutableStateFlow(mutablePreferencesOf()))
+    )
+
+    // A required rule applies its option even though the connection test sends with thinking off.
+    private fun connectionTestRequest(rules: String, optionId: String): JSONObject {
+        val requestJson = JSONObject()
+        ThinkingConfigurationApplier.apply(
+            requestJson = requestJson,
+            providerTypeId = ApiProviderType.MINIMAX.name,
+            modelName = "MiniMax-M3.1-Flash",
+            apiEndpoint = "https://api.minimaxi.com/v1/chat/completions",
+            thinkingConfigurations = rules,
+            enableThinking = false,
+            optionId = optionId,
+        )
+        return requestJson
+    }
+
+    @Test
+    fun `saving required levels aligns the stored option before connection tests`() = runBlocking {
+        val manager = testManager()
+        val config = ModelConfigData(
+            id = "minimax", name = "MiniMax",
+            apiProviderType = ApiProviderType.MINIMAX, modelName = "MiniMax-M3.1-Flash"
+        )
+        manager.saveModelConfig(config)
+        assertThrows(IllegalArgumentException::class.java) { connectionTestRequest(userLevelsRules, "") }
+
+        manager.updateThinkingConfigurations(config.id, userLevelsRules)
+        val saved = requireNotNull(manager.getModelConfig(config.id))
+        assertEquals("low", saved.thinkingOptionId)
+        val request = connectionTestRequest(saved.thinkingConfigurations, saved.thinkingOptionId)
+        assertEquals("low", request.getString("reasoning_effort"))
+
+        manager.updateThinkingOptionId(config.id, "high")
+        assertEquals("high", manager.updateThinkingConfigurations(config.id, userLevelsRules).thinkingOptionId)
+        assertEquals("high", manager.updateThinkingConfigurations(config.id, "[]").thinkingOptionId)
+    }
+
+    @Test
+    fun `model and endpoint edits align with the first matching rule for the tested model`() = runBlocking {
+        val manager = testManager()
+        val rules = """[
+            {"match":{"endpointSuffix":["/responses"]},"control":"levels","options":[{"id":"fast"}]},
+            {"match":{"modelSuffix":["-pro"]},"control":"levels","options":[{"id":"full"}]}
+        ]"""
+        manager.saveModelConfig(
+            ModelConfigData(id = "custom", name = "Custom", thinkingConfigurations = rules, thinkingOptionId = "old")
+        )
+        val changed = manager.updateModelConfig("custom", "", "/chat", "model-pro,other", ApiProviderType.DEEPSEEK)
+        assertEquals("full", changed.thinkingOptionId)
+        val responses = manager.updateModelConfig("custom", "", "/responses", changed.modelName)
+        assertEquals("fast", responses.thinkingOptionId)
+        val switched = manager.updateModelConfig("custom", "", "/chat", "o3", ApiProviderType.OPENAI)
+        assertEquals("low", switched.thinkingOptionId)
     }
 
     private class TestPreferencesDataStore(
