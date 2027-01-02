@@ -1,5 +1,7 @@
 package com.ai.assistance.operit.ui.common.markdown
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -13,7 +15,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -21,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ai.assistance.operit.R
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -32,6 +37,41 @@ class EnhancedTableBlockAndroidTest {
 
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Test
+    fun linksInsideClickableMessage_handleTapsButLeaveLongPressToMessage() {
+        val content = mutableStateOf("| [Docs](https://example.org/docs) |")
+        val links = mutableListOf<String>()
+        var messageClicks = 0
+        var longPresses = 0
+        val tableDescription =
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.table_block)
+
+        composeTestRule.setContent {
+            MaterialTheme {
+                Column(
+                    Modifier.width(80.dp).combinedClickable(
+                        onClick = { messageClicks++ },
+                        onLongClick = { longPresses++ },
+                    )
+                ) {
+                    EnhancedTableBlock(tableContent = content.value, onLinkClick = { links.add(it) })
+                }
+            }
+        }
+
+        val table = composeTestRule.onNodeWithContentDescription(tableDescription, useUnmergedTree = true)
+        table.performTouchInput { click(center) }
+        table.performTouchInput { longClick(center) }
+        composeTestRule.runOnIdle { content.value = "| https://example.org |" }
+        table.performTouchInput { click(center) }
+        composeTestRule.runOnIdle {
+            assertEquals(listOf("https://example.org/docs", "https://example.org"), links)
+            assertEquals(0, messageClicks)
+            assertEquals(1, longPresses)
+        }
+    }
 
     @Test
     fun streamingContentUpdate_keepsHorizontalScrollInteractive() {

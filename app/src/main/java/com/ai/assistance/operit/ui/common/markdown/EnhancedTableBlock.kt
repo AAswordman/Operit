@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -265,11 +264,9 @@ fun EnhancedTableBlock(
                     .pointerInput(renderLayout, onLinkClick, scrollOffsetPx, touchSlop) {
                         if (onLinkClick == null) return@pointerInput
                         awaitEachGesture {
-                            val down =
-                                awaitFirstDown(
-                                    requireUnconsumed = false,
-                                    pass = PointerEventPass.Initial,
-                                )
+                            // Stay on Main so we don't see the same down again after the
+                            // message's combinedClickable consumes it, and can claim a link up first.
+                            val down = awaitFirstDown()
                             val pointerId = down.id
                             val downPosition = down.position
                             var exceededTouchSlop = false
@@ -277,7 +274,7 @@ fun EnhancedTableBlock(
                             var releaseChange: PointerInputChange? = null
 
                             while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Final)
+                                val event = awaitPointerEvent()
                                 if (event.changes.any { it.id != pointerId && it.pressed }) {
                                     cancelled = true
                                 }
@@ -289,7 +286,7 @@ fun EnhancedTableBlock(
                                 if ((change.position - downPosition).getDistance() > touchSlop) {
                                     exceededTouchSlop = true
                                 }
-                                if (change.isConsumed && change.pressed) {
+                                if (change.isConsumed) {
                                     cancelled = true
                                 }
                                 if (!change.pressed) {
@@ -300,6 +297,9 @@ fun EnhancedTableBlock(
 
                             val up = releaseChange
                             if (cancelled || exceededTouchSlop || up == null) {
+                                return@awaitEachGesture
+                            }
+                            if (up.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
                                 return@awaitEachGesture
                             }
                             val upPosition = up.position
