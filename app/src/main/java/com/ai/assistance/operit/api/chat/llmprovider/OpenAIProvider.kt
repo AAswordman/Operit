@@ -1479,11 +1479,10 @@ open class OpenAIProvider(
          */
         private var discardedTotal = 0
 
-        suspend fun emitContent(content: String) {
+        suspend fun emitContent(content: String, tokenText: String = content) {
             if (content.isNotNullOrEmpty()) {
-                emit(content)
-                receivedContent.append(content)
-                tokenCacheManager.addOutputTokens(ChatUtils.estimateTokenCount(content))
+                emitTag(content)
+                tokenCacheManager.addOutputTokens(ChatUtils.estimateTokenCount(tokenText))
                 onTokensUpdated(
                     tokenCacheManager.totalInputTokenCount,
                     tokenCacheManager.cachedInputTokenCount,
@@ -1492,18 +1491,14 @@ open class OpenAIProvider(
             }
         }
 
-        suspend fun emitThinkContent(thinkContent: String, tag: String = "think") {
-            if (thinkContent.isNotNullOrEmpty()) {
-                val wrapped = "<$tag>$thinkContent</$tag>"
-                emit(wrapped)
-                receivedContent.append(wrapped)
-                tokenCacheManager.addOutputTokens(ChatUtils.estimateTokenCount(thinkContent))
-                onTokensUpdated(
-                    tokenCacheManager.totalInputTokenCount,
-                    tokenCacheManager.cachedInputTokenCount,
-                    tokenCacheManager.outputTokenCount
-                )
-            }
+        // The XML splitters can miss a start tag appended in the middle of a line.
+        fun thinkStartTag(): String =
+            if (receivedContent.isEmpty() || receivedContent.last() == '\n') "<think>" else "\n<think>"
+
+        suspend fun emitThinkContent(thinkContent: String, asBlock: Boolean = true) {
+            if (!thinkContent.isNotNullOrEmpty()) return
+            val text = ChatUtils.escapeThinkingContent(thinkContent)
+            emitContent(if (asBlock) "${thinkStartTag()}$text</think>" else text, tokenText = thinkContent)
         }
 
         suspend fun emitTag(tag: String) {
@@ -1877,7 +1872,6 @@ open class OpenAIProvider(
         var chunkCount: Int = 0,
         var lastLogTime: Long = System.currentTimeMillis(),
         var isInReasoningMode: Boolean = false,
-        var hasEmittedThinkStart: Boolean = false,
         var hasEmittedRegularContent: Boolean = false,
         var reasoningObserved: Boolean = false,
         var isFirstResponse: Boolean = true,
@@ -2030,11 +2024,7 @@ open class OpenAIProvider(
         emitter: StreamEmitter
     ) {
         // 如果正在思考模式，收到工具调用时应先关闭思考标签
-        if (state.isInReasoningMode) {
-            state.isInReasoningMode = false
-            emitter.emitTag("</think>")
-            state.hasEmittedThinkStart = false
-        }
+        closeReasoningModeIfOpen(state, emitter)
 
         for (i in 0 until toolCallsDeltas.length()) {
             val deltaCall = toolCallsDeltas.getJSONObject(i)
@@ -2909,24 +2899,17 @@ open class OpenAIProvider(
         val hasRegular = regularContent.isNotNullOrEmpty()
 
         // 处理思考内容
-        if (hasReasoning && !state.hasEmittedRegularContent) {
+        if (hasReasoning && !state.hasEmittedRegularContent && !hasOpenToolCalls(state)) {
             if (!state.isInReasoningMode) {
                 state.isInReasoningMode = true
-                if (!state.hasEmittedThinkStart) {
-                    emitter.emitTag("<think>")
-                    state.hasEmittedThinkStart = true
-                }
+                emitter.emitTag(emitter.thinkStartTag())
             }
-            emitter.emitContent(reasoningContent)
+            emitter.emitThinkContent(reasoningContent, asBlock = false)
         }
         // 处理常规内容
         if (hasRegular) {
             // 如果之前在思考模式，现在切换到了常规内容，需要关闭思考标签
-            if (state.isInReasoningMode) {
-                state.isInReasoningMode = false
-                emitter.emitTag("</think>")
-                state.hasEmittedThinkStart = false
-            }
+            closeReasoningModeIfOpen(state, emitter)
 
             // 硬切策略：正文一旦开始输出，后续到达的推理内容全部忽略
             state.hasEmittedRegularContent = true
@@ -2950,7 +2933,6 @@ open class OpenAIProvider(
         }
         state.isInReasoningMode = false
         emitter.emitTag("</think>")
-        state.hasEmittedThinkStart = false
     }
 
     private fun responsesReasoningTextKey(event: JSONObject): String? {
@@ -3082,7 +3064,13 @@ open class OpenAIProvider(
                     ""
                 }
 
-            // 处理工具调用
+            // A delta can carry both reasoning and the first tool call. Finish the thought
+            // before opening the tool so it cannot become part of the tool's arguments.
+            val reasoningContent = delta.optString("reasoning_content", "").ifBlank {
+                delta.optString("reasoning", "")
+            }
+            processContentDelta(reasoningContent, "", state, emitter)
+
             val toolCallsDeltas = delta.optJSONArray("tool_calls")
             if (toolCallsDeltas != null && toolCallsDeltas.length() > 0 && enableToolCall) {
                 processToolCallsDelta(toolCallsDeltas, state, emitter)
@@ -3093,12 +3081,7 @@ open class OpenAIProvider(
                 handleFinishReason(finishReason, state, emitter, onTokensUpdated)
             }
 
-            // 处理内容
-            val reasoningContent = delta.optString("reasoning_content", "").ifBlank {
-                delta.optString("reasoning", "")
-            }
-            val regularContent = delta.optString("content", "")
-            processContentDelta(reasoningContent, regularContent, state, emitter)
+            processContentDelta("", delta.optString("content", ""), state, emitter)
         }
         // 处理message格式（非流式响应）
         else {
@@ -3109,15 +3092,8 @@ open class OpenAIProvider(
                 }
                 val regularContent = message.optString("content", "")
 
-                // 先处理思考内容（如果有）
-                if (reasoningContent.isNotNullOrEmpty() && !state.hasEmittedRegularContent) {
-                    emitter.emitThinkContent(reasoningContent)
-                }
-                // 然后处理常规内容
-                if (regularContent.isNotNullOrEmpty()) {
-                    state.hasEmittedRegularContent = true
-                    emitter.emitContent(regularContent)
-                }
+                processContentDelta(reasoningContent, regularContent, state, emitter)
+                closeReasoningModeIfOpen(state, emitter)
             }
         }
 
@@ -3150,11 +3126,7 @@ open class OpenAIProvider(
                 if (data == "[DONE]") {
                     flushImageBuffers(state, emitter)
                     closeAllOpenToolCalls(state, emitter)
-                    if (state.isInReasoningMode) {
-                        state.isInReasoningMode = false
-                        emitter.emitTag("</think>")
-                        state.hasEmittedThinkStart = false
-                    }
+                    closeReasoningModeIfOpen(state, emitter)
                     state.streamCompletionConfirmed = true
                     AppLogger.d("AIService", "【发送消息】收到流结束标记[DONE]")
                     break
@@ -3196,6 +3168,7 @@ open class OpenAIProvider(
                 throw IOException(context.getString(R.string.openai_error_network_interrupted))
             }
 
+            closeReasoningModeIfOpen(state, emitter)
             closeAllOpenToolCalls(state, emitter)
 
             AppLogger.d(

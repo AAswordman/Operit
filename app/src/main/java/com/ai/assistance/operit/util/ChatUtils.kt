@@ -17,6 +17,12 @@ object ChatUtils {
     private val thinkCapturePattern =
         Regex("<think(?:ing)?>([\\s\\S]*?)</think(?:ing)?>", RegexOption.DOT_MATCHES_ALL)
 
+    // A word joiner keeps quoted XML readable without letting the stream splitters or
+    // tool/history regexes recognize it. Protect '<' even at the end of a delta.
+    private const val LITERAL_THINKING_LT = "<\u2060"
+
+    internal fun escapeThinkingContent(text: String): String = text.replace("<", LITERAL_THINKING_LT)
+
     fun stripGeminiThoughtSignatureMeta(content: String): String {
         return ChatMarkupRegex.removeGeminiThoughtSignatureMeta(content)
     }
@@ -85,10 +91,12 @@ object ChatUtils {
             return Pair(content.trim(), "")
         }
         val thinkMatches = thinkCapturePattern.findAll(content)
-        val thinkingContent = thinkMatches.joinToString("\n") { it.groupValues[1].trim() }
-        val contentWithoutThink =
-            content.replace(thinkCapturePattern, "").replace(searchContentPattern, "").trim()
-        return Pair(contentWithoutThink, thinkingContent)
+        // Restore literals only after isolating the provider's reasoning field. An interrupted
+        // block must stay out of the assistant body even if it has no closing tag to capture.
+        val thinkingContent = thinkMatches.joinToString("\n") {
+            it.groupValues[1].trim().replace(LITERAL_THINKING_LT, "<")
+        }
+        return Pair(removeThinkingContent(content), thinkingContent)
     }
 
     private fun containsThinkOrSearchMarkup(content: String): Boolean {

@@ -15,6 +15,11 @@ class ChatUtilsThinkingEdgeTest {
         assertEquals("x", result.second)
     }
 
+    @Test fun extractThinkingContent_keepsInterruptedReasoningOutOfBody() {
+        val partial = ChatUtils.escapeThinkingContent("quote </think> private")
+        assertEquals("answer" to "", ChatUtils.extractThinkingContent("answer<think>$partial"))
+    }
+
     @Test fun removeThinkingContent_handlesSearchOnlyContent() {
         assertEquals("", ChatUtils.removeThinkingContent("<search>x</search>"))
     }
