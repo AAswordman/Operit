@@ -318,4 +318,6 @@
     <string name="pkg_config_env_vars">環境変数の設定</string>
     <string name="pkg_no_env_vars">有効なツールパッケージに環境変数の指定はありません。</string>
     <string name="settings_env_vars_subtitle">ツールパッケージの API キーはここで設定し、チャットには送信しないでください</string>
+    <string name="context_window">コンテキスト: %1$s</string>
+    <string name="context_window_with_reported">コンテキスト: %1$s（前回の報告値 %2$s）</string>
 </resources>

@@ -34,6 +34,9 @@ class TokenStatisticsDelegate(
     private val _perRequestTokenCount = MutableStateFlow<Pair<Long, Long>?>(null)
     val perRequestTokenCountFlow: StateFlow<Pair<Long, Long>?> = _perRequestTokenCount.asStateFlow()
 
+    private val _lastReportedInput = MutableStateFlow<Long?>(null)
+    val lastReportedInputFlow: StateFlow<Long?> = _lastReportedInput.asStateFlow()
+
     // --- Internal State ---
     private var lastCurrentWindowSize = 0L
     private var tokenCollectorJob: Job? = null
@@ -53,7 +56,16 @@ class TokenStatisticsDelegate(
 
     private fun isActiveKey(key: String): Boolean = key == chatKey(activeChatId)
 
+    // Each chat service already retains its last report. Read only the active service on a switch.
+    @Synchronized
+    private fun refreshReportedInput() {
+        val chatId = activeChatId
+        val service = if (chatId == null) getEnhancedAiService() else boundServicesByChatKey[chatKey(chatId)]
+        _lastReportedInput.value = service?.lastReportedInputTokens?.value
+    }
+
     private fun refreshActiveFromCache() {
+        refreshReportedInput()
         val key = chatKey(activeChatId)
         val input = cumulativeInputTokensByChatKey[key] ?: 0L
         val output = cumulativeOutputTokensByChatKey[key] ?: 0L
@@ -112,6 +124,9 @@ class TokenStatisticsDelegate(
                 }
             }
             launch {
+                service.lastReportedInputTokens.collect { refreshReportedInput() }
+            }
+            launch {
                 service.requestWindowEstimateFlow.collect { windowSize ->
                     handleRequestWindowEstimate(
                         key = chatKey(null),
@@ -143,6 +158,9 @@ class TokenStatisticsDelegate(
                     }
                 }
                 launch {
+                    service.lastReportedInputTokens.collect { refreshReportedInput() }
+                }
+                launch {
                     service.requestWindowEstimateFlow.collect { windowSize ->
                         handleRequestWindowEstimate(
                             key = key,
@@ -163,6 +181,7 @@ class TokenStatisticsDelegate(
         _cumulativeOutputTokens.value = 0L
         _currentWindowSize.value = 0L
         _perRequestTokenCount.value = null
+        _lastReportedInput.value = null
         lastCurrentWindowSize = 0L
 
         cumulativeInputTokensByChatKey.clear()

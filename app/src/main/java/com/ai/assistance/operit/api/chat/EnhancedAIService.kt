@@ -3,6 +3,8 @@ package com.ai.assistance.operit.api.chat
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.ai.assistance.operit.data.stats.ProviderUsageNormalizer
+import com.ai.assistance.operit.data.stats.ProviderUsageSnapshot
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.ChatMarkupRegex
 import com.ai.assistance.operit.util.ChatTrace
@@ -256,6 +258,7 @@ class EnhancedAIService private constructor(private val context: Context) {
             }.distinct()
 
             allInstances.forEach { instance ->
+                instance._lastReportedInputTokens.value = null
                 instance.initScope.launch {
                     runCatching {
                         instance.multiServiceManager.resetAllTokenCounters()
@@ -408,6 +411,30 @@ class EnhancedAIService private constructor(private val context: Context) {
     // Per-request token counts
     private val _perRequestTokenCounts = MutableStateFlow<Pair<Long, Long>?>(null)
     val perRequestTokenCounts: StateFlow<Pair<Long, Long>?> = _perRequestTokenCounts.asStateFlow()
+
+    private val _lastReportedInputTokens = MutableStateFlow<Long?>(null)
+    val lastReportedInputTokens: StateFlow<Long?> = _lastReportedInputTokens.asStateFlow()
+
+    // A provider can report partial usage and retry. Only expose the finalized attempt.
+    private class ReportedInput {
+        private val inputs = ConcurrentHashMap<Int, Long>()
+        var tokens: Long? = null
+            private set
+
+        suspend fun onUsage(snapshot: ProviderUsageSnapshot, attempt: Int) {
+            val input = snapshot.totalInputTokens
+            when {
+                snapshot.source == ProviderUsageNormalizer.SOURCE_MNN ||
+                    snapshot.source == ProviderUsageNormalizer.SOURCE_LLAMA -> inputs.remove(attempt)
+                input != null -> inputs[attempt] = input
+                snapshot.completeSnapshot -> inputs.remove(attempt)
+            }
+        }
+
+        suspend fun onFinalized(attempt: Int?) {
+            tokens = attempt?.let(inputs::get)
+        }
+    }
 
     // Stable request window estimate for the next model hop.
     private val _requestWindowEstimate = MutableStateFlow<Long?>(null)
@@ -1097,6 +1124,7 @@ class EnhancedAIService private constructor(private val context: Context) {
                     AppLogger.d(TAG, "sendMessage本地耗时: getAIServiceForFunction=${tAfterGetService - tAfterModelParams}ms")
 
                     // 清空之前的单次请求token计数
+                    if (!isSubTask) _lastReportedInputTokens.value = null
                     _perRequestTokenCounts.value = null
                     currentRequestInputTokenCount = 0L
                     currentRequestOutputTokenCount = 0L
@@ -1181,6 +1209,7 @@ class EnhancedAIService private constructor(private val context: Context) {
                     AppLogger.d(TAG, "sendMessage请求前准备耗时: ${tAfterGetTools - startTime}ms, 流式输出: $stream")
                     val requestStartTime = messageTimingNow()
                     val roundStartLength = execContext.emittedLength
+                    val reportedInput = ReportedInput()
                     val responseStream =
                             serviceForFunction.sendMessage(
                                     context = this@EnhancedAIService.context,
@@ -1195,6 +1224,8 @@ class EnhancedAIService private constructor(private val context: Context) {
                                         currentRequestCachedInputTokenCount = cachedInput.coerceAtLeast(0)
                                         _perRequestTokenCounts.value = Pair(input, output)
                                     },
+                                     onUsageReported = reportedInput::onUsage,
+                                     onUsageFinalized = reportedInput::onFinalized,
                                      onNonFatalError = onNonFatalError,
                             )
                     // 收到第一个响应，更新状态
@@ -1253,6 +1284,10 @@ class EnhancedAIService private constructor(private val context: Context) {
                         countingCollector.emit(content)
                     }
                     providerStreamCollectionStarted = false
+
+                    if (!isSubTask && isExecutionContextActive(execContext)) {
+                        _lastReportedInputTokens.value = reportedInput.tokens
+                    }
 
                     // Update accumulated token counts and persist them
                     val inputTokens = serviceForFunction.inputTokenCount
@@ -2414,6 +2449,7 @@ class EnhancedAIService private constructor(private val context: Context) {
             modelConfig = modelSnapshot.config
         )
  
+        if (!isSubTask) _lastReportedInputTokens.value = null
         val currentTokens = estimatePreparedRequestWindow(
             serviceForFunction = serviceForFunction,
             preparedHistory = currentChatHistory,
@@ -2452,6 +2488,7 @@ class EnhancedAIService private constructor(private val context: Context) {
             try {
                 // 发送消息并获取响应流
                 val aiStartTime = messageTimingNow()
+                val reportedInput = ReportedInput()
                 val responseStream =
                         serviceForFunction.sendMessage(
                                 context = this@EnhancedAIService.context,
@@ -2466,6 +2503,8 @@ class EnhancedAIService private constructor(private val context: Context) {
                                     currentRequestCachedInputTokenCount = cachedInput.coerceAtLeast(0)
                                     _perRequestTokenCounts.value = Pair(input, output)
                                 },
+                                 onUsageReported = reportedInput::onUsage,
+                                 onUsageFinalized = reportedInput::onFinalized,
                                  onNonFatalError = onNonFatalError,
                         )
 
@@ -2518,6 +2557,10 @@ class EnhancedAIService private constructor(private val context: Context) {
 
                     // 通过收集器将内容发射出去，让UI可以接收到
                     collector.emit(content)
+                }
+
+                if (!isSubTask && isExecutionContextActive(context)) {
+                    _lastReportedInputTokens.value = reportedInput.tokens
                 }
 
                 // Update accumulated token counts and persist them
@@ -2959,6 +3002,7 @@ class EnhancedAIService private constructor(private val context: Context) {
         _inputProcessingState.value = InputProcessingState.Idle
 
         // Reset per-request token counts
+        _lastReportedInputTokens.value = null
         _perRequestTokenCounts.value = null
         accumulatedInputTokenCount = 0L
         accumulatedOutputTokenCount = 0L

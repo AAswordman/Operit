@@ -120,6 +120,7 @@ fun ChatScreenHeader(
     val maxWindowSizeInK by actualViewModel.maxWindowSizeInK.collectAsState()
     val inputTokenCount by actualViewModel.inputTokenCount.collectAsState()
     val outputTokenCount by actualViewModel.outputTokenCount.collectAsState()
+    val lastReportedInput by actualViewModel.lastReportedInput.collectAsState()
 
     val permissionLauncher =
         rememberLauncherForActivityResult(
@@ -226,7 +227,20 @@ fun ChatScreenHeader(
                                         .background(MaterialTheme.colorScheme.surface)
                 ) {
                     DropdownMenuItem(
-                        text = { Text(stringResource(R.string.context_window, currentWindowSize)) },
+                        text = {
+                            val input = lastReportedInput
+                            val label =
+                                    if (input != null) {
+                                        stringResource(
+                                                R.string.context_window_with_reported,
+                                                currentWindowSize,
+                                                input
+                                        )
+                                    } else {
+                                        stringResource(R.string.context_window, currentWindowSize)
+                                    }
+                            Text(label, maxLines = 2)
+                        },
                         onClick = {},
                         enabled = false
                     )

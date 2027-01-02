@@ -318,6 +318,7 @@ class ChatViewModel(private val context: Context) : ViewModel() {
     val inputTokenCount: StateFlow<Long> by lazy { tokenStatsDelegate.cumulativeInputTokensFlow }
     val outputTokenCount: StateFlow<Long> by lazy { tokenStatsDelegate.cumulativeOutputTokensFlow }
     val perRequestTokenCount: StateFlow<Pair<Long, Long>?> by lazy { tokenStatsDelegate.perRequestTokenCountFlow }
+    val lastReportedInput: StateFlow<Long?> by lazy { tokenStatsDelegate.lastReportedInputFlow }
 
 
 
