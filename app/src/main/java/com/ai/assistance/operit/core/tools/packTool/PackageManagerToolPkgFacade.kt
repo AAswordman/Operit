@@ -945,6 +945,7 @@ internal class PackageManagerToolPkgFacade(
                 "toolPkgId" to runtime.packageName,
                 "containerPackageName" to runtime.packageName,
                 "__operit_ui_package_name" to runtime.packageName,
+                "__operit_toolpkg_main_hook" to true,
                 "__operit_script_screen" to runtime.mainEntry
             )
             if (!normalizedPluginId.isNullOrBlank()) {

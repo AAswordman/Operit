@@ -7,6 +7,10 @@ status: complete
 
 Prompt 与摘要 Hook 通过不同注册方法接入聊天处理链。它们共用一套结构化上下文类型，但事件、可修改字段和字符串返回解释都由 Hook 家族及当前 stage 决定。
 
+请在主模块导出的 `registerToolPkg()` 中注册 Prompt Hook，并导出回调函数。宿主在加载包时收集声明，运行时会在独立的 JS 引擎中重新执行主模块。此时模块顶层的 Prompt Hook 声明不会重复注册。回调执行期间不能动态添加 Hook。
+
+外部安装的 ToolPkg 需要在包管理器中启用容器，`enabled_by_default` 不能替代用户授权。禁用容器后，聊天请求不再派发该包的 Hook。
+
 ## 公共事件封套
 
 ```ts

@@ -490,12 +490,15 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                 return copyObject(definition, '');
             }
 
-            function resolveCurrentCallParams() {
+            function resolveCurrentCallState() {
                 var callId = String(root.__operitCurrentCallId || '').trim();
-                var callState =
-                    callId && typeof root.__operitGetCallState === 'function'
-                        ? root.__operitGetCallState(callId)
-                        : null;
+                return callId && typeof root.__operitGetCallState === 'function'
+                    ? root.__operitGetCallState(callId)
+                    : null;
+            }
+
+            function resolveCurrentCallParams() {
+                var callState = resolveCurrentCallState();
                 var params =
                     callState && callState.params && typeof callState.params === 'object'
                         ? callState.params
@@ -749,15 +752,29 @@ internal fun buildToolPkgRegistrationBridgeScript(): String {
                 apiMethod('registerChatViewHook', 'registerToolPkgChatViewHook'),
                 apiMethod('registerChatMessageHook', 'registerToolPkgChatMessageHook'),
                 apiMethod('registerToolLifecycleHook', 'registerToolPkgToolLifecycleHook'),
+                apiMethod('registerSummaryGenerateHook', 'registerToolPkgSummaryGenerateHook')
+            ].forEach(installFunctionRegistration);
+
+            [
                 apiMethod('registerPromptInputHook', 'registerToolPkgPromptInputHook'),
                 apiMethod('registerPromptHistoryHook', 'registerToolPkgPromptHistoryHook'),
                 apiMethod('registerPromptEstimateHistoryHook', 'registerToolPkgPromptEstimateHistoryHook'),
                 apiMethod('registerSystemPromptComposeHook', 'registerToolPkgSystemPromptComposeHook'),
                 apiMethod('registerToolPromptComposeHook', 'registerToolPkgToolPromptComposeHook'),
                 apiMethod('registerPromptFinalizeHook', 'registerToolPkgPromptFinalizeHook'),
-                apiMethod('registerPromptEstimateFinalizeHook', 'registerToolPkgPromptEstimateFinalizeHook'),
-                apiMethod('registerSummaryGenerateHook', 'registerToolPkgSummaryGenerateHook')
-            ].forEach(installFunctionRegistration);
+                apiMethod('registerPromptEstimateFinalizeHook', 'registerToolPkgPromptEstimateFinalizeHook')
+            ].forEach(function(entry) {
+                var register = buildFunctionRegistration(entry.apiName, entry.nativeMethod);
+                api[entry.apiName] = function(definition) {
+                    // The registration engine already captured top-level declarations. Replaying
+                    // them in a hook engine would abort module loading before the callback runs.
+                    var callState = resolveCurrentCallState();
+                    if (callState && callState.replayingToolPkgMain) {
+                        return;
+                    }
+                    register(definition);
+                };
+            });
 
             api.registerAiProvider = function(definition) {
                 var normalized = normalizeAiProviderDefinition(definition, 'registerAiProvider');

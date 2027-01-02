@@ -1350,12 +1350,15 @@ internal fun buildExecutionRuntimeBridgeScript(): String {
                         var previousActiveExports = root.__operitActiveModuleExports;
                         root.__operitActiveModule = module;
                         root.__operitActiveModuleExports = exports;
+                        callState.replayingToolPkgMain =
+                            !registrationMode && toBoolean(readCallValue('__operit_toolpkg_main_hook', false));
                         try {
                             mainFactory(module, exports, require, callRuntime);
                         } catch (error) {
                             delete moduleCache[mainModuleKey];
                             throw error;
                         } finally {
+                            callState.replayingToolPkgMain = false;
                             root.__operitActiveModule = previousActiveModule;
                             root.__operitActiveModuleExports = previousActiveExports;
                         }
