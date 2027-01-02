@@ -306,4 +306,12 @@
     <string name="character_card_workspace_none">設定しない</string>
     <string name="character_card_workspace_select">デフォルトのワークスペースを選択</string>
     <string name="character_card_workspace_empty_hint">リポジトリがありません。ファイルマネージャーで追加してください。</string>
+    <string name="memory_auto_update_runtime_status">抽出待ちのメモリは%1$d件、次の保存まであと%2$d分です</string>
+    <string name="memory_auto_update_last_outcome">前回の自動保存結果：%1$s</string>
+    <string name="memory_auto_update_last_outcome_idle">未実行</string>
+    <string name="memory_auto_update_last_outcome_saved">メモリを保存しました</string>
+    <string name="memory_auto_update_last_outcome_no_memory">保存するメモリはありません</string>
+    <string name="memory_auto_update_last_outcome_failed">保存に失敗しました</string>
+    <string name="memory_auto_update_dead_letter_count">試行回数の上限に達して自動再試行を停止した項目は%1$d件です</string>
+    <string name="chat_memory_no_new_content">この会話には新たに保存するメモリがないとモデルが判断しました</string>
 </resources>

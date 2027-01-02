@@ -13,6 +13,7 @@ import com.ai.assistance.operit.api.chat.enhance.FileBindingService
 import com.ai.assistance.operit.api.chat.enhance.MultiServiceManager
 import com.ai.assistance.operit.api.chat.enhance.ToolExecutionManager
 import com.ai.assistance.operit.api.chat.enhance.SubtaskExecutionState
+import com.ai.assistance.operit.api.chat.library.MemoryLibrary
 import com.ai.assistance.operit.api.chat.llmprovider.AIService
 import com.ai.assistance.operit.core.chat.logMessageTiming
 import com.ai.assistance.operit.core.chat.messageTimingNow
@@ -3277,15 +3278,15 @@ class EnhancedAIService private constructor(private val context: Context) {
         conversationHistory: List<Pair<String, String>>,
         lastContent: String,
         memorySpaceIdOverride: String? = null,
-        onSuccess: (suspend () -> Unit)? = null,
+        onSuccess: (suspend (MemoryLibrary.MemorySaveResult) -> Unit)? = null,
         onError: (suspend (Exception) -> Unit)? = null
     ) {
         AppLogger.d(TAG, "手动触发记忆更新...")
         toolProcessingScope.launch {
             try {
-                acquireAIServiceForFunction(FunctionType.MEMORY).use { lease ->
+                val result = acquireAIServiceForFunction(FunctionType.MEMORY).use { lease ->
                     // This coroutine owns the lease until the actual memory operation finishes.
-                    com.ai.assistance.operit.api.chat.library.MemoryLibrary.saveMemoryNow(
+                    MemoryLibrary.saveMemoryNow(
                         context = context,
                         toolHandler = toolHandler,
                         conversationHistory = conversationHistory,
@@ -3294,8 +3295,8 @@ class EnhancedAIService private constructor(private val context: Context) {
                         profileIdOverride = memorySpaceIdOverride
                     )
                 }
-                AppLogger.d(TAG, "手动记忆更新成功")
-                onSuccess?.invoke()
+                AppLogger.d(TAG, "手动记忆更新完成: result=$result")
+                onSuccess?.invoke(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
