@@ -12,7 +12,7 @@
 
 新增 `ui/features/annualreport/`：
 
-- `AnnualReportActivity`：不导出，全屏沉浸，内嵌 WebView；配置变化时不重建，保住翻页进度
+- `AnnualReportActivity` 不导出，全屏沉浸，内嵌 WebView。配置变化时不重建，保留滚动进度
 - `AnnualReportLauncher.launch(context, year, dark)`：唯一的启动方法；`AnnualReportEdition.YEAR` 是当前打包的年份
 - `AnnualReportWebSupport.kt`：资源与数据的路径处理、离线拦截和原生桥
 - `entry/AnnualReportEntryBadge.kt`：侧边栏入口徽章；`entry/AnnualReportBadgeArt.kt` 由脚本生成

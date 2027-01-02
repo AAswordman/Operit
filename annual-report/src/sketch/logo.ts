@@ -1,5 +1,4 @@
-import { pen } from './pen.ts';
-import { svgEl } from './svg.ts';
+import { svgEl, svgRoot } from './svg.ts';
 
 // 取自 app/src/main/assets/logo.svg 的图形路径，原始坐标范围约 155 × 155。
 const LOGO_PATH =
@@ -9,23 +8,9 @@ const LOGO_PATH =
   'M63.5,87.0683C65.9853,87.0683 68,89.083 68,91.5683C68,94.0536 65.9853,96.0683 63.5,96.0683C61.0147,96.0683 59,94.0536 59,91.5683C59,89.083 61.0147,87.0683 63.5,87.0683Z' +
   'M42.2329,115.3C48.1215,124.724 65.9414,131.035 85.9089,128C103.705,125.295 118.071,115.947 123.087,106.321L42.2329,115.3Z';
 
-/** 用画笔重新描一遍 Operit 的图标：排线填色加双线轮廓。 */
-export function sketchLogo(size: number, seed: number): SVGGElement {
-  const scale = size / 160;
-  const group = svgEl('g', { transform: `scale(${scale})` });
-  group.append(
-    // 外层缩放会同时放大线宽，这里按缩放比例反算，让屏幕上的线宽固定。
-    pen.path(LOGO_PATH, {
-      seed,
-      stroke: 'ink',
-      strokeWidth: 1.5 / scale,
-      fill: 'lavender',
-      fillStyle: 'hachure',
-      hachureGap: 4.2 / scale,
-      fillWeight: 1.2 / scale,
-      hachureAngle: -38,
-      roughness: 1.1,
-    }),
-  );
-  return group;
+/** 小尺寸的烫金印记与手绘图标共用原始轮廓。 */
+export function foilLogo(): SVGSVGElement {
+  const svg = svgRoot(160, 160, 'foil-logo');
+  svg.append(svgEl('path', { d: LOGO_PATH, fill: 'currentColor', 'fill-rule': 'evenodd' }));
+  return svg;
 }

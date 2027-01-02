@@ -274,7 +274,7 @@
             </intent-filter>
         </activity>
 
-        <!-- 年度报告：只由 AnnualReportLauncher 启动；配置变化时不重建，保住 WebView 里的翻页进度 -->
+        <!-- 年度报告只由 AnnualReportLauncher 启动。配置变化时不重建，保住 WebView 里的滚动进度。 -->
         <activity
             android:name=".ui.features.annualreport.AnnualReportActivity"
             android:exported="false"

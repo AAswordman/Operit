@@ -131,6 +131,8 @@ internal class ScopedAssetsPathHandler(context: Context, private val root: Strin
                 "json" to "application/json",
                 "svg" to "image/svg+xml",
                 "png" to "image/png",
+                "webp" to "image/webp",
+                "mp3" to "audio/mpeg",
                 "woff2" to "font/woff2",
             )
     }

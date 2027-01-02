@@ -35,7 +35,17 @@ function devReportData(): Plugin {
             sendJson(res, 500, { message: '模拟错误：读取 messages 表失败' });
             return;
           }
-          const exportName = fixture === 'empty' ? 'emptyUserReport' : fixture === 'guest' ? 'guestUserReport' : 'userReport';
+          let exportName = 'userReport';
+          if (fixture === 'empty') exportName = 'emptyUserReport';
+          if (fixture === 'sparse') exportName = 'sparseReport';
+          if (fixture === 'single') exportName = 'singleReport';
+          if (fixture === 'dense') exportName = 'denseReport';
+          if (fixture === 'limited') exportName = 'limitedReport';
+          if (fixture === 'journal') exportName = 'journalReport';
+          if (fixture === 'creator') exportName = 'creatorReport';
+          if (fixture === 'guest') exportName = 'guestUserReport';
+          if (fixture === 'unmetered') exportName = 'unmeteredUserReport';
+          if (fixture === 'year-end') exportName = 'yearEndUserReport';
           loadFixture(server, '/fixtures/user-2026.ts', exportName)
             .then((value) => sendJson(res, 200, value))
             .catch((error: unknown) => {

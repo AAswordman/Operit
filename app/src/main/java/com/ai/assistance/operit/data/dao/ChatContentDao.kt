@@ -200,6 +200,39 @@ abstract class ChatContentDao {
         timestamp: Long,
     ): MessageContentRow?
 
+    // 分支继承的原文仍保留父消息的时间戳。同一时点的独立编辑按各自的内容统计。
+    @Query(
+        MESSAGE_CONTENT_ROW_QUERY + """
+        WHERE sender = 'user' AND timestamp >= :startMs AND timestamp < :endMs
+          AND messageId > :afterId
+          AND NOT EXISTS (
+            SELECT 1 FROM chats child
+            JOIN messages original ON original.chatId = child.parentChatId
+              AND original.timestamp = messages.timestamp AND original.sender = 'user'
+            WHERE child.id = messages.chatId AND original.content = messages.content
+          )
+        ORDER BY messageId LIMIT 64
+        """
+    )
+    protected abstract suspend fun queryAnnualUserMessages(
+        startMs: Long,
+        endMs: Long,
+        afterId: Long,
+    ): List<MessageContentRow>
+
+    /** 一批只保留首块，超长正文逐条读完即释放，避免附件把整批消息撑进内存。 */
+    @Transaction
+    open suspend fun visitAnnualUserBatch(
+        startMs: Long,
+        endMs: Long,
+        afterId: Long,
+        visit: (String) -> Unit,
+    ): Long? {
+        val rows = queryAnnualUserMessages(startMs, endMs, afterId)
+        for (row in rows) visit(materializeMessage(row).content)
+        return rows.lastOrNull()?.message?.messageId
+    }
+
     @Query(
         "SELECT CAST(SUBSTR(CAST(content AS BLOB), :startByte, :byteCount) AS BLOB)" +
             " FROM messages WHERE messageId = :messageId"

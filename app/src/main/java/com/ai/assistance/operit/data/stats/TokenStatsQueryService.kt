@@ -101,13 +101,13 @@ object TokenStatsQueryService {
             )
             val displayModels = buildDisplayModels(rows, prices, params)
             val year = Instant.ofEpochMilli(range.startMs).atZone(zone).year
-            val monthTotals = (1..12).map { month ->
+            val months = (1..12).map { month ->
                 val monthStart = LocalDate.of(year, month, 1).atStartOfDay(zone).toInstant().toEpochMilli()
                 val monthEnd = LocalDate.of(year, month, 1).plusMonths(1).atStartOfDay(zone).toInstant().toEpochMilli()
                 val start = maxOf(range.startMs, monthStart)
                 val end = minOf(range.endMs, monthEnd)
                 if (start >= end) {
-                    0L
+                    TokenStatsAnnualMonth(emptyTotals(params), null)
                 } else {
                     val monthRows = dao.aggregateModelsInRange(
                         startMs = start,
@@ -115,8 +115,11 @@ object TokenStatsQueryService {
                         providerModels = params.providerModels.queryValues(),
                         allModels = params.providerModels == null,
                     )
-                    combineTotals(buildDisplayModels(monthRows, prices, params).map(TokenStatsDisplayModelBreakdown::totals), params)
-                        .totalTokens.knownSum
+                    val models = buildDisplayModels(monthRows, prices, params)
+                    TokenStatsAnnualMonth(
+                        totals = combineTotals(models.map(TokenStatsDisplayModelBreakdown::totals), params),
+                        leadingModel = models.firstOrNull { it.totals.totalTokens.knownSum > 0 }?.displayName,
+                    )
                 }
             }
             val days = dao.getActivityDaysInRange(
@@ -128,7 +131,7 @@ object TokenStatsQueryService {
             TokenStatsAnnualSummary(
                 totals = combineTotals(displayModels.map(TokenStatsDisplayModelBreakdown::totals), params),
                 displayModels = displayModels,
-                monthTotals = monthTotals,
+                months = months,
                 dayTotals =
                     days.groupBy(TokenUsageActivityDayRow::localDate).mapValues { (_, dayRows) ->
                         dayRows.fold(0L) { total, row -> TokenCostCalculator.saturatedAdd(total, row.tokens) }

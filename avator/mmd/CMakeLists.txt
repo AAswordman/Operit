@@ -22,12 +22,13 @@ set(BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
 set(BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
 set(INSTALL_LIBS OFF CACHE BOOL "" FORCE)
 
+# 沿用原 mmd/third_party/bullet3 子模块的提交。上游主分支已切换到 Bullet 4。
 operit_prepare_git_source(
     OPERIT_BULLET3_SOURCE_DIR
     OPERIT_BULLET3_BINARY_DIR
     bullet3
     "https://github.com/bulletphysics/bullet3.git"
-    "master"
+    "63c4d67e337017f9d8b298c900e9aabdb69296e7"
 )
 
 add_subdirectory("${OPERIT_BULLET3_SOURCE_DIR}" "${OPERIT_BULLET3_BINARY_DIR}" EXCLUDE_FROM_ALL)

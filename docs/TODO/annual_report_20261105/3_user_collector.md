@@ -28,7 +28,9 @@
 
 - 对话与消息：在 SQL 内用 `COUNT`、`GROUP BY` 与 `strftime(..., 'localtime')` 聚合，不把正文读进内存；年度第一句话只取正文前 600 个字符再清理
 - 工具调用：先在 SQL 内用 `LIKE` 筛出含工具标签的回复和变体，再经 `ChatContentDao` 逐条读取正文，用 `ChatMarkupRegex.namePattern` 计数
-- 记忆：遍历 `UserPreferencesManager.memorySpaceListFlow` 的每个记忆空间，在 ObjectBox 里按 `createdAt` 计数
+- 对话回声：`ChatContentDao` 按消息 ID 每批读取 64 行，超长正文逐条按字节拼接。`ConversationAnalysis` 只保留计数与候选短句，文本分析在本机完成
+- 记忆：`AnnualMemoryGraph` 在每个空间的 ObjectBox 只读事务中按 `createdAt` 选取记忆，解析现有的 `MemoryLink`。罐子和星图共用节点总数
+- Token 手账：保留原有按月查询中的各项合计与当月用量最高的模型，复用统计页的缓存占比和计价结果
 - 安装时间：`PackageManager.getPackageInfo` 返回的 `firstInstallTime`
 - GitHub 身份：`GitHubAuthPreferences.getCurrentUserInfo`
 
