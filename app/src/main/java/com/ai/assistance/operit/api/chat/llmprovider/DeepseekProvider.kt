@@ -34,7 +34,8 @@ class DeepseekProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    private val enableWebSearch: Boolean = false
 ) : OpenAIProvider(
         apiEndpoint = apiEndpoint,
         apiKeyProvider = apiKeyProvider,
@@ -76,7 +77,8 @@ class DeepseekProvider(
                         supportsVideo = supportsVideo,
                         enableToolCall = enableToolCall,
                         thinkingConfigurations = config.thinkingConfigurations,
-                        thinkingOptionId = config.thinkingOptionId
+                        thinkingOptionId = config.thinkingOptionId,
+                        enableWebSearch = config.enableDeepSeekWebSearch
                     )
 
                 DeepseekApiProtocol.RESPONSES ->
@@ -184,6 +186,18 @@ class DeepseekProvider(
             }
         }
 
+        // Server tools do not require the client-side tool call channel.
+        if (enableWebSearch) {
+            val tools = jsonObject.optJSONArray("tools") ?: JSONArray().also { jsonObject.put("tools", it) }
+            for (type in listOf("deepseek_web_search", "deepseek_read_url")) {
+                if ((0 until tools.length()).none { tools.optJSONObject(it)?.optString("type") == type }) {
+                    tools.put(JSONObject().put("type", type))
+                }
+            }
+            jsonObject.put("tool_choice", "auto")
+            toolsJson = tools.toString()
+        }
+
         val providerReadyHistory = prepareHistoryForProvider(chatHistory, effectiveEnableToolCall)
         calculateAndStoreInputTokens(
             providerReadyHistory,
@@ -259,17 +273,38 @@ class DeepseekProvider(
             }
         }
 
+        fun JSONObject.putAssistantHistory(text: String, reasoning: String) {
+            put("role", "assistant")
+            put("reasoning_content", reasoning)
+            val payloads = ChatMarkupRegex.extractDeepseekServerToolCallsPayloads(text)
+            if (payloads.isEmpty()) return
+
+            val steps = JSONArray()
+            for (payload in payloads) {
+                try {
+                    val history = JSONObject(String(Base64.getDecoder().decode(payload), Charsets.UTF_8))
+                    val calls = history.getJSONArray("server_tool_calls")
+                    for (i in 0 until calls.length()) steps.put(calls.getJSONObject(i))
+                    if (history.has("reasoning_content")) {
+                        put("reasoning_content", history.getString("reasoning_content"))
+                    }
+                } catch (e: Exception) {
+                    AppLogger.w("DeepseekProvider", "Invalid server tool history: ${e.javaClass.simpleName}")
+                }
+            }
+            if (steps.length() > 0) put("server_tool_calls", steps)
+        }
+
         fun emitQueuedToolCallsIfNeeded() {
             if (queuedToolCalls.length() == 0) return
 
             messagesArray.put(
                 JSONObject().apply {
-                    put("role", "assistant")
-                    put("reasoning_content", queuedAssistantReasoning.orEmpty())
-                    if (!queuedAssistantToolText.isNullOrBlank()) {
-                        put("content", buildContentField(context, queuedAssistantToolText!!, role = "assistant"))
-                    } else {
-                        put("content", null)
+                    val text = queuedAssistantToolText.orEmpty()
+                    putAssistantHistory(text, queuedAssistantReasoning.orEmpty())
+                    val visibleContent = ChatMarkupRegex.removeDeepseekServerToolCallsMeta(text)
+                    if (visibleContent.isNotBlank()) {
+                        put("content", buildContentField(context, visibleContent, role = "assistant"))
                     }
                     put("tool_calls", queuedToolCalls)
                 }
@@ -353,8 +388,7 @@ class DeepseekProvider(
                                 flushOpenToolCallsAsUnmatched("assistant_boundary")
                                 messagesArray.put(
                                     JSONObject().apply {
-                                        put("role", "assistant")
-                                        put("reasoning_content", reasoningContent)
+                                        putAssistantHistory(content, reasoningContent)
                                         put("content", buildContentField(context, content.ifBlank { "[Empty]" }, role = "assistant"))
                                     }
                                 )
@@ -384,8 +418,7 @@ class DeepseekProvider(
                                 flushOpenToolCallsAsUnmatched("typed_tool_call_without_payload")
                                 messagesArray.put(
                                     JSONObject().apply {
-                                        put("role", "assistant")
-                                        put("reasoning_content", "")
+                                        putAssistantHistory(originalContent, "")
                                         put("content", buildContentField(context, originalContent.ifBlank { "[Empty]" }, role = "assistant"))
                                     }
                                 )
@@ -491,8 +524,7 @@ class DeepseekProvider(
                             val (content, reasoningContent) = ChatUtils.extractThinkingContent(originalContent)
                             messagesArray.put(
                                 JSONObject().apply {
-                                    put("role", "assistant")
-                                    put("reasoning_content", reasoningContent)
+                                    putAssistantHistory(content, reasoningContent)
                                     put("content", buildContentField(context, content.ifBlank { "[Empty]" }, role = "assistant"))
                                 }
                             )
@@ -506,8 +538,7 @@ class DeepseekProvider(
                         PromptTurnKind.TOOL_CALL -> {
                             messagesArray.put(
                                 JSONObject().apply {
-                                    put("role", "assistant")
-                                    put("reasoning_content", "")
+                                    putAssistantHistory(originalContent, "")
                                     put("content", buildContentField(context, originalContent.ifBlank { "[Empty]" }, role = "assistant"))
                                 }
                             )
@@ -524,6 +555,65 @@ class DeepseekProvider(
 
         flushOpenToolCallsAsUnmatched("history_end")
         return messagesArray
+    }
+
+    internal override fun chatCompletionWebSearch(
+        message: JSONObject,
+        lastStepReasoning: String?
+    ): ChatCompletionWebSearch? {
+        if (!enableWebSearch) return null
+        val steps = message.optJSONArray("server_tool_calls")?.takeIf { it.length() > 0 }
+        val annotations = message.optJSONArray("annotations")?.takeIf { it.length() > 0 }
+        if (steps == null && annotations == null) return null
+
+        // Keep complete steps, including page signatures, separate from the display XML.
+        val replayMetaTag = steps?.let {
+            val history = JSONObject().put("server_tool_calls", it)
+            if (lastStepReasoning != null) history.put("reasoning_content", lastStepReasoning)
+            val payload = Base64.getEncoder().encodeToString(history.toString().toByteArray(Charsets.UTF_8))
+            ChatMarkupRegex.deepseekServerToolCallsMetaTag(payload)
+        }
+        val queries = linkedSetOf<String>()
+        val statuses = linkedSetOf<String>()
+        val sources = mutableListOf<ResponsesWebSearchSource>()
+        if (steps != null) {
+            for (index in 0 until steps.length()) {
+                val calls = steps.optJSONObject(index)?.optJSONArray("calls") ?: continue
+                for (i in 0 until calls.length()) {
+                    val call = calls.optJSONObject(i) ?: continue
+                    val action = call.optJSONObject("action")
+                    queries += collectResponsesWebSearchQueries(action, action?.optString("type").orEmpty())
+                    call.optString("status", "").takeIf { it.isNotBlank() }?.let { statuses.add(it) }
+                    val results = call.optJSONArray("sources")
+                    if (results != null) {
+                        for (j in 0 until results.length()) {
+                            sources += collectResponsesWebSearchActionSources(results.optJSONObject(j), "url")
+                        }
+                    }
+                    sources += collectResponsesWebSearchActionSources(call.optJSONObject("page"), call.optString("kind"))
+                }
+            }
+        }
+        val citations = mutableListOf<ResponsesWebSearchSource>()
+        if (annotations != null) {
+            for (i in 0 until annotations.length()) {
+                val citation = annotations.optJSONObject(i)?.optJSONObject("url_citation") ?: continue
+                citations += collectResponsesWebSearchActionSources(citation, "url_citation")
+            }
+        }
+        val merged = mergeResponsesWebSearchSources(sources, citations)
+        if (queries.isEmpty() && merged.isEmpty() && replayMetaTag == null) return null
+        val displayXml = if (queries.isNotEmpty() || merged.isNotEmpty()) {
+            buildDeepseekSearchDisplayXml(
+                actionType = if (queries.isNotEmpty()) "search" else "read",
+                queries = queries.toList(),
+                status = statuses.joinToString(","),
+                sourcesXmlAttributes = merged.map { source ->
+                    buildString { appendResponsesWebSearchSourceAttributes(this, source) }
+                }
+            )
+        } else null
+        return ChatCompletionWebSearch(displayXml, replayMetaTag)
     }
 
     override suspend fun sendMessage(
@@ -1387,51 +1477,68 @@ private class DeepseekResponsesProvider(
         status: String,
         sources: List<ResponsesWebSearchSource>
     ): String {
-        return buildString {
-            append("<search")
-            appendXmlAttribute("provider", "deepseek")
-            appendXmlAttribute("action", actionType)
-            appendXmlAttribute("status", status)
-            append(">")
-            queries.forEach { query ->
-                append("\n  <query>")
-                append(escapeXmlText(query))
-                append("</query>")
-            }
-            sources.forEach { source ->
-                append("\n  <source")
-                appendResponsesWebSearchSourceAttributes(this, source)
-                append(" />")
-            }
-            append("\n</search>")
+        return buildDeepseekSearchDisplayXml(
+            actionType = actionType,
+            queries = queries,
+            status = status,
+            sourcesXmlAttributes =
+                sources.map { source ->
+                    buildString { appendResponsesWebSearchSourceAttributes(this, source) }
+                }
+        )
+    }
+
+}
+
+private fun buildDeepseekSearchDisplayXml(
+    actionType: String,
+    queries: List<String>,
+    status: String,
+    sourcesXmlAttributes: List<String>
+): String {
+    return buildString {
+        append("<search")
+        appendXmlAttribute("provider", "deepseek")
+        appendXmlAttribute("action", actionType)
+        appendXmlAttribute("status", status)
+        append(">")
+        queries.forEach { query ->
+            append("\n  <query>")
+            append(escapeXmlText(query))
+            append("</query>")
         }
-    }
-
-    private fun StringBuilder.appendXmlAttribute(name: String, value: String) {
-        if (value.isEmpty()) {
-            return
+        sourcesXmlAttributes.forEach { attributes ->
+            append("\n  <source")
+            append(attributes)
+            append(" />")
         }
-        append(" ")
-        append(name)
-        append("=\"")
-        append(escapeXmlAttribute(value))
-        append("\"")
+        append("\n</search>")
     }
+}
 
-    private fun escapeXmlAttribute(text: String): String {
-        return text
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-            .replace("\"", "&quot;")
-            .replace("'", "&apos;")
+private fun StringBuilder.appendXmlAttribute(name: String, value: String) {
+    if (value.isEmpty()) {
+        return
     }
+    append(" ")
+    append(name)
+    append("=\"")
+    append(escapeXmlAttribute(value))
+    append("\"")
+}
 
-    private fun escapeXmlText(text: String): String {
-        return text
-            .replace("&", "&amp;")
-            .replace("<", "&lt;")
-            .replace(">", "&gt;")
-    }
+private fun escapeXmlAttribute(text: String): String {
+    return text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&apos;")
+}
 
+private fun escapeXmlText(text: String): String {
+    return text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
 }

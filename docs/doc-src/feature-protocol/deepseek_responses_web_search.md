@@ -11,9 +11,17 @@ For_Agent: 本文是协作实现协议，不代表功能已经进入发布版本
 
 DeepSeek 继续使用 `ApiProviderType.DEEPSEEK`。API 端点是该 provider 内部传输协议的唯一配置来源，不建立新的 provider 身份，因此模型价格、Token 统计和既有配置归属保持不变。
 
-已发布版本保存的 `/chat/completions` 端点继续使用 Chat Completions。端点路径以 `/responses` 结尾时使用 Responses。Web Search 开关只在 Responses 端点生效；关闭开关或使用 Chat Completions 时不声明 `web_search`。
+已发布版本保存的 `/chat/completions` 端点继续使用 Chat Completions。端点路径以 `/responses` 结尾时使用 Responses。Web Search 开关控制两种端点的服务端工具声明。关闭开关后不再添加搜索工具。
 
 设置中的 API 端点选择器提供官方 Chat Completions 与 Responses 完整地址，并直接保存用户选择的地址。运行时不再保存独立协议字段，也不互相改写两种协议路径。
+
+## Chat Completions 请求
+
+开启 Web Search 时，Chat Completions 在 `tools` 中声明 `deepseek_web_search` 和 `deepseek_read_url`，由模型自动选择。服务端工具独立于客户端函数工具开关。可用能力取决于模型，详见 [DeepSeek 联网工具文档](https://api-docs.deepseek.com/zh-cn/guides/web_tools/#chat-completions-api)。
+
+非流式 `message` 和流式末块 `delta` 中的 `server_tool_calls` 按步骤保存，`annotations` 中的 `url_citation` 与搜索来源、已读页面按 URL 合并为 `<search>`。流式 `step_reasoning_done` 划分思考步骤，最后一步的思考写入 assistant 的 `reasoning_content`，前面各步保留在 `server_tool_calls` 中。
+
+`deepseek:server_tool_calls` 隐藏标记保留完整的调用数据，包括页面签名。Chat Completions 在重建对应的 assistant 消息时恢复该字段。切换到 Responses 或其他提供商时，标记从发送文本中移除。搜索展示块和标记均不参与客户端工具配对。
 
 ## Responses 请求
 

@@ -116,6 +116,7 @@ object TtsCleaner {
             text
                 .let(ChatMarkupRegex::removeGeminiThoughtSignatureMeta)
                 .let(ChatMarkupRegex::removeOpenAiResponsesProtocolMeta)
+                .let(ChatMarkupRegex::removeDeepseekServerToolCallsMeta)
                 .replace(ChatMarkupRegex.thinkTag, "")
                 .replace(ChatMarkupRegex.thinkSelfClosingTag, "")
                 .replace(ChatMarkupRegex.searchTag, "")

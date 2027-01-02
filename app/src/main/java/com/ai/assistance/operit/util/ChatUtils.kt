@@ -55,6 +55,7 @@ object ChatUtils {
 
     fun stripOpenAiResponsesProtocolMarkup(content: String): String {
         return stripOpenAiResponsesProtocolMeta(content)
+            .let(ChatMarkupRegex::removeDeepseekServerToolCallsMeta)
             .replace(ChatMarkupRegex.searchTag, "")
             .replace(ChatMarkupRegex.searchSelfClosingTag, "")
             .trim()

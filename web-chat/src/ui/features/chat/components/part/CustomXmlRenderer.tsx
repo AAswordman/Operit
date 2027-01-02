@@ -188,7 +188,8 @@ function shouldHideProtocolMeta(block: WebMessageContentBlock) {
     (
       provider === 'gemini:thought_signature' ||
       provider === 'openai:responses_reasoning' ||
-      provider === 'openai:responses_output_item'
+      provider === 'openai:responses_output_item' ||
+      provider === 'deepseek:server_tool_calls'
     )
   );
 }

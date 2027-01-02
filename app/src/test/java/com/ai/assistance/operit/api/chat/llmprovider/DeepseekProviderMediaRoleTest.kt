@@ -13,6 +13,7 @@ import java.nio.file.Files
 import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okio.Buffer
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -192,20 +193,84 @@ class DeepseekProviderMediaRoleTest {
         assertFalse(request.toString().contains("<link"))
     }
 
+    @Test
+    fun `Chat search preserves server steps next to local calls and hides them from Responses`() {
+        val provider = chatProvider(enableToolCall = true, enableWebSearch = true)
+        val message = JSONObject(
+            """
+            {
+              "server_tool_calls": [{"index":0,"reasoning_content":"early","calls":[
+                {"kind":"search","action":{"type":"search","queries":["a & b"]},"status":"completed",
+                 "sources":[{"url":"https://example.test/a","title":"A"}]},
+                {"kind":"read_link","page":{"url":"https://example.test/b","title":"B"},"signature":"page-data"}
+              ]}],
+              "annotations":[{"type":"url_citation","url_citation":{"url":"https://example.test/a","title":"A"}}]
+            }
+            """.trimIndent()
+        )
+        val search = requireNotNull(provider.chatCompletionWebSearch(message, "last"))
+        val xml = requireNotNull(search.displayXml)
+        assertTrue(xml.contains("<query>a &amp; b</query>"))
+        assertEquals(2, Regex("<source ").findAll(xml).count())
+        assertFalse(xml.contains("page-data"))
+        val content = "<think>earlylast</think>Answer$xml${requireNotNull(search.replayMetaTag)}"
+        val request = buildRequestJson(
+            history = listOf(
+                PromptTurn(PromptTurnKind.ASSISTANT, content),
+                PromptTurn(PromptTurnKind.TOOL_CALL, """<tool name="read_file"></tool>"""),
+                PromptTurn(PromptTurnKind.TOOL_RESULT, """<tool_result name="read_file"><content>ok</content></tool_result>""")
+            ),
+            provider = provider,
+            availableTools = listOf(ToolPrompt(name = "read_file", description = "Read a file"))
+        )
+        val messages = request.getJSONArray("messages")
+        val assistant = messages.getJSONObject(0)
+        assertEquals("Answer", assistant.getString("content"))
+        assertEquals("last", assistant.getString("reasoning_content"))
+        assertEquals(message.getJSONArray("server_tool_calls").toString(), assistant.getJSONArray("server_tool_calls").toString())
+        assertEquals(1, assistant.getJSONArray("tool_calls").length())
+        assertEquals("tool", messages.getJSONObject(1).getString("role"))
+        assertEquals("function", request.getJSONArray("tools").getJSONObject(0).getString("type"))
+
+        val history = JSONObject().put("messages", JSONArray().put(
+            JSONObject().put("role", "assistant").put("content", "Answer${search.replayMetaTag}")
+        ))
+        val input = DeepseekResponsesPayloadAdapter.toResponsesRequest(history).getJSONArray("input")
+        assertEquals("Answer", input.getJSONObject(0).getString("content"))
+    }
+
+    @Test
+    fun `Chat search depends only on the search switch and ignores empty result arrays`() {
+        val history = listOf(PromptTurn(PromptTurnKind.USER, "What is new?"))
+        assertFalse(buildRequestJson(history).has("tools"))
+        val provider = chatProvider(enableToolCall = false, enableWebSearch = true)
+        val request = buildRequestJson(history, provider = provider)
+        val tools = request.getJSONArray("tools")
+        assertEquals(2, tools.length())
+        assertEquals("deepseek_web_search", tools.getJSONObject(0).getString("type"))
+        assertEquals("deepseek_read_url", tools.getJSONObject(1).getString("type"))
+        assertEquals("auto", request.getString("tool_choice"))
+        val empty = JSONObject("""{"server_tool_calls":[],"annotations":[]}""")
+        assertTrue(provider.chatCompletionWebSearch(empty, null) == null)
+    }
+
+    private fun chatProvider(enableToolCall: Boolean, enableWebSearch: Boolean) =
+        DeepseekProvider(
+            apiEndpoint = "https://example.test/v1/chat/completions",
+            apiKeyProvider = SingleApiKeyProvider("test-key"),
+            modelName = "deepseek-test",
+            client = OkHttpClient(),
+            supportsVision = true,
+            enableToolCall = enableToolCall,
+            enableWebSearch = enableWebSearch
+        )
+
     private fun buildRequestJson(
         history: List<PromptTurn>,
         enableToolCall: Boolean = false,
-        availableTools: List<ToolPrompt>? = null
+        availableTools: List<ToolPrompt>? = null,
+        provider: DeepseekProvider = chatProvider(enableToolCall, enableWebSearch = false)
     ): JSONObject {
-        val provider =
-            DeepseekProvider(
-                apiEndpoint = "https://example.test/v1/chat/completions",
-                apiKeyProvider = SingleApiKeyProvider("test-key"),
-                modelName = "deepseek-test",
-                client = OkHttpClient(),
-                supportsVision = true,
-                enableToolCall = enableToolCall
-            )
         val method =
             DeepseekProvider::class.java.declaredMethods.single {
                 it.name == "createRequestBody" && it.parameterCount == 7

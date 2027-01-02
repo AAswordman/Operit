@@ -1887,6 +1887,7 @@ open class OpenAIProvider(
         val responsesWebSearchItems: MutableMap<Int, JSONObject> = linkedMapOf(),
         val emittedResponsesWebSearchKeys: MutableSet<String> = mutableSetOf(),
         val emittedResponsesOutputItemMetadataKeys: MutableSet<String> = mutableSetOf(),
+        var lastServerToolStepReasoning: StringBuilder? = null,
         val responsesReasoning: ResponsesReasoningBuffer = ResponsesReasoningBuffer(),
         val responsesOutputTextBuffers: MutableMap<Int, StringBuilder> = linkedMapOf(),
         val responsesMessageItems: MutableMap<Int, JSONObject> = linkedMapOf(),
@@ -2104,6 +2105,25 @@ open class OpenAIProvider(
         for (index in sortedIndices) {
             closeToolCallIfOpen(index, state, emitter)
         }
+    }
+
+    internal data class ChatCompletionWebSearch(val displayXml: String?, val replayMetaTag: String?)
+
+    internal open fun chatCompletionWebSearch(
+        message: JSONObject,
+        lastStepReasoning: String?
+    ): ChatCompletionWebSearch? = null
+
+    private suspend fun emitChatCompletionWebSearch(
+        message: JSONObject,
+        lastStepReasoning: String?,
+        emitter: StreamEmitter,
+        state: StreamingState? = null
+    ) {
+        val search = chatCompletionWebSearch(message, lastStepReasoning) ?: return
+        if (state != null) closeReasoningModeIfOpen(state, emitter)
+        search.displayXml?.let { emitter.emitTag("\n$it\n\n") }
+        search.replayMetaTag?.let { emitter.emitMetadataTag(it) }
     }
 
     protected open fun formatResponsesWebSearchDisplayXml(
@@ -3085,6 +3105,11 @@ open class OpenAIProvider(
             }
 
             processContentDelta("", delta.optString("content", ""), state, emitter)
+            // DeepSeek streams all steps together. The assistant field only holds the last step.
+            (delta.opt("reasoning_content") as? String)?.let { state.lastServerToolStepReasoning?.append(it) }
+            if (finishReason.isNotEmpty()) {
+                emitChatCompletionWebSearch(delta, state.lastServerToolStepReasoning?.toString(), emitter, state)
+            }
         }
         // 处理message格式（非流式响应）
         else {
@@ -3097,7 +3122,11 @@ open class OpenAIProvider(
 
                 processContentDelta(reasoningContent, regularContent, state, emitter)
                 closeReasoningModeIfOpen(state, emitter)
+                emitChatCompletionWebSearch(message, message.opt("reasoning_content") as? String, emitter, state)
             }
+        }
+        if (choice.optJSONObject("server_tool_event")?.optString("type") == "step_reasoning_done") {
+            state.lastServerToolStepReasoning = StringBuilder()
         }
 
         applyUsageToCounters(usage, onTokensUpdated, onUsageReported, attemptNumber)
@@ -3420,6 +3449,11 @@ open class OpenAIProvider(
 
                                             // 处理常规内容
                                             emitter.emitContent(regularContent)
+                                            emitChatCompletionWebSearch(
+                                                messageObj,
+                                                messageObj.opt("reasoning_content") as? String,
+                                                emitter
+                                            )
                                         }
                                     }
                                 }

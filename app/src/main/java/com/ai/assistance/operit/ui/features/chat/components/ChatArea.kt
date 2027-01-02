@@ -133,6 +133,7 @@ internal fun cleanMessageContentForCopy(content: String): String {
         // Provider元数据必须保留在消息中供后续轮次使用，但不能暴露在复制内容中
         .let(ChatMarkupRegex::removeGeminiThoughtSignatureMeta)
         .let(ChatMarkupRegex::removeOpenAiResponsesProtocolMeta)
+        .let(ChatMarkupRegex::removeDeepseekServerToolCallsMeta)
         // 移除状态标签
         .replace(ChatMarkupRegex.statusTag, "")
         .replace(ChatMarkupRegex.statusSelfClosingTag, "")
@@ -165,6 +166,7 @@ internal fun cleanMessageContentForXmlCopy(content: String): String {
     return content
         .let(ChatMarkupRegex::removeGeminiThoughtSignatureMeta)
         .let(ChatMarkupRegex::removeOpenAiResponsesProtocolMeta)
+        .let(ChatMarkupRegex::removeDeepseekServerToolCallsMeta)
         .trim()
 }
 
