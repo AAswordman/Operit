@@ -343,14 +343,15 @@ const codeRunner = (function () {
     const CODE_RUNNER_HIDDEN_EXECUTOR_KEY = "code_runner_hidden_executor";
     const NODE_WORKSPACE_DIR = "$HOME/.code_runner/node";
     // Use a persistent hidden executor so commands share one login context without shell wrapping.
-    async function executeTerminalCommand(command, timeoutMs) {
-        const options = {
-            executorKey: CODE_RUNNER_HIDDEN_EXECUTOR_KEY
-        };
-        if (timeoutMs !== undefined) {
-            options.timeoutMs = timeoutMs;
+    async function executeTerminalCommand(command, timeoutMs = 120000) {
+        const result = await Tools.System.terminal.hiddenExec(command, {
+            executorKey: CODE_RUNNER_HIDDEN_EXECUTOR_KEY,
+            timeoutMs
+        });
+        if (result.timedOut) {
+            throw new Error(`Hidden terminal command timed out after ${timeoutMs}ms`);
         }
-        return await Tools.System.terminal.hiddenExec(command, options);
+        return result;
     }
     // Ensure a persistent Python venv under ~/.code_runner/py and return python/pip paths
     async function ensurePersistentVenv() {
