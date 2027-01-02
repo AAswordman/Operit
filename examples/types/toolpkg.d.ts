@@ -172,9 +172,19 @@ export namespace ToolPkg {
         | "error";
 
     export interface ChatInputHookObjectResult extends JsonObject {
+        /**
+         * On submit_requested, consume stops later submit hooks. The host skips
+         * saving this user message, model calls, group fan-out and the submitted event.
+         * It leaves active generations and messages sent by the hook untouched.
+         */
         action?: "allow" | "block" | "replace" | "consume";
         text?: string;
         message?: string;
+        /**
+         * On consume, clear the draft text and collapse the attachment panel.
+         * Selected attachments and the reply target remain. Defaults to false.
+         * Queued submissions ignore this flag. Consumed items stay out of the queue.
+         */
         clearInput?: boolean;
         metadata?: JsonObject;
     }

@@ -1570,6 +1570,10 @@ export interface ChatInfo {
     characterCardId?: string | null;
     /** Bound character group ID, set only for group chats */
     characterGroupId?: string | null;
+    /** Current group member card IDs in configured order. Omitted for chats without an existing group. */
+    memberCardIds?: string[];
+    /** Members whose cards are available, in the same order as memberCardIds. */
+    members?: Array<{ cardId: string; cardName: string }>;
 }
 
 /**

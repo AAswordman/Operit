@@ -60,7 +60,7 @@ ToolPkg.registerChatInputHook({
 - `action?`：`allow`、`block`、`replace` 或 `consume`。
 - `text?`：`replace` 使用的新文本；省略时继续使用当前文本。
 - `message?`：提交被阻止/消费时供宿主展示的说明文本。
-- `clearInput?`：请求宿主在消费提交时清空输入。
+- `clearInput?`：仅在普通输入被 `consume` 时生效，默认为 `false`。排队提交忽略此字段。
 - `metadata?`：随 `ChatInputHookResult` 返回的结构化附加信息。
 
 若对象省略 `action`，但含 `text` 字段，则按 `replace` 处理；既无 action 又无 text 时视为无结果。未知 action 被忽略。
@@ -72,6 +72,15 @@ ToolPkg.registerChatInputHook({
 - `block`：立即终止提交 Hook 链并返回阻止结果；后续 Hook 不执行。
 - `consume`：立即终止提交 Hook 链并返回消费结果；后续 Hook 不执行。`clearInput` 由宿主提交调用方处理。
 - 全部 Hook 完成且没有 `block`/`consume` 时，宿主以 `allow` 返回最终累积文本。
+
+### `consume` 的宿主行为
+
+在 `submit_requested` 阶段返回 `{ action: 'consume' }`，插件就接管了本次提交。宿主会停止后续提交 Hook，不将本次用户消息写入聊天记录，不发起模型请求，也不向群聊成员分发本轮消息。宿主不会为这次提交触发 `submitted`。插件可以自行决定是否发送消息以及由哪些角色回应。
+
+- 普通输入（`submitSource: 'send'`）默认保留草稿。`clearInput: true` 会清空文本并收起附件面板，保留已选附件和回复目标。`block` 保留输入并忽略 `clearInput`。
+- 排队发送（`submitSource: 'queue'`）在调用 Hook 前已取出待发送项。`consume` 后该项不再入队，`block` 会将它放回队列。两者都保留当前草稿。
+
+这些约定只适用于经过 `submit_requested` 的原生聊天输入。直接调用 `Tools.Chat.sendMessage()` 不经过此 Hook。`consume` 不会取消正在进行的生成，也不会撤销插件自行发送或保存的消息。
 
 ## 超时与错误
 
@@ -97,6 +106,14 @@ ToolPkg.registerChatInputHook({
         text: text.slice('/upper '.length).toUpperCase()
       };
     }
+    if (text === '/plugin-help') {
+      // 通过宿主提示显示帮助，不将命令写入聊天记录。
+      return {
+        action: 'consume',
+        clearInput: true,
+        message: '输入 /upper <文本> 可将文本转为大写。'
+      };
+    }
     if (text === '/cancel') {
       return {
         action: 'block',
@@ -111,6 +128,7 @@ ToolPkg.registerChatInputHook({
 
 - `ToolPkgChatInputHookBridge.kt`：ToolPkg payload、顺序、预算和结果解码。
 - `ChatInputHookRegistry.kt`：通知与提交两种调度模式，以及 allow/block/replace/consume 的消费方式。
+- `AIChatScreen.kt` 处理普通输入和排队消息，在 `consume` 后结束本次发送。
 - `examples/types/toolpkg.d.ts`：事件和返回类型。
 
 相关页面：[ToolPkg 注册 API](../03_runtime/registry.md)、[Hook 总索引](./index.md)。

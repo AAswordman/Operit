@@ -448,6 +448,8 @@ interface PromptTurn {
 - `{ action: 'consume', message?: string, clearInput?: boolean }`
 - 或对应的 `Promise`
 
+`consume` 会阻止宿主写入本次用户消息、请求模型和分发群聊消息，也不会触发本次 `submitted`。普通输入和排队发送对草稿的处理详见[聊天输入 Hook](../05_hooks/chat_input.md)。
+
 ### 聊天消息持久化返回
 
 `message_persisted` 的返回值会被忽略。

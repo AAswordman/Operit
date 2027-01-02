@@ -35,6 +35,7 @@ import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.PromptFunctionType
 import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
+import com.ai.assistance.operit.data.preferences.CharacterGroupCardManager
 import com.ai.assistance.operit.data.preferences.WaifuPreferences
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.core.chat.AIMessageManager
@@ -535,38 +536,61 @@ class StandardChatManagerTool(private val context: Context) {
         }
     }
 
-    /** 角色卡名到角色卡ID的映射，同名时取第一张，与 findCharacterCardByName 的选取一致 */
-    private suspend fun buildCharacterCardIdsByName(chats: List<ChatHistory>): Map<String, String> {
-        if (chats.none { !it.characterCardName.isNullOrBlank() }) {
+    private suspend fun buildGroupMemberCardIds(chats: List<ChatHistory>): Map<String, List<String>> {
+        val groupIds = chats.mapNotNull { it.characterGroupId?.takeIf { id -> id.isNotBlank() } }.toSet()
+        if (groupIds.isEmpty()) {
             return emptyMap()
         }
-        return CharacterCardManager.getInstance(appContext)
-            .getAllCharacterCards()
-            .groupBy { it.name }
-            .mapValues { (_, cards) -> cards.first().id }
+        // Read one roster snapshot per request so chats sharing a group use the same member order.
+        return CharacterGroupCardManager.getInstance(appContext)
+            .getAllCharacterGroupCards()
+            .filter { it.id in groupIds }
+            .associate { group ->
+                group.id to group.members.map { it.characterCardId }
+            }
     }
 
-    private fun buildChatInfo(
-        chat: ChatHistory,
+    private suspend fun buildChatInfos(
+        chats: List<ChatHistory>,
         messageCounts: Map<String, Int>,
-        currentChatId: String?,
-        characterCardIdsByName: Map<String, String>
-    ): ChatListResultData.ChatInfo {
-        return ChatListResultData.ChatInfo(
-            id = chat.id,
-            title = chat.title,
-            messageCount = messageCounts[chat.id] ?: 0,
-            createdAt = chat.createdAt.toString(),
-            updatedAt = chat.updatedAt.toString(),
-            isCurrent = currentChatId != null && chat.id == currentChatId,
-            inputTokens = chat.inputTokens,
-            outputTokens = chat.outputTokens,
-            characterCardName = chat.characterCardName,
-            characterCardId = chat.characterCardName
-                ?.takeIf { it.isNotBlank() }
-                ?.let { characterCardIdsByName[it] },
-            characterGroupId = chat.characterGroupId
-        )
+        currentChatId: String?
+    ): List<ChatListResultData.ChatInfo> {
+        val groupMemberCardIds = buildGroupMemberCardIds(chats)
+        val hasCardBindings = chats.any { !it.characterCardName.isNullOrBlank() }
+        val cards = if (hasCardBindings || groupMemberCardIds.values.any { it.isNotEmpty() }) {
+            CharacterCardManager.getInstance(appContext).getAllCharacterCards()
+        } else {
+            emptyList()
+        }
+        // 同名时取第一张，与 findCharacterCardByName 的选取一致。
+        val characterCardIdsByName = cards.groupBy { it.name }
+            .mapValues { (_, matches) -> matches.first().id }
+        val cardNamesById = cards.associate { it.id to it.name }
+        val groupMembers = groupMemberCardIds.mapValues { (_, ids) ->
+            ids.mapNotNull { id ->
+                cardNamesById[id]?.let { name -> ChatListResultData.GroupMember(id, name) }
+            }
+        }
+
+        return chats.map { chat ->
+            ChatListResultData.ChatInfo(
+                id = chat.id,
+                title = chat.title,
+                messageCount = messageCounts[chat.id] ?: 0,
+                createdAt = chat.createdAt.toString(),
+                updatedAt = chat.updatedAt.toString(),
+                isCurrent = currentChatId != null && chat.id == currentChatId,
+                inputTokens = chat.inputTokens,
+                outputTokens = chat.outputTokens,
+                characterCardName = chat.characterCardName,
+                characterCardId = chat.characterCardName
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { characterCardIdsByName[it] },
+                characterGroupId = chat.characterGroupId,
+                memberCardIds = chat.characterGroupId?.let { groupMemberCardIds[it] },
+                members = chat.characterGroupId?.let { groupMembers[it] }
+            )
+        }
     }
 
     private fun buildChatMessagesResult(
@@ -967,12 +991,7 @@ class StandardChatManagerTool(private val context: Context) {
             }
 
             val selectedChat = matched[targetIndex]
-            val chatInfo = buildChatInfo(
-                selectedChat,
-                messageCounts,
-                currentChatId,
-                buildCharacterCardIdsByName(listOf(selectedChat))
-            )
+            val chatInfo = buildChatInfos(listOf(selectedChat), messageCounts, currentChatId).single()
             ToolResult(
                 toolName = tool.name,
                 success = true,
@@ -1631,10 +1650,7 @@ class StandardChatManagerTool(private val context: Context) {
                 }
 
             val visibleChats = matched.take(limit)
-            val characterCardIdsByName = buildCharacterCardIdsByName(visibleChats)
-            val chatInfoList = visibleChats.map { chat ->
-                buildChatInfo(chat, messageCounts, currentChatId, characterCardIdsByName)
-            }
+            val chatInfoList = buildChatInfos(visibleChats, messageCounts, currentChatId)
 
             ToolResult(
                 toolName = tool.name,

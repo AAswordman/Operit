@@ -68,6 +68,13 @@ listAll(): Promise<ChatListResultData>
 
 返回的 `ChatListResultData` 还包括当前会话 ID。每个 `ChatInfo` 包含消息数、创建/更新时间、当前会话标记、输入/输出 token 计数，以及角色卡和角色组字段。
 
+`listAll()`、`listChats()` 和 `findChat()` 返回的 `ChatInfo` 都可读取会话绑定的角色组在查询时的成员配置。成员按 `orderIndex` 升序排列，与历史发言记录无关。
+
+- `memberCardIds` 包含角色组配置中的所有成员卡片 ID
+- `members` 提供每张可用角色卡的 `cardId` 和 `cardName`。已删除的卡片若仍在组内，其 ID 只保留在 `memberCardIds` 中
+
+空角色组的两个字段都是空数组。普通会话、找不到绑定角色组的会话和未提供这两个字段的旧宿主会省略它们。
+
 ### `findChat(params)`
 
 ```ts
