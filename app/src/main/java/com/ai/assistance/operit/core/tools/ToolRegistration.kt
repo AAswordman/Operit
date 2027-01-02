@@ -374,7 +374,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                         tool.parameters.find { it.name == "executor_key" }?.value ?: "default"
                 s(R.string.toolreg_execute_hidden_terminal_command_desc, executorKey, command)
             },
-            executor = { tool ->
+            executor = SuspendingToolExecutor { tool ->
                 val terminalTool = ToolGetter.getTerminalCommandExecutor(context)
                 terminalTool.executeHiddenCommand(tool)
             }

@@ -302,10 +302,11 @@ export namespace System {
 
         /**
          * Execute a command in a hidden non-PTY executor.
-         * Commands using the same executorKey reuse the same hidden login context and are not shown in the visible terminal UI.
+         * Commands using the same executorKey reuse the same healthy hidden login context and are not shown in the visible terminal UI.
          * @param command The command to execute.
-         * @param options Optional hidden executor options.
-         * @returns Promise resolving to the hidden command execution result. On timeout, the current command is cancelled, the hidden executor session is kept, and the returned result has `timedOut === true`.
+         * @param options timeoutMs covers initialization, queueing and execution (default 120000 ms).
+         * @returns The command result with `timedOut === true` on timeout. A timeout during execution retires
+         * the active executor. A timeout in the queue leaves the running command alone.
          * The host marks a timeout as a failed tool execution; the SDK still resolves its structured result. Other execution failures reject.
          */
         function hiddenExec(command: string, options?: {

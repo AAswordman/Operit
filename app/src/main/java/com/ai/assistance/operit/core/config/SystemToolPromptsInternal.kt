@@ -95,7 +95,7 @@ object SystemToolPromptsInternal {
                         ),
                         ToolPrompt(
                             name = "execute_hidden_terminal_command",
-                            description = "Execute a command in a hidden non-PTY terminal executor. Commands using the same executor_key reuse the same hidden login context and are not shown in the visible terminal UI.",
+                            description = "Execute a command in a hidden non-PTY terminal executor. Commands using the same executor_key reuse the same healthy hidden login context and are not shown in the visible terminal UI.",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(
@@ -114,7 +114,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "timeout_ms",
                                         type = "integer",
-                                        description = "optional, command timeout in milliseconds",
+                                        description = "optional, timeout in milliseconds for initialization, queueing and execution",
                                         required = false,
                                         default = "120000"
                                     )
@@ -3093,7 +3093,7 @@ object SystemToolPromptsInternal {
                         ),
                         ToolPrompt(
                             name = "execute_hidden_terminal_command",
-                            description = "在隐藏的非 PTY 终端执行器中执行命令。使用相同 executor_key 的命令会复用同一个后台登录上下文，且不会显示在可见终端 UI 中。",
+                            description = "在隐藏的非 PTY 终端执行器中执行命令。使用相同 executor_key 的命令会复用仍可用的后台登录上下文，且不会显示在可见终端 UI 中。",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(
@@ -3112,7 +3112,7 @@ object SystemToolPromptsInternal {
                                     ToolParameterSchema(
                                         name = "timeout_ms",
                                         type = "integer",
-                                        description = "可选，超时时间（毫秒）",
+                                        description = "可选，初始化、排队和执行共用的超时时间（毫秒）",
                                         required = false,
                                         default = "120000"
                                     )

@@ -332,12 +332,12 @@ class StandardTerminalCommandExecutor(private val context: Context) {
     }
 
     /** 在隐藏终端执行器中执行命令 */
-    fun executeHiddenCommand(tool: AITool): ToolResult {
-        return runBlocking {
+    suspend fun executeHiddenCommand(tool: AITool): ToolResult {
+        return withContext(Dispatchers.IO) {
             try {
                 val command = tool.parameters.find { it.name == "command" }?.value ?: ""
                 if (command.isBlank()) {
-                    return@runBlocking ToolResult(
+                    return@withContext ToolResult(
                         toolName = tool.name,
                         success = false,
                         result = StringResultData(""),
@@ -359,6 +359,7 @@ class StandardTerminalCommandExecutor(private val context: Context) {
                         ?.toLongOrNull()
                         ?: 120000L
 
+                AppLogger.d(TAG, "Hidden exec requested: executorKey=$executorKey timeoutMs=$timeoutMs")
                 val terminal = Terminal.getInstance(context)
                 val hiddenResult =
                     terminal.executeHiddenCommand(
@@ -366,6 +367,10 @@ class StandardTerminalCommandExecutor(private val context: Context) {
                         executorKey = executorKey,
                         timeoutMs = timeoutMs
                     )
+                AppLogger.d(
+                    TAG,
+                    "Hidden exec completed: executorKey=$executorKey state=${hiddenResult.state} exitCode=${hiddenResult.exitCode}"
+                )
                 val output = extractHiddenExecOutput(hiddenResult)
                 val didTimeout = hiddenResult.state == HiddenExecResult.State.TIMEOUT
                 val errorMessage =
@@ -393,6 +398,8 @@ class StandardTerminalCommandExecutor(private val context: Context) {
                         ),
                     error = errorMessage
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "执行隐藏终端命令时出错", e)
                 ToolResult(
