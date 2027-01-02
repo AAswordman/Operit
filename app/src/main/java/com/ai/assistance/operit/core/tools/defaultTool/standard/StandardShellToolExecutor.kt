@@ -4,12 +4,11 @@ import android.content.Context
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.core.tools.ADBResultData
 import com.ai.assistance.operit.core.tools.StringResultData
-import com.ai.assistance.operit.core.tools.system.AndroidShellExecutor
-import com.ai.assistance.operit.core.tools.system.ShizukuAuthorizer
+import com.ai.assistance.operit.core.tools.system.shell.ShellToolCommand
 import com.ai.assistance.operit.data.model.AITool
 import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.CancellationException
 
 /**
  * Tool for executing ADB commands directly. This provides direct access to ADB shell commands for
@@ -19,10 +18,9 @@ open class StandardShellToolExecutor(private val context: Context) {
 
     companion object {
         private const val TAG = "ADBToolExecutor"
-        private const val DEFAULT_TIMEOUT = 15000L // 15 seconds
     }
 
-    fun invoke(tool: AITool): ToolResult {
+    suspend fun invoke(tool: AITool): ToolResult {
         // Validate parameters
         val validationResult = validateParameters(tool)
         if (!validationResult.valid) {
@@ -35,11 +33,9 @@ open class StandardShellToolExecutor(private val context: Context) {
         }
 
         val command = tool.parameters.find { it.name == "command" }?.value ?: ""
-        // Timeout parameter is kept for API compatibility but not used by AdbCommandExecutor
 
         return try {
-            // Use AdbCommandExecutor to execute the command
-            val result = runBlocking { AndroidShellExecutor.executeShellCommand(command) }
+            val result = ShellToolCommand().execute(command)
 
             if (result.success) {
                 ToolResult(
@@ -69,6 +65,8 @@ open class StandardShellToolExecutor(private val context: Context) {
                                 "ADB command execution failed (exit code: ${result.exitCode}): $errorOutput"
                 )
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error executing ADB command", e)
             ToolResult(

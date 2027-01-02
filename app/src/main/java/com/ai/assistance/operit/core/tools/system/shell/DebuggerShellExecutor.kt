@@ -12,7 +12,11 @@ import java.io.FileInputStream
 import java.io.InputStreamReader
 import java.io.InterruptedIOException
 import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import moe.shizuku.server.IShizukuService
@@ -212,7 +216,6 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
     /** 直接执行不包含特殊操作符的普通命令 */
     private suspend fun executeCommandDirect(command: String): ShellExecutor.CommandResult =
             withContext(Dispatchers.IO) {
-                var process: Any? = null
 
                 try {
                     val service =
@@ -227,7 +230,8 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
                     val commandParts = parseCommand(command)
 
                     // 创建进程
-                    process = service.newProcess(commandParts, null, null)
+                    ensureActive()
+                    val process = service.newProcess(commandParts, null, null)
 
                     if (process == null) {
                         return@withContext ShellExecutor.CommandResult(
@@ -237,45 +241,9 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
                         )
                     }
 
-                    // 将ParcelFileDescriptor转换为InputStream
-                    val processClass = process::class.java
-                    val inputStream =
-                            processClass.getMethod("getInputStream").invoke(process) as
-                                    ParcelFileDescriptor?
-                    val errorStream =
-                            processClass.getMethod("getErrorStream").invoke(process) as
-                                    ParcelFileDescriptor?
-
-                    // 使用重试逻辑读取标准输出和错误输出
-                    val stdout =
-                            if (inputStream != null) {
-                                retryOperation {
-                                    val stdoutStream = FileInputStream(inputStream.fileDescriptor)
-                                    BufferedReader(InputStreamReader(stdoutStream)).use {
-                                        it.readText()
-                                    }
-                                }
-                            } else ""
-
-                    val stderr =
-                            if (errorStream != null) {
-                                retryOperation {
-                                    val stderrStream = FileInputStream(errorStream.fileDescriptor)
-                                    BufferedReader(InputStreamReader(stderrStream)).use {
-                                        it.readText()
-                                    }
-                                }
-                            } else ""
-
-                    val exitCode = processClass.getMethod("waitFor").invoke(process) as Int
-
-                    // 返回结果
-                    return@withContext ShellExecutor.CommandResult(
-                            exitCode == 0,
-                            stdout,
-                            stderr,
-                            exitCode
-                    )
+                    collectCommandResult(process, isBackground = false, allowNoMatch = false)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: RemoteException) {
                     AppLogger.e(TAG, "Remote exception while executing command", e)
                     return@withContext ShellExecutor.CommandResult(
@@ -286,32 +254,6 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "Error executing command", e)
                     return@withContext ShellExecutor.CommandResult(false, "", "Error: ${e.message}")
-                } finally {
-                    // 安全关闭文件描述符
-                    try {
-                        if (process != null) {
-                            val processClass = process::class.java
-                            try {
-                                val inputStream =
-                                        processClass.getMethod("getInputStream").invoke(process) as
-                                                ParcelFileDescriptor?
-                                inputStream?.close()
-                            } catch (e: Exception) {
-                                AppLogger.e(TAG, "Error closing input stream", e)
-                            }
-
-                            try {
-                                val errorStream =
-                                        processClass.getMethod("getErrorStream").invoke(process) as
-                                                ParcelFileDescriptor?
-                                errorStream?.close()
-                            } catch (e: Exception) {
-                                AppLogger.e(TAG, "Error closing error stream", e)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Error in cleanup", e)
-                    }
                 }
             }
 
@@ -356,6 +298,7 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
                     val shellArgs = arrayOf("sh", "-e", "-c", enhancedCommand)
 
                     // 创建进程
+                    ensureActive()
                     val process =
                             service.newProcess(shellArgs, null, null)
                                     ?: return@withContext ShellExecutor.CommandResult(
@@ -363,95 +306,52 @@ class DebuggerShellExecutor(private val context: Context) : ShellExecutor {
                                             "",
                                             "Failed to create process"
                                     )
-                    // 处理输入输出流
-                    val processClass = process::class.java
-                    val inputStream =
-                            processClass.getMethod("getInputStream").invoke(process) as
-                                    ParcelFileDescriptor?
-                    val errorStream =
-                            processClass.getMethod("getErrorStream").invoke(process) as
-                                    ParcelFileDescriptor?
-
-                    if (isBackground) {
-                        AppLogger.d(TAG, "Detected background shell command (ending with '&'), not waiting for process")
-                        // 对于后台命令，我们不读取输出，也不等待退出，只要进程创建成功就视为成功
-                        try {
-                            inputStream?.close()
-                        } catch (e: Exception) {
-                            AppLogger.e(TAG, "Error closing input stream for background shell command", e)
-                        }
-
-                        try {
-                            errorStream?.close()
-                        } catch (e: Exception) {
-                            AppLogger.e(TAG, "Error closing error stream for background shell command", e)
-                        }
-
-                        return@withContext ShellExecutor.CommandResult(
-                                true,
-                                "",
-                                "",
-                                0
-                        )
-                    }
-
-                    // 使用重试逻辑读取标准输出和错误输出
-                    val stdout =
-                            if (inputStream != null) {
-                                retryOperation {
-                                    val stdoutStream = FileInputStream(inputStream.fileDescriptor)
-                                    BufferedReader(InputStreamReader(stdoutStream)).use {
-                                        it.readText()
-                                    }
-                                }
-                            } else ""
-
-                    val stderr =
-                            if (errorStream != null) {
-                                retryOperation {
-                                    val stderrStream = FileInputStream(errorStream.fileDescriptor)
-                                    BufferedReader(InputStreamReader(stderrStream)).use {
-                                        it.readText()
-                                    }
-                                }
-                            } else ""
-
-                    val exitCode = processClass.getMethod("waitFor").invoke(process) as Int
-
-                    // 关闭文件描述符
-                    try {
-                        inputStream?.close()
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Error closing input stream in shell execution", e)
-                    }
-
-                    try {
-                        errorStream?.close()
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Error closing error stream in shell execution", e)
-                    }
-
-                    // 确定命令是否成功
-                    val success =
-                            when {
-                                // 如果命令包含grep，即使没有找到匹配也认为成功
-                                command.contains("grep") -> exitCode == 0 || exitCode == 1
-
-                                // 对其他命令，只有exitCode=0才算成功
-                                else -> exitCode == 0
-                            }
-
-                    return@withContext ShellExecutor.CommandResult(
-                            success,
-                            stdout,
-                            stderr,
-                            exitCode
-                    )
+                    collectCommandResult(process, isBackground, allowNoMatch = command.contains("grep"))
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "Error executing shell command", e)
                     return@withContext ShellExecutor.CommandResult(false, "", "Error: ${e.message}")
                 }
             }
+
+    private suspend fun collectCommandResult(
+        process: Any,
+        isBackground: Boolean,
+        allowNoMatch: Boolean
+    ): ShellExecutor.CommandResult = coroutineScope {
+        val processClass = process.javaClass
+        val call = coroutineContext[ShellToolCommand]
+        call?.onCancel { processClass.getMethod("destroy").invoke(process) }
+
+        fun descriptor(method: String): ParcelFileDescriptor? {
+            val fd = processClass.getMethod(method).invoke(process) as ParcelFileDescriptor?
+            if (fd != null) call?.onCancel { fd.close() }
+            return fd
+        }
+
+        suspend fun readOutput(fd: ParcelFileDescriptor?): String {
+            if (fd == null) return ""
+            return retryOperation {
+                FileInputStream(fd.fileDescriptor).bufferedReader().use { it.readText() }
+            }
+        }
+
+        descriptor("getInputStream").use { output ->
+            descriptor("getErrorStream").use { error ->
+                if (isBackground) return@coroutineScope ShellExecutor.CommandResult(true, "", "", 0)
+
+                // A full stderr pipe must not stall stdout while the process is still running.
+                val stderr = async { readOutput(error) }
+                val stdout = readOutput(output)
+                val errorText = stderr.await()
+                val exitCode = processClass.getMethod("waitFor").invoke(process) as Int
+                ShellExecutor.CommandResult(
+                    exitCode == 0 || (allowNoMatch && exitCode == 1), stdout, errorText, exitCode
+                )
+            }
+        }
+    }
 
     /** 获取Shizuku服务 */
     private fun getShizukuService(): IShizukuService? {

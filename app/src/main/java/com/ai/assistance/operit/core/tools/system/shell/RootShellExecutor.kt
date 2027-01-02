@@ -10,9 +10,11 @@ import com.ai.assistance.operit.data.preferences.RootCommandExecutionMode
 import com.ai.assistance.operit.data.preferences.androidPermissionPreferences
 import com.topjohnwu.superuser.CallbackList
 import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
@@ -303,9 +305,13 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
             try {
                 AppLogger.d(TAG, "使用exec执行Root命令: $command")
 
-                // 执行su -c命令
+                ensureActive()
                 val process = Runtime.getRuntime().exec(buildSuExecCommand(command))
-                
+                coroutineContext[ShellToolCommand]?.let { call ->
+                    val result = call.collectProcess(process, allowNoMatch = false)
+                    return@withContext result.copy(stdout = result.stdout.trimEnd(), stderr = result.stderr.trimEnd())
+                }
+
                 // 读取标准输出
                 val stdoutReader = BufferedReader(InputStreamReader(process.inputStream))
                 val stdout = StringBuilder()
@@ -341,6 +347,8 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
                     stderrStr,
                     exitCode
                 )
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "使用exec执行Root命令时出错", e)
                 return@withContext ShellExecutor.CommandResult(
@@ -351,6 +359,20 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
                 )
             }
         }
+    }
+
+    private fun executeWithLibSu(command: String, call: ShellToolCommand?): Shell.Result {
+        if (call == null) return Shell.cmd(command).exec()
+
+        // A libsu Future cannot stop a running job. Only close a shell owned by this call.
+        return Shell.Builder.create()
+            .setFlags(Shell.FLAG_MOUNT_MASTER)
+            .setTimeout(10)
+            .build().use { shell ->
+                call.onCancel { shell.close() }
+                check(shell.isRoot) { "Root shell unavailable" }
+                shell.newJob().add(command).to(mutableListOf<String>(), mutableListOf<String>()).exec()
+            }
     }
 
     override suspend fun executeCommand(
@@ -366,6 +388,7 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
                         return@withContext ShellExecutor.CommandResult(false, "", permStatus.reason)
                     }
 
+                    ensureActive()
                     val actualCommand = extractActualCommand(command)
 
                     return@withContext when (identity) {
@@ -448,7 +471,7 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
                                 executeCommandWithExec(actualCommand)
                             } else {
                                 AppLogger.d(TAG, "执行Root命令: $actualCommand (原始命令: $command)")
-                                val shellResult = Shell.cmd(actualCommand).exec()
+                                val shellResult = executeWithLibSu(actualCommand, coroutineContext[ShellToolCommand])
 
                                 val stdout = shellResult.out.joinToString("\n")
                                 val stderr = shellResult.err.joinToString("\n")
@@ -463,6 +486,8 @@ class RootShellExecutor(private val context: Context) : ShellExecutor {
                             }
                         }
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     AppLogger.e(TAG, "执行Root命令时出错", e)
                     return@withContext ShellExecutor.CommandResult(

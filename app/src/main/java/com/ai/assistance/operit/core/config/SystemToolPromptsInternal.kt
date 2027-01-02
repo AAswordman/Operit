@@ -14,7 +14,7 @@ object SystemToolPromptsInternal {
                     listOf(
                         ToolPrompt(
                             name = "execute_shell",
-                            description = "Execute a device shell command.",
+                            description = "Execute a device shell command with a 30-second timeout.",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(
@@ -3012,7 +3012,7 @@ object SystemToolPromptsInternal {
                     listOf(
                         ToolPrompt(
                             name = "execute_shell",
-                            description = "执行设备 Shell 命令。",
+                            description = "执行设备 Shell 命令，超时时间为 30 秒。",
                             parametersStructured =
                                 listOf(
                                     ToolParameterSchema(

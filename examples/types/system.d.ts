@@ -230,7 +230,7 @@ export namespace System {
     }
 
     /**
-     * Execute an shell command (requires root access)
+     * Execute a device shell command with a 30-second timeout.
      * @param command The shell command to execute
      */
     function shell(command: string): Promise<ADBResultData>;

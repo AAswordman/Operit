@@ -91,7 +91,7 @@ METADATA
         },
         {
             "name": "shell",
-            "description": { "zh": "通过Shizuku/Root权限直接在Android系统中执行Shell命令。运行环境：直接访问Android系统，具有系统级权限，适用于需要操作Android系统底层的场景（如pm、am等系统命令）。", "en": "Execute shell commands directly on Android with Shizuku/Root. Environment: direct Android system access with system-level privileges, suitable for low-level commands such as pm/am." },
+            "description": { "zh": "通过Shizuku/Root权限直接在Android系统中执行Shell命令，超时时间为 30 秒。运行环境：直接访问Android系统，具有系统级权限，适用于需要操作Android系统底层的场景（如pm、am等系统命令）。", "en": "Execute shell commands directly on Android with Shizuku/Root and a 30-second timeout. Environment: direct Android system access with system-level privileges, suitable for low-level commands such as pm/am." },
             "parameters": [
                 {
                     "name": "command",

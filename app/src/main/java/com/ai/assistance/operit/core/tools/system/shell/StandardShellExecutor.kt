@@ -52,6 +52,9 @@ class StandardShellExecutor(private val context: Context) : ShellExecutor {
 
                     // 使用Runtime执行简单命令
                     val process = Runtime.getRuntime().exec(command)
+                    coroutineContext[ShellToolCommand]?.let { call ->
+                        return@withContext call.collectProcess(process, allowNoMatch = false)
+                    }
 
                     // 设置超时
                     val completed = process.waitFor(COMMAND_TIMEOUT, TimeUnit.SECONDS)
@@ -106,6 +109,9 @@ class StandardShellExecutor(private val context: Context) : ShellExecutor {
                 try {
                     // 使用sh -c执行带有shell特性的命令
                     val process = Runtime.getRuntime().exec(arrayOf("sh", "-c", command))
+                    coroutineContext[ShellToolCommand]?.let { call ->
+                        return@withContext call.collectProcess(process, allowNoMatch = command.contains("grep"))
+                    }
 
                     // 设置超时
                     val completed = process.waitFor(COMMAND_TIMEOUT, TimeUnit.SECONDS)

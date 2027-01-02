@@ -288,7 +288,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 val command = tool.parameters.find { it.name == "command" }?.value ?: ""
                 s(R.string.toolreg_execute_shell_desc, command)
             },
-            executor = { tool ->
+            executor = SuspendingToolExecutor { tool ->
                 val adbTool = ToolGetter.getShellToolExecutor(context)
                 adbTool.invoke(tool)
             }
