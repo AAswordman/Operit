@@ -2674,6 +2674,10 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="speech_services_http_tts_config">HTTP TTS Configurație</string>
     <string name="speech_services_http_url_template">URL Șablon</string>
     <string name="speech_services_http_url_placeholder">De exemplu: https://api.example.com/tts?text={text}</string>
+    <string name="speech_services_my_voices">Vocile mele</string>
+    <string name="speech_services_save_voice">Salvează ca voce nouă</string>
+    <string name="speech_services_my_voices_hint">Vocile sunt salvate ca profiluri TTS. Modificările se salvează automat în profilul curent.</string>
+    <string name="speech_services_http_voice_hint">Folosește {voice} în URL sau în corpul cererii pentru ID-ul vocii. Reîmprospătează pentru a vedea vocile de pe server.</string>
     <string name="speech_services_http_api_key">API Cheie</string>
     <string name="speech_services_http_api_key_placeholder">Opțional; este necesar pentru anumite servicii</string>
     <string name="speech_services_http_headers">HTTP Capul (JSON)</string>

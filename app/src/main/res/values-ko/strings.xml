@@ -2390,6 +2390,10 @@
     <string name="speech_services_http_tts_config">HTTP TTS 구성</string>
     <string name="speech_services_http_url_template">URL 템플릿</string>
     <string name="speech_services_http_url_placeholder">예: https://api.example.com/tts?text={text}</string>
+    <string name="speech_services_my_voices">내 음성</string>
+    <string name="speech_services_save_voice">새 음성으로 저장</string>
+    <string name="speech_services_my_voices_hint">음성은 TTS 프로필로 저장됩니다. 변경 사항은 현재 프로필에 자동으로 저장됩니다.</string>
+    <string name="speech_services_http_voice_hint">URL이나 요청 본문에 {voice}를 넣어 음성 ID를 지정하세요. 새로고침하면 서버의 음성 목록을 가져옵니다.</string>
     <string name="speech_services_http_api_key">API 키</string>
     <string name="speech_services_http_api_key_placeholder">선택사항, 일부 서비스에서는 필수</string>
     <string name="speech_services_http_headers">HTTP 헤더(JSON)</string>

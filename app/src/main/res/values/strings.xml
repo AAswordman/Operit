@@ -2786,6 +2786,10 @@
     <!-- Speech Services Settings -->
     <string name="speech_services_tts_title">文本转语音 (TTS) 设置</string>
     <string name="speech_services_tts_desc">配置如何将文本转换为语音输出</string>
+    <string name="speech_services_my_voices">我的音色</string>
+    <string name="speech_services_save_voice">另存为新音色</string>
+    <string name="speech_services_my_voices_hint">音色保存在 TTS 档案中，编辑会自动更新当前档案。</string>
+    <string name="speech_services_http_voice_hint">在 URL 或请求体中使用 {voice} 引用音色 ID。刷新可获取服务端音色。</string>
     <string name="speech_services_tts_profiles">TTS 配置档案</string>
     <string name="speech_services_stt_title">语音转文本 (STT) 设置</string>
     <string name="speech_services_stt_desc">配置如何将语音转换为文本</string>

@@ -2333,6 +2333,10 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="speech_services_http_tts_config">Configuração HTTP TTS</string>
     <string name="speech_services_http_url_template">Modelo de URL</string>
     <string name="speech_services_http_url_placeholder">Por exemplo: https://api.example.com/tts?text={text}</string>
+    <string name="speech_services_my_voices">Minhas vozes</string>
+    <string name="speech_services_save_voice">Salvar como nova voz</string>
+    <string name="speech_services_my_voices_hint">As vozes são salvas como perfis de TTS. As alterações são salvas automaticamente no perfil atual.</string>
+    <string name="speech_services_http_voice_hint">Use {voice} na URL ou no corpo da solicitação para indicar o ID da voz. Atualize para listar as vozes do servidor.</string>
     <string name="speech_services_http_api_key">Chave de API</string>
     <string name="speech_services_http_api_key_placeholder">Opcional, necessário para alguns serviços</string>
     <string name="speech_services_http_headers">Cabeçalhos HTTP (JSON)</string>

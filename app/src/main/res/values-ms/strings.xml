@@ -2395,6 +2395,10 @@
     <string name="speech_services_http_tts_config">Konfigurasi HTTP TTS</string>
     <string name="speech_services_http_url_template">Templat URL</string>
     <string name="speech_services_http_url_placeholder">Contoh: https://api.example.com/tts?text={text}</string>
+    <string name="speech_services_my_voices">Suara saya</string>
+    <string name="speech_services_save_voice">Simpan sebagai suara baharu</string>
+    <string name="speech_services_my_voices_hint">Suara disimpan sebagai profil TTS. Perubahan disimpan secara automatik pada profil semasa.</string>
+    <string name="speech_services_http_voice_hint">Gunakan {voice} dalam URL atau badan permintaan untuk ID suara. Muat semula untuk melihat suara daripada pelayan.</string>
     <string name="speech_services_http_api_key">Kunci API</string>
     <string name="speech_services_http_api_key_placeholder">Pilihan, diperlukan oleh sesetengah perkhidmatan</string>
     <string name="speech_services_http_headers">Header HTTP (JSON)</string>

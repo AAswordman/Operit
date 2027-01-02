@@ -2731,6 +2731,10 @@
     <!-- Speech Services Settings -->
     <string name="speech_services_tts_title">Text-to-Speech (TTS) Settings</string>
     <string name="speech_services_tts_desc">Configure how text is converted to voice output</string>
+    <string name="speech_services_my_voices">My voices</string>
+    <string name="speech_services_save_voice">Save as a new voice</string>
+    <string name="speech_services_my_voices_hint">Voices are saved as TTS profiles. Edits update the current profile automatically.</string>
+    <string name="speech_services_http_voice_hint">Use {voice} in the URL or request body for the voice ID. Refresh to list voices from the server.</string>
     <string name="speech_services_tts_profiles">TTS Profiles</string>
     <string name="speech_services_stt_title">Speech-to-Text (STT) Settings</string>
     <string name="speech_services_stt_desc">Configure how speech is converted to text</string>

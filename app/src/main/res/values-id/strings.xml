@@ -2483,6 +2483,10 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="speech_services_http_tts_config">Konfigurasi HTTP TTS</string>
     <string name="speech_services_http_url_template">Templat URL</string>
     <string name="speech_services_http_url_placeholder">Contoh: https://api.example.com/tts?text={text}</string>
+    <string name="speech_services_my_voices">Suara saya</string>
+    <string name="speech_services_save_voice">Simpan sebagai suara baru</string>
+    <string name="speech_services_my_voices_hint">Suara disimpan sebagai profil TTS. Perubahan otomatis disimpan ke profil aktif.</string>
+    <string name="speech_services_http_voice_hint">Gunakan {voice} pada URL atau isi permintaan untuk ID suara. Segarkan untuk melihat suara dari server.</string>
     <string name="speech_services_http_api_key">Kunci API</string>
     <string name="speech_services_http_api_key_placeholder">Opsional, diperlukan oleh beberapa layanan</string>
     <string name="speech_services_http_headers">Header HTTP (JSON)</string>

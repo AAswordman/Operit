@@ -12,6 +12,7 @@ import com.ai.assistance.operit.api.voice.VoiceServiceFactory
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
@@ -159,9 +160,10 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
     }
 
     val currentTtsProfileFlow: Flow<TtsProfile> =
-        ttsProfilesFlow.combine(currentTtsProfileIdFlow) { profiles, id ->
-            profiles.first { profile -> profile.id == id }
-        }
+        dataStore.data.map { preferences ->
+            val id = preferences[CURRENT_TTS_PROFILE_ID]
+            decodeTtsProfiles(preferences[TTS_PROFILES]).first { it.id == id }
+        }.distinctUntilChanged()
 
     val currentSttProfileFlow: Flow<SttProfile> =
         sttProfilesFlow.combine(currentSttProfileIdFlow) { profiles, id ->
@@ -195,9 +197,13 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
     }
 
     /**
-     * Creates a TTS profile from an optional existing profile and makes it active.
+     * A voice saved from the editor stays inactive so subsequent edits leave the named copy intact.
      */
-    suspend fun createTtsProfile(name: String, template: TtsProfile? = null): TtsProfile {
+    suspend fun createTtsProfile(
+        name: String,
+        template: TtsProfile? = null,
+        makeActive: Boolean = true,
+    ): TtsProfile {
         val normalizedName = requireProfileName(name)
         val now = System.currentTimeMillis()
         val profile = (template ?: getCurrentTtsProfile()).copy(
@@ -209,9 +215,9 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         dataStore.edit { preferences ->
             val profiles = decodeTtsProfiles(preferences[TTS_PROFILES]) + profile
             preferences[TTS_PROFILES] = json.encodeToString(profiles)
-            preferences[CURRENT_TTS_PROFILE_ID] = profile.id
+            if (makeActive) preferences[CURRENT_TTS_PROFILE_ID] = profile.id
         }
-        projectTtsProfile(profile)
+        if (makeActive) projectTtsProfile(profile)
         return profile
     }
 
@@ -303,6 +309,18 @@ class SpeechServiceProfilesPreferences(private val context: Context) {
         val profile = getSttProfile(id)
         dataStore.edit { preferences -> preferences[CURRENT_STT_PROFILE_ID] = profile.id }
         projectSttProfile(profile)
+    }
+
+    /** Move the stored profile by ID without replacing edits made while dragging. */
+    suspend fun moveTtsProfile(fromId: String, toId: String) {
+        dataStore.edit { preferences ->
+            val profiles = decodeTtsProfiles(preferences[TTS_PROFILES]).toMutableList()
+            val from = profiles.indexOfFirst { it.id == fromId }
+            val to = profiles.indexOfFirst { it.id == toId }
+            check(from >= 0 && to >= 0) { "TTS profile no longer exists" }
+            profiles.add(to, profiles.removeAt(from))
+            preferences[TTS_PROFILES] = json.encodeToString(profiles)
+        }
     }
 
     /**

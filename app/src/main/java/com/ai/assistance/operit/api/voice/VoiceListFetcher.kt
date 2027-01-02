@@ -51,9 +51,6 @@ object VoiceListFetcher {
         apiKey: String,
         ttsEndpointUrl: String
     ): Result<List<VoiceService.Voice>> = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("apiKey is blank"))
-        }
         if (ttsEndpointUrl.isBlank()) {
             return@withContext Result.failure(IllegalArgumentException("ttsEndpointUrl is blank"))
         }
@@ -62,14 +59,14 @@ object VoiceListFetcher {
         var lastError: Throwable? = null
 
         for (url in candidates) {
-            val request =
-                Request.Builder()
+            try {
+                val request = Request.Builder()
                     .url(url)
                     .get()
-                    .addHeader("Authorization", "Bearer $apiKey")
+                    .apply {
+                        if (apiKey.isNotBlank()) addHeader("Authorization", "Bearer $apiKey")
+                    }
                     .build()
-
-            try {
                 val response = client.newCall(request).execute()
                 try {
                     if (!response.isSuccessful) {
@@ -88,7 +85,7 @@ object VoiceListFetcher {
                     response.close()
                 }
             } catch (e: Exception) {
-                AppLogger.w(TAG, "Fetch voices failed: $url", e)
+                AppLogger.w(TAG, "Fetch voices failed: ${e.javaClass.simpleName}")
                 lastError = e
             }
         }

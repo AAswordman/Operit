@@ -6,6 +6,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -56,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -93,6 +96,8 @@ import com.ai.assistance.operit.api.voice.VoiceService
 import com.ai.assistance.operit.api.chat.llmprovider.ModelListFetcher
 import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionProtocol
 import androidx.compose.runtime.LaunchedEffect
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,10 +124,10 @@ fun SpeechServicesSettingsScreen(
     val currentTtsProfileId = activeTtsProfile.id
     val currentSttProfileId = activeSttProfile.id
     var showCreateTtsProfileDialog by remember { mutableStateOf(false) }
+    var showSaveVoiceDialog by remember { mutableStateOf(false) }
     var showCreateSttProfileDialog by remember { mutableStateOf(false) }
-    var showRenameTtsProfileDialog by remember { mutableStateOf(false) }
+    var renameTtsProfileId by remember { mutableStateOf<String?>(null) }
     var showRenameSttProfileDialog by remember { mutableStateOf(false) }
-    var renameTtsProfileName by remember { mutableStateOf("") }
     var renameSttProfileName by remember { mutableStateOf("") }
     var ttsProfilePendingDeletionId by remember { mutableStateOf<String?>(null) }
     var sttProfilePendingDeletionId by remember { mutableStateOf<String?>(null) }
@@ -148,17 +153,17 @@ fun SpeechServicesSettingsScreen(
     val ttsSpeechRate = activeTtsProfile.speechRate
     val ttsPitch = activeTtsProfile.pitch
 
-    var ttsServiceTypeInput by remember(ttsServiceType) { mutableStateOf(ttsServiceType) }
-    var ttsUrlTemplateInput by remember(httpConfig) { mutableStateOf(httpConfig.urlTemplate) }
-    var ttsApiKeyInput by remember(httpConfig) { mutableStateOf(httpConfig.apiKey) }
-    var ttsHeadersInput by remember(httpConfig) { mutableStateOf(Json.encodeToString(httpConfig.headers)) }
-    var ttsHttpMethodInput by remember(httpConfig) { mutableStateOf(httpConfig.httpMethod) }
-    var ttsRequestBodyInput by remember(httpConfig) { mutableStateOf(httpConfig.requestBody) }
-    var ttsContentTypeInput by remember(httpConfig) { mutableStateOf(httpConfig.contentType) }
-    var ttsLocaleTagInput by remember(httpConfig) { mutableStateOf(httpConfig.localeTag) }
-    var ttsVoiceIdInput by remember(httpConfig) { mutableStateOf(httpConfig.voiceId) }
-    var ttsModelNameInput by remember(httpConfig) { mutableStateOf(httpConfig.modelName) }
-    var ttsResponsePipelineInput by remember(httpConfig) {
+    var ttsServiceTypeInput by remember(currentTtsProfileId, ttsServiceType) { mutableStateOf(ttsServiceType) }
+    var ttsUrlTemplateInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.urlTemplate) }
+    var ttsApiKeyInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.apiKey) }
+    var ttsHeadersInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(Json.encodeToString(httpConfig.headers)) }
+    var ttsHttpMethodInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.httpMethod) }
+    var ttsRequestBodyInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.requestBody) }
+    var ttsContentTypeInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.contentType) }
+    var ttsLocaleTagInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.localeTag) }
+    var ttsVoiceIdInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.voiceId) }
+    var ttsModelNameInput by remember(currentTtsProfileId, httpConfig) { mutableStateOf(httpConfig.modelName) }
+    var ttsResponsePipelineInput by remember(currentTtsProfileId, httpConfig) {
         mutableStateOf(HttpTtsResponsePipelineStep.encodeList(httpConfig.responsePipeline))
     }
     var stepOptions by remember(currentTtsProfileId, httpConfig.options) { mutableStateOf(httpConfig.options) }
@@ -172,16 +177,18 @@ fun SpeechServicesSettingsScreen(
     val stepVoiceUnsupported = StepTtsVoiceProvider.AVAILABLE_VOICES.any { it.id == ttsVoiceIdInput.trim() } &&
         stepVoices.none { it.id == ttsVoiceIdInput.trim() }
     val isStepTts = ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.STEP_TTS
-    var vitsPackagePathInput by remember(vitsConfig) { mutableStateOf(vitsConfig.packagePath) }
-    var vitsSpeakerIdInput by remember(vitsConfig) { mutableStateOf(vitsConfig.speakerId) }
-    var vitsOptionsInput by remember(vitsConfig) { mutableStateOf(Json.encodeToString(vitsConfig.options)) }
-    var ttsSpeechRateInput by remember(ttsSpeechRate) { mutableStateOf(ttsSpeechRate) }
-    var ttsPitchInput by remember(ttsPitch) { mutableStateOf(ttsPitch) }
-    var ttsHeadersJsonError by remember { mutableStateOf<String?>(null) }
-    var ttsResponsePipelineJsonError by remember { mutableStateOf<String?>(null) }
-    var vitsOptionsJsonError by remember { mutableStateOf<String?>(null) }
+    var vitsPackagePathInput by remember(currentTtsProfileId, vitsConfig) { mutableStateOf(vitsConfig.packagePath) }
+    var vitsSpeakerIdInput by remember(currentTtsProfileId, vitsConfig) { mutableStateOf(vitsConfig.speakerId) }
+    var vitsOptionsInput by remember(currentTtsProfileId, vitsConfig) { mutableStateOf(Json.encodeToString(vitsConfig.options)) }
+    var ttsSpeechRateInput by remember(currentTtsProfileId, ttsSpeechRate) { mutableStateOf(ttsSpeechRate) }
+    var ttsPitchInput by remember(currentTtsProfileId, ttsPitch) { mutableStateOf(ttsPitch) }
+    var ttsHeadersJsonError by remember(currentTtsProfileId) { mutableStateOf<String?>(null) }
+    var ttsResponsePipelineJsonError by remember(currentTtsProfileId) { mutableStateOf<String?>(null) }
+    var vitsOptionsJsonError by remember(currentTtsProfileId) { mutableStateOf<String?>(null) }
     var httpMethodDropdownExpanded by remember { mutableStateOf(false) }
-    val ttsCleanerRegexsState = remember { mutableStateListOf<String>() }
+    val ttsCleanerRegexsState = remember(currentTtsProfileId) {
+        mutableStateListOf<String>().apply { addAll(ttsCleanerRegexs) }
+    }
     val hasHttpTtsJsonError = ttsHeadersJsonError != null || ttsResponsePipelineJsonError != null
     val hasVitsTtsJsonError = vitsOptionsJsonError != null
     var simpleTtsVoices by remember { mutableStateOf<List<VoiceService.Voice>>(emptyList()) }
@@ -231,6 +238,82 @@ fun SpeechServicesSettingsScreen(
             sttApiKeyInput != sttHttpConfig.apiKey ||
             sttModelNameInput != sttHttpConfig.modelName
 
+    // 另存时直接读取表单，避免在自动保存延时内复制到上一次的音色或语速。
+    fun editedTtsProfile(): SpeechServiceProfilesPreferences.TtsProfile? {
+        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS && hasHttpTtsJsonError) return null
+        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS && hasVitsTtsJsonError) return null
+        if (isStepTts && (stepInstructionTooLong || stepVoiceUnsupported)) return null
+
+        val headers = if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS) {
+            if (ttsHeadersInput.isBlank()) {
+                emptyMap()
+            } else {
+                try {
+                    Json.decodeFromString<Map<String, String>>(ttsHeadersInput)
+                } catch (_: Exception) {
+                    return null
+                }
+            }
+        } else {
+            emptyMap()
+        }
+
+        val responsePipeline =
+            if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS) {
+                try {
+                    HttpTtsResponsePipelineStep.parseList(ttsResponsePipelineInput)
+                } catch (_: Exception) {
+                    return null
+                }
+            } else {
+                httpConfig.responsePipeline
+            }
+
+        val vitsOptions =
+            if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS) {
+                if (vitsOptionsInput.isBlank()) {
+                    emptyMap()
+                } else {
+                    try {
+                        Json.decodeFromString<Map<String, String>>(vitsOptionsInput)
+                    } catch (_: Exception) {
+                        return null
+                    }
+                }
+            } else {
+                vitsConfig.options
+            }
+
+        val httpConfigData = SpeechServicesPreferences.TtsHttpConfig(
+            urlTemplate = ttsUrlTemplateInput,
+            apiKey = ttsApiKeyInput,
+            headers = headers,
+            httpMethod = ttsHttpMethodInput,
+            requestBody = ttsRequestBodyInput,
+            contentType = ttsContentTypeInput,
+            localeTag = ttsLocaleTagInput,
+            voiceId = ttsVoiceIdInput,
+            modelName = ttsModelNameInput,
+            responsePipeline = responsePipeline,
+            options = if (isStepTts) stepOptions else httpConfig.options
+        )
+
+        val vitsConfigData = SpeechServicesPreferences.VitsTtsPackageConfig(
+            packagePath = vitsPackagePathInput,
+            speakerId = vitsSpeakerIdInput,
+            options = vitsOptions
+        )
+
+        return activeTtsProfile.copy(
+            serviceType = ttsServiceTypeInput,
+            httpConfig = httpConfigData,
+            vitsConfig = vitsConfigData,
+            cleanerRegexs = ttsCleanerRegexsState.toList(),
+            speechRate = ttsSpeechRateInput,
+            pitch = ttsPitchInput,
+        )
+    }
+
     LaunchedEffect(
         ttsServiceTypeInput,
         ttsUrlTemplateInput,
@@ -258,76 +341,8 @@ fun SpeechServicesSettingsScreen(
         currentSttProfileId,
     ) {
         if (!hasPendingChanges) return@LaunchedEffect
-        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS && hasHttpTtsJsonError) return@LaunchedEffect
-        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS && hasVitsTtsJsonError) return@LaunchedEffect
-
-        if (isStepTts && (stepInstructionTooLong || stepVoiceUnsupported)) return@LaunchedEffect
         kotlinx.coroutines.delay(500)
-
-        if (!hasPendingChanges) return@LaunchedEffect
-        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS && hasHttpTtsJsonError) return@LaunchedEffect
-        if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS && hasVitsTtsJsonError) return@LaunchedEffect
-
-        val headers = if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS) {
-            if (ttsHeadersInput.isBlank()) {
-                emptyMap()
-            } else {
-                try {
-                    Json.decodeFromString<Map<String, String>>(ttsHeadersInput)
-                } catch (_: Exception) {
-                    return@LaunchedEffect
-                }
-            }
-        } else {
-            emptyMap()
-        }
-
-        val responsePipeline =
-            if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.HTTP_TTS) {
-                try {
-                    HttpTtsResponsePipelineStep.parseList(ttsResponsePipelineInput)
-                } catch (_: Exception) {
-                    return@LaunchedEffect
-                }
-            } else {
-                httpConfig.responsePipeline
-            }
-
-        val vitsOptions =
-            if (ttsServiceTypeInput == VoiceServiceFactory.VoiceServiceType.VITS_TTS) {
-                if (vitsOptionsInput.isBlank()) {
-                    emptyMap()
-                } else {
-                    try {
-                        Json.decodeFromString<Map<String, String>>(vitsOptionsInput)
-                    } catch (_: Exception) {
-                        return@LaunchedEffect
-                    }
-                }
-            } else {
-                vitsConfig.options
-            }
-
-        val httpConfigData = SpeechServicesPreferences.TtsHttpConfig(
-            urlTemplate = ttsUrlTemplateInput,
-            apiKey = ttsApiKeyInput,
-            headers = headers,
-            httpMethod = ttsHttpMethodInput,
-            requestBody = ttsRequestBodyInput,
-            contentType = ttsContentTypeInput,
-            localeTag = ttsLocaleTagInput,
-            voiceId = ttsVoiceIdInput,
-            modelName = ttsModelNameInput,
-            responsePipeline = responsePipeline,
-            options = if (isStepTts) stepOptions else httpConfig.options
-        )
-
-        val vitsConfigData = SpeechServicesPreferences.VitsTtsPackageConfig(
-            packagePath = vitsPackagePathInput,
-            speakerId = vitsSpeakerIdInput,
-            options = vitsOptions
-        )
-
+        val editedProfile = editedTtsProfile() ?: return@LaunchedEffect
         val sttHttpConfigData = SpeechServicesPreferences.SttHttpConfig(
             endpointUrl = sttEndpointUrlInput,
             apiKey = sttApiKeyInput,
@@ -335,16 +350,7 @@ fun SpeechServicesSettingsScreen(
         )
 
         try {
-            profilePrefs.updateTtsProfile(
-                activeTtsProfile.copy(
-                    serviceType = ttsServiceTypeInput,
-                    httpConfig = httpConfigData,
-                    vitsConfig = vitsConfigData,
-                    cleanerRegexs = ttsCleanerRegexsState.toList(),
-                    speechRate = ttsSpeechRateInput,
-                    pitch = ttsPitchInput,
-                ),
-            )
+            profilePrefs.updateTtsProfile(editedProfile)
 
             profilePrefs.updateSttProfile(
                 activeSttProfile.copy(
@@ -404,6 +410,19 @@ fun SpeechServicesSettingsScreen(
     }
 
 
+    fun selectTtsProfile(id: String) {
+        scope.launch {
+            try {
+                profilePrefs.selectTtsProfile(id)
+                VoiceServiceFactory.resetInstance()
+                ttsProfileError = null
+            } catch (error: Exception) {
+                AppLogger.e("SpeechServicesSettings", "Failed to select TTS profile", error)
+                ttsProfileError = error.message
+            }
+        }
+    }
+
     CustomScaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { paddingValues ->
@@ -435,26 +454,12 @@ fun SpeechServicesSettingsScreen(
                         sttProfileError = sttProfileError,
                         onCreateTts = { showCreateTtsProfileDialog = true },
                         onCreateStt = { showCreateSttProfileDialog = true },
-                        onRenameTts = {
-                            renameTtsProfileName = activeTtsProfile.name
-                            showRenameTtsProfileDialog = true
-                        },
+                        onRenameTts = { renameTtsProfileId = currentTtsProfileId },
                         onRenameStt = {
                             renameSttProfileName = activeSttProfile.name
                             showRenameSttProfileDialog = true
                         },
-                        onSelectTts = { id ->
-                            scope.launch {
-                                try {
-                                    profilePrefs.selectTtsProfile(id)
-                                    VoiceServiceFactory.resetInstance()
-                                    ttsProfileError = null
-                                } catch (error: Exception) {
-                                    AppLogger.e("SpeechServicesSettings", "Failed to select TTS profile", error)
-                                    ttsProfileError = error.message
-                                }
-                            }
-                        },
+                        onSelectTts = ::selectTtsProfile,
                         onSelectStt = { id ->
                             scope.launch {
                                 try {
@@ -883,6 +888,16 @@ fun SpeechServicesSettingsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true
                                 )
+
+                                key(currentTtsProfileId, ttsUrlTemplateInput, ttsApiKeyInput) {
+                                    RemoteTtsVoiceField(
+                                        endpointUrl = ttsUrlTemplateInput,
+                                        apiKey = ttsApiKeyInput,
+                                        voiceId = ttsVoiceIdInput,
+                                        isHttp = true,
+                                        onVoiceSelected = { ttsVoiceIdInput = it },
+                                    )
+                                }
 
                                 Row(
                                     modifier = Modifier
@@ -2259,187 +2274,41 @@ fun SpeechServicesSettingsScreen(
 
                                 Spacer(modifier = Modifier.height(8.dp))
 
-                                val builtinOpenAiVoices = remember { OpenAIVoiceProvider.AVAILABLE_VOICES }
-                                var openAiVoices by remember { mutableStateOf<List<VoiceService.Voice>>(emptyList()) }
-                                var openAiVoicesFetchError by remember { mutableStateOf<String?>(null) }
-                                var openAiVoicesRefreshing by remember { mutableStateOf(false) }
-                                var openAiShowVoicesDialog by remember { mutableStateOf(false) }
-                                var openAiVoiceSearchQuery by remember { mutableStateOf("") }
-
-                                fun refreshOpenAiVoices() {
-                                    if (openAiVoicesRefreshing) return
-                                    openAiVoicesRefreshing = true
-                                    openAiVoicesFetchError = null
-                                    scope.launch {
-                                        try {
-                                            val result = VoiceListFetcher.getVoicesList(
-                                                apiKey = ttsApiKeyInput,
-                                                ttsEndpointUrl = ttsUrlTemplateInput
-                                            )
-                                            result.fold(
-                                                onSuccess = { voices ->
-                                                    openAiVoices = voices
-                                                },
-                                                onFailure = { e ->
-                                                    openAiVoicesFetchError =
-                                                        context.getString(
-                                                            R.string.speech_services_openai_voices_fetch_failed,
-                                                            e.message ?: "Unknown error"
-                                                        )
-                                                }
-                                            )
-                                        } finally {
-                                            openAiVoicesRefreshing = false
-                                        }
-                                    }
-                                }
-
-                                val effectiveOpenAiVoices = remember(openAiVoices, builtinOpenAiVoices) {
-                                    val sourceVoices =
-                                        if (openAiVoices.isNotEmpty()) openAiVoices else builtinOpenAiVoices
-                                    sourceVoices.distinctBy { it.id }
-                                }
-
-                                val filteredOpenAiVoices = remember(effectiveOpenAiVoices, openAiVoiceSearchQuery) {
-                                    val q = openAiVoiceSearchQuery.trim().lowercase()
-                                    if (q.isBlank()) {
-                                        effectiveOpenAiVoices
-                                    } else {
-                                        effectiveOpenAiVoices.filter { v ->
-                                            v.id.lowercase().contains(q) || v.name.lowercase().contains(q)
-                                        }
-                                    }
-                                }
-
-                                LaunchedEffect(openAiShowVoicesDialog) {
-                                    if (openAiShowVoicesDialog) {
-                                        openAiVoiceSearchQuery = ""
-                                    }
-                                }
-
-                                if (openAiShowVoicesDialog) {
-                                    AlertDialog(
-                                        onDismissRequest = { openAiShowVoicesDialog = false },
-                                        title = { Text(stringResource(R.string.speech_services_openai_voice_select)) },
-                                        text = {
-                                            Column {
-                                                OutlinedTextField(
-                                                    value = openAiVoiceSearchQuery,
-                                                    onValueChange = { openAiVoiceSearchQuery = it },
-                                                    label = { Text(stringResource(R.string.search)) },
-                                                    leadingIcon = {
-                                                        Icon(
-                                                            imageVector = Icons.Default.Search,
-                                                            contentDescription = stringResource(R.string.search),
-                                                            modifier = Modifier.size(18.dp)
-                                                        )
-                                                    },
-                                                    trailingIcon = {
-                                                        if (openAiVoiceSearchQuery.isNotBlank()) {
-                                                            IconButton(onClick = { openAiVoiceSearchQuery = "" }) {
-                                                                Icon(
-                                                                    imageVector = Icons.Default.Clear,
-                                                                    contentDescription = stringResource(R.string.clear)
-                                                                )
-                                                            }
-                                                        }
-                                                    },
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    singleLine = true
-                                                )
-
-                                                Spacer(modifier = Modifier.height(8.dp))
-
-                                                if (filteredOpenAiVoices.isEmpty()) {
-                                                    Text(
-                                                        text = stringResource(R.string.no_models_found),
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                } else {
-                                                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-                                                        items(
-                                                            items = filteredOpenAiVoices,
-                                                            key = { it.id }
-                                                        ) { voice ->
-                                                            val displayName = if (voice.name == voice.id) {
-                                                                voice.name
-                                                            } else {
-                                                                "${voice.name} (${voice.id})"
-                                                            }
-                                                            DropdownMenuItem(
-                                                                text = { Text(displayName) },
-                                                                onClick = {
-                                                                    ttsVoiceIdInput = voice.id
-                                                                    openAiShowVoicesDialog = false
-                                                                }
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        },
-                                        confirmButton = {
-                                            TextButton(onClick = { openAiShowVoicesDialog = false }) {
-                                                Text(stringResource(android.R.string.ok))
-                                            }
-                                        }
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(8.dp))
-
-                                OutlinedTextField(
-                                    value = ttsVoiceIdInput,
-                                    onValueChange = { ttsVoiceIdInput = it },
-                                    label = { Text(stringResource(R.string.speech_services_openai_voice_id)) },
-                                    placeholder = { Text(stringResource(R.string.speech_services_openai_voice_id_placeholder)) },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    singleLine = true,
-                                    trailingIcon = {
-                                        Row(verticalAlignment = Alignment.CenterVertically) {
-                                            IconButton(
-                                                onClick = { refreshOpenAiVoices() },
-                                                enabled =
-                                                    !openAiVoicesRefreshing &&
-                                                        ttsUrlTemplateInput.isNotBlank() &&
-                                                        ttsApiKeyInput.isNotBlank()
-                                            ) {
-                                                if (openAiVoicesRefreshing) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        strokeWidth = 2.dp
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Refresh,
-                                                        contentDescription = stringResource(R.string.speech_services_openai_voices_refresh)
-                                                    )
-                                                }
-                                            }
-
-                                            IconButton(onClick = { openAiShowVoicesDialog = true }) {
-                                                Icon(
-                                                    imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
-                                                    contentDescription = stringResource(R.string.speech_services_openai_voice_select_icon)
-                                                )
-                                            }
-                                        }
-                                    }
-                                )
-
-                                openAiVoicesFetchError?.let { msg ->
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = msg,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
+                                key(currentTtsProfileId, ttsUrlTemplateInput, ttsApiKeyInput) {
+                                    RemoteTtsVoiceField(
+                                        endpointUrl = ttsUrlTemplateInput,
+                                        apiKey = ttsApiKeyInput,
+                                        voiceId = ttsVoiceIdInput,
+                                        isHttp = false,
+                                        onVoiceSelected = { ttsVoiceIdInput = it },
                                     )
                                 }
                             }
                         }
                     }
                 }
+                }
+
+                if (selectedTabIndex == 0) item(key = "saved-tts-voices") {
+                    SavedTtsVoices(
+                        profiles = ttsProfiles.map { SpeechProfileOption(it.id, it.name) },
+                        activeId = currentTtsProfileId,
+                        onSave = { showSaveVoiceDialog = true },
+                        onSelect = ::selectTtsProfile,
+                        onRename = { renameTtsProfileId = it },
+                        onDelete = { ttsProfilePendingDeletionId = it },
+                        onMove = { from, to ->
+                            scope.launch {
+                                try {
+                                    profilePrefs.moveTtsProfile(from, to)
+                                    ttsProfileError = null
+                                } catch (error: Exception) {
+                                    AppLogger.e("SpeechServicesSettings", "Failed to reorder TTS profiles", error)
+                                    ttsProfileError = error.message
+                                }
+                            }
+                        },
+                    )
                 }
 
                 if (selectedTabIndex == 1) item(key = "stt-settings") {
@@ -2712,17 +2581,26 @@ fun SpeechServicesSettingsScreen(
         )
     }
 
-    if (showCreateTtsProfileDialog) {
+    if (showCreateTtsProfileDialog || showSaveVoiceDialog) {
+        val template = editedTtsProfile()
+        val makeActive = showCreateTtsProfileDialog
         SpeechProfileNameDialog(
-            title = stringResource(R.string.speech_services_profile_create),
-            onDismiss = { showCreateTtsProfileDialog = false },
+            title = stringResource(
+                if (makeActive) R.string.speech_services_profile_create else R.string.speech_services_save_voice
+            ),
+            confirmEnabled = template != null,
+            onDismiss = {
+                showCreateTtsProfileDialog = false
+                showSaveVoiceDialog = false
+            },
             onConfirm = { name ->
                 scope.launch {
                     try {
-                        profilePrefs.createTtsProfile(name, activeTtsProfile)
-                        VoiceServiceFactory.resetInstance()
+                        profilePrefs.createTtsProfile(name, checkNotNull(template), makeActive = makeActive)
+                        if (makeActive) VoiceServiceFactory.resetInstance()
                         ttsProfileError = null
                         showCreateTtsProfileDialog = false
+                        showSaveVoiceDialog = false
                         snackbarHostState.showSnackbar(context.getString(R.string.speech_services_profile_created))
                     } catch (error: Exception) {
                         AppLogger.e("SpeechServicesSettings", "Failed to create TTS profile", error)
@@ -2754,21 +2632,18 @@ fun SpeechServicesSettingsScreen(
         )
     }
 
-    if (showRenameTtsProfileDialog) {
+    val renameTtsProfile = ttsProfiles.firstOrNull { it.id == renameTtsProfileId }
+    if (renameTtsProfile != null) {
         SpeechProfileNameDialog(
             title = stringResource(R.string.rename_action),
-            initialName = renameTtsProfileName,
-            onDismiss = {
-                showRenameTtsProfileDialog = false
-                renameTtsProfileName = ""
-            },
+            initialName = renameTtsProfile.name,
+            onDismiss = { renameTtsProfileId = null },
             onConfirm = { name ->
                 scope.launch {
                     try {
-                        profilePrefs.updateTtsProfile(activeTtsProfile.copy(name = name))
+                        profilePrefs.updateTtsProfile(renameTtsProfile.copy(name = name))
                         ttsProfileError = null
-                        showRenameTtsProfileDialog = false
-                        renameTtsProfileName = ""
+                        renameTtsProfileId = null
                         snackbarHostState.showSnackbar(context.getString(R.string.config_renamed))
                     } catch (error: Exception) {
                         AppLogger.e("SpeechServicesSettings", "Failed to rename TTS profile", error)
@@ -3036,6 +2911,7 @@ private fun SpeechProfileSelector(
 private fun SpeechProfileNameDialog(
     title: String,
     initialName: String = "",
+    confirmEnabled: Boolean = true,
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
@@ -3058,7 +2934,7 @@ private fun SpeechProfileNameDialog(
         confirmButton = {
             TextButton(
                 onClick = { onConfirm(name) },
-                enabled = name.isNotBlank(),
+                enabled = confirmEnabled && name.isNotBlank(),
             ) { Text(stringResource(android.R.string.ok)) }
         },
     )
@@ -3084,4 +2960,258 @@ private fun SpeechProfileDeleteDialog(
             TextButton(onClick = onConfirm) { Text(stringResource(android.R.string.ok)) }
         },
     )
+}
+
+@Composable
+private fun RemoteTtsVoiceField(
+    endpointUrl: String,
+    apiKey: String,
+    voiceId: String,
+    isHttp: Boolean,
+    onVoiceSelected: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val presets = if (isHttp) emptyList() else OpenAIVoiceProvider.AVAILABLE_VOICES.distinctBy { it.id }
+    var voices by remember { mutableStateOf(presets) }
+    var fetchError by remember { mutableStateOf<String?>(null) }
+    var refreshing by remember { mutableStateOf(false) }
+    var showVoicesDialog by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    fun refreshVoices() {
+        if (refreshing) return
+        refreshing = true
+        fetchError = null
+        scope.launch {
+            try {
+                val result = VoiceListFetcher.getVoicesList(
+                    apiKey = apiKey,
+                    ttsEndpointUrl = endpointUrl
+                )
+                result.fold(
+                    onSuccess = { fetched ->
+                        voices = fetched
+                        showVoicesDialog = true
+                    },
+                    onFailure = { e ->
+                        fetchError =
+                            context.getString(
+                                R.string.speech_services_openai_voices_fetch_failed,
+                                e.message ?: "Unknown error"
+                            )
+                    }
+                )
+            } finally {
+                refreshing = false
+            }
+        }
+    }
+
+    val filteredVoices = remember(voices, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        if (q.isBlank()) {
+            voices
+        } else {
+            voices.filter { v ->
+                v.id.lowercase().contains(q) || v.name.lowercase().contains(q)
+            }
+        }
+    }
+
+    LaunchedEffect(showVoicesDialog) {
+        if (showVoicesDialog) {
+            searchQuery = ""
+        }
+    }
+
+    if (showVoicesDialog) {
+        AlertDialog(
+            onDismissRequest = { showVoicesDialog = false },
+            title = { Text(stringResource(R.string.speech_services_openai_voice_select_icon)) },
+            text = {
+                Column {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        label = { Text(stringResource(R.string.search)) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = stringResource(R.string.search),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        trailingIcon = {
+                            if (searchQuery.isNotBlank()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Clear,
+                                        contentDescription = stringResource(R.string.clear)
+                                    )
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    if (filteredVoices.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.no_models_found),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                            items(
+                                items = filteredVoices,
+                                key = { it.id }
+                            ) { voice ->
+                                val displayName = if (voice.name == voice.id) {
+                                    voice.name
+                                } else {
+                                    "${voice.name} (${voice.id})"
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(displayName) },
+                                    onClick = {
+                                        onVoiceSelected(voice.id)
+                                        showVoicesDialog = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showVoicesDialog = false }) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            }
+        )
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+
+    OutlinedTextField(
+        value = voiceId,
+        onValueChange = onVoiceSelected,
+        label = { Text(stringResource(R.string.speech_services_openai_voice_id)) },
+        placeholder = if (isHttp) null else {
+            { Text(stringResource(R.string.speech_services_openai_voice_id_placeholder)) }
+        },
+        supportingText = if (isHttp) {
+            { Text(stringResource(R.string.speech_services_http_voice_hint)) }
+        } else null,
+        modifier = Modifier.fillMaxWidth(),
+        singleLine = true,
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = { refreshVoices() },
+                    enabled =
+                        !refreshing &&
+                            endpointUrl.isNotBlank() &&
+                            (isHttp || apiKey.isNotBlank())
+                ) {
+                    if (refreshing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.speech_services_openai_voices_refresh)
+                        )
+                    }
+                }
+
+                IconButton(onClick = { showVoicesDialog = true }, enabled = voices.isNotEmpty()) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
+                        contentDescription = stringResource(R.string.speech_services_openai_voice_select_icon)
+                    )
+                }
+            }
+        }
+    )
+
+    fetchError?.let { msg ->
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = msg,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error
+        )
+    }
+}
+
+@Composable
+private fun SavedTtsVoices(
+    profiles: List<SpeechProfileOption>,
+    activeId: String,
+    onSave: () -> Unit,
+    onSelect: (String) -> Unit,
+    onRename: (String) -> Unit,
+    onDelete: (String) -> Unit,
+    onMove: (String, String) -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+        Text(stringResource(R.string.speech_services_my_voices), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(R.string.speech_services_my_voices_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onSave) { Text(stringResource(R.string.speech_services_save_voice)) }
+
+        val listState = rememberLazyListState()
+        var orderedProfiles by remember(profiles) { mutableStateOf(profiles) }
+        val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+            val movedId = orderedProfiles[from.index].id
+            val targetId = orderedProfiles[to.index].id
+            orderedProfiles = orderedProfiles.toMutableList().apply {
+                add(to.index, removeAt(from.index))
+            }
+            onMove(movedId, targetId)
+        }
+        LazyColumn(state = listState, modifier = Modifier.heightIn(max = 320.dp)) {
+            items(orderedProfiles, key = { it.id }) { profile ->
+                ReorderableItem(reorderState, key = profile.id) {
+                    val active = profile.id == activeId
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.DragHandle,
+                            contentDescription = stringResource(R.string.drag_item, profile.name),
+                            modifier = Modifier.draggableHandle().padding(12.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f).clickable(enabled = !active) { onSelect(profile.id) }
+                                .padding(vertical = 8.dp),
+                        ) {
+                            Text(profile.name, style = MaterialTheme.typography.bodyLarge)
+                            if (active) {
+                                Text(
+                                    stringResource(R.string.speech_services_profile_current),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        IconButton(onClick = { onRename(profile.id) }) {
+                            Icon(Icons.Default.Edit, stringResource(R.string.rename_action))
+                        }
+                        IconButton(enabled = !active, onClick = { onDelete(profile.id) }) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.speech_services_profile_delete))
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
