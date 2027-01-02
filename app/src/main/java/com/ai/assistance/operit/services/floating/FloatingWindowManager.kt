@@ -76,6 +76,7 @@ import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.PromptFunctionType
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
+import kotlinx.coroutines.Job
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.ui.common.displays.RainbowBorderOverlay
 import com.ai.assistance.operit.ui.floating.FloatingChatWindow
@@ -90,7 +91,7 @@ enum class StatusIndicatorStyle {
 
 interface FloatingWindowCallback {
     fun onClose()
-    fun onSendMessage(message: String, promptType: PromptFunctionType = PromptFunctionType.CHAT)
+    fun onSendMessage(message: String, promptType: PromptFunctionType = PromptFunctionType.CHAT): Job
     fun onCancelMessage()
     fun onAttachmentRequest(request: String)
     fun onRemoveAttachment(filePath: String)

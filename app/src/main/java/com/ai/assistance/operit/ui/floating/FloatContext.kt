@@ -10,6 +10,7 @@ import com.ai.assistance.operit.data.model.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.PromptFunctionType
+import kotlinx.coroutines.Job
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.services.floating.FloatingWindowState
 import com.ai.assistance.operit.ui.floating.ui.window.models.ResizeEdge
@@ -39,7 +40,7 @@ fun rememberFloatContext(
         currentX: Float = 0f,
         currentY: Float = 0f,
         saveWindowState: (() -> Unit)? = null,
-        onSendMessage: ((String, PromptFunctionType) -> Unit)? = null,
+        onSendMessage: ((String, PromptFunctionType) -> Job)? = null,
         onCancelMessage: (() -> Unit)? = null,
         onAttachmentRequest: ((String) -> Unit)? = null,
         attachments: List<AttachmentInfo> = emptyList(),
@@ -157,7 +158,7 @@ class FloatContext(
     var onMove: (Float, Float, Float) -> Unit = { _, _, _ -> }
     var snapToEdge: (Boolean) -> Unit = {}
     var saveWindowState: (() -> Unit)? = null
-    var onSendMessage by mutableStateOf<((String, PromptFunctionType) -> Unit)?>(null)
+    var onSendMessage by mutableStateOf<((String, PromptFunctionType) -> Job)?>(null)
     var onCancelMessage: (() -> Unit)? = null
     var onAttachmentRequest: ((String) -> Unit)? = null
     var onRemoveAttachment: ((String) -> Unit)? = null

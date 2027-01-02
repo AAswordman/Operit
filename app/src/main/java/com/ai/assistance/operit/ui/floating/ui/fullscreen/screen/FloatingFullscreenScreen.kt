@@ -39,6 +39,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -237,12 +238,18 @@ fun FloatingFullscreenMode(floatContext: FloatContext) {
             autoEnterVoiceChat = autoEnterVoiceChat,
             wakeLaunched = service?.isWakeLaunched() == true
         )
+        // An ASSIST intent can arrive while this fullscreen composition is already mounted.
+        if (service != null) {
+            snapshotFlow { service.autoEnterVoiceChatRequested }.collectLatest { requested ->
+                if (requested && service.consumeAutoEnterVoiceChat() && !viewModel.isWaveActive) {
+                    viewModel.enterWaveMode(wakeLaunched = service.isWakeLaunched(), enableAutoTimeout = true)
+                }
+            }
+        }
     }
 
     LaunchedEffect(viewModel.isWaveActive) {
-        if (viewModel.isWaveActive) {
-            autoEnteringVoice = false
-        }
+        autoEnteringVoice = false
     }
 
     val latestMessage = floatContext.messages.lastOrNull()

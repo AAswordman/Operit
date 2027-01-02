@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.services
 
+import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,6 +9,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Binder
 import android.os.Handler
@@ -48,8 +50,10 @@ import com.ai.assistance.operit.util.LocaleUtils
 import com.ai.assistance.operit.util.FileUtils
 import com.ai.assistance.operit.util.WaifuMessageProcessor
 import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
@@ -94,6 +98,7 @@ class FloatingChatService : Service(), FloatingWindowCallback {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var hasHandledStartCommand = false
     private var isServiceReady = false
+    private var voiceSessionForegroundActive = false
 
     companion object {
         @Volatile
@@ -119,6 +124,8 @@ class FloatingChatService : Service(), FloatingWindowCallback {
     private var autoExitRunnable: Runnable? = null
 
     private val wakePrefs by lazy { WakeWordPreferences(applicationContext) }
+
+    internal val autoEnterVoiceChatRequested: Boolean get() = autoEnterVoiceChat.value
 
     fun consumeAutoEnterVoiceChat(): Boolean {
         val value = autoEnterVoiceChat.value
@@ -318,6 +325,33 @@ class FloatingChatService : Service(), FloatingWindowCallback {
         }
     }
 
+    // The overlay outlives individual AI turns. Only a voice session needs microphone access.
+    internal fun setVoiceSessionForeground(active: Boolean): Boolean {
+        if (!isServiceReady) return false
+        if (active && checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            return false
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || active == voiceSessionForegroundActive) {
+            return true
+        }
+        return try {
+            ForegroundServiceCompat.startForeground(
+                service = this,
+                notificationId = NOTIFICATION_ID,
+                notification = createNotification(),
+                types = ForegroundServiceCompat.buildTypes(dataSync = true, microphone = active)
+            )
+            voiceSessionForegroundActive = active
+            true
+        } catch (e: SecurityException) {
+            AppLogger.e(TAG, "Cannot update floating voice foreground type (active=$active)", e)
+            false
+        } catch (e: IllegalStateException) {
+            AppLogger.e(TAG, "Floating voice foreground transition denied (active=$active)", e)
+            false
+        }
+    }
+
     private fun acquireWakeLock() {
         try {
             if (wakeLock == null) {
@@ -429,7 +463,11 @@ class FloatingChatService : Service(), FloatingWindowCallback {
 
             val autoEnterVoiceChatExtra = intent?.getBooleanExtra(EXTRA_AUTO_ENTER_VOICE_CHAT, false) == true
             if (autoEnterVoiceChatExtra) {
-                autoEnterVoiceChat.value = true
+                // The ASSIST activity is still visible until WINDOW_SHOWN. Waiting for speech
+                // initialization can lose Android's while-in-use eligibility on this path.
+                val assistSession = intent?.action == Intent.ACTION_ASSIST &&
+                    windowState.currentMode.value == FloatingMode.FULLSCREEN
+                autoEnterVoiceChat.value = !assistSession || setVoiceSessionForeground(true)
             }
             val wakeLaunchedExtra = if (intent?.hasExtra(EXTRA_WAKE_LAUNCHED) == true) {
                 intent.getBooleanExtra(EXTRA_WAKE_LAUNCHED, false)
@@ -541,15 +579,21 @@ class FloatingChatService : Service(), FloatingWindowCallback {
                 }
             }
             val windowShown = windowManager.show()
+            if (!windowShown) clearPendingVoiceEntry()
             sendLifecycleBroadcast(
                 if (windowShown) ACTION_FLOATING_CHAT_WINDOW_SHOWN
                 else ACTION_FLOATING_CHAT_WINDOW_SHOW_FAILED
             )
         } catch (e: Exception) {
             AppLogger.e(TAG, "Error in onStartCommand", e)
+            clearPendingVoiceEntry()
             sendLifecycleBroadcast(ACTION_FLOATING_CHAT_WINDOW_SHOW_FAILED)
         }
         return START_STICKY
+    }
+
+    private fun clearPendingVoiceEntry() {
+        if (consumeAutoEnterVoiceChat()) setVoiceSessionForeground(false)
     }
 
     private fun sendLifecycleBroadcast(action: String) {
@@ -722,24 +766,30 @@ class FloatingChatService : Service(), FloatingWindowCallback {
         stopSelf()
     }
 
-    override fun onSendMessage(message: String, promptType: PromptFunctionType) {
-        AppLogger.d(TAG, "onSendMessage: $message, promptType: $promptType")
-        
-        // 直接使用 chatCore 发送消息，不再通过 SharedFlow
+    override fun onSendMessage(message: String, promptType: PromptFunctionType): Job =
         serviceScope.launch {
             try {
-                // 发送消息（包含总结逻辑）
+                // VOICE dispatch is synchronous once a chat exists. Observe its current loading
+                // state after dispatch, including when a rejected or fast turn is already idle.
+                val voiceChatId = if (promptType == PromptFunctionType.VOICE) {
+                    chatCore.getMessageCoordinationDelegate().ensureChatForSend() ?: return@launch
+                } else {
+                    null
+                }
                 chatCore.sendUserMessage(
                     promptFunctionType = promptType,
+                    chatIdOverride = voiceChatId,
                     messageTextOverride = message
                 )
-                
-                AppLogger.d(TAG, "消息已通过 chatCore 发送")
+                if (voiceChatId != null) {
+                    chatCore.activeStreamingChatIds.first { voiceChatId !in it }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLogger.e(TAG, "发送消息时出错", e)
             }
         }
-    }
 
     override fun onCancelMessage() {
         AppLogger.d(TAG, "onCancelMessage")

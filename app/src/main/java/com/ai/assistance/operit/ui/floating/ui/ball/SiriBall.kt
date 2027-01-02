@@ -84,9 +84,6 @@ fun SiriBall(
     DisposableEffect(Unit) {
         scope.launch {
             speechManager.initialize()
-            // 尝试获取焦点以便能从麦克风录音
-            val view = floatContext.chatService?.getComposeView()
-            speechManager.requestFocus(view)
         }
         onDispose {
             speechManager.cleanup()

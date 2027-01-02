@@ -325,6 +325,19 @@ class MessageCoordinationDelegate(
         return newWindowSize
     }
 
+    internal suspend fun ensureChatForSend(): String? {
+        chatHistoryDelegate.currentChatId.value?.let { return it }
+        chatHistoryDelegate.createNewChat()
+        val chatId = withTimeoutOrNull(1_000L) {
+            chatHistoryDelegate.currentChatId.first { it != null }
+        }
+        if (chatId == null) {
+            AppLogger.e(TAG, "创建新对话超时，无法发送消息")
+            uiStateDelegate.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
+        }
+        return chatId
+    }
+
     /**
      * 发送用户消息
      * 检查是否有当前对话，如果没有则自动创建新对话
@@ -346,26 +359,7 @@ class MessageCoordinationDelegate(
 
             // 使用 coroutineScope 启动协程
             coroutineScope.launch {
-                // 使用现有的createNewChat方法创建新对话
-                chatHistoryDelegate.createNewChat()
-
-                // 等待对话ID更新
-                var waitCount = 0
-                while (chatHistoryDelegate.currentChatId.value == null && waitCount < 10) {
-                    delay(100) // 短暂延迟等待对话创建完成
-                    waitCount++
-                }
-
-                if (chatHistoryDelegate.currentChatId.value == null) {
-                    AppLogger.e(TAG, "创建新对话超时，无法发送消息")
-                    uiStateDelegate.showErrorMessage(context.getString(R.string.chat_cannot_create_new))
-                    return@launch
-                }
-
-                AppLogger.d(
-                    TAG,
-                    "新对话创建完成，ID: ${chatHistoryDelegate.currentChatId.value}，现在发送消息"
-                )
+                ensureChatForSend() ?: return@launch
 
                 // 对话创建完成后，发送消息
                 sendMessageInternal(

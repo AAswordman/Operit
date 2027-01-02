@@ -22,6 +22,7 @@ import com.ai.assistance.operit.data.model.AttachmentInfo
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.InputProcessingState
 import com.ai.assistance.operit.data.model.PromptFunctionType
+import kotlinx.coroutines.Job
 import com.ai.assistance.operit.services.FloatingChatService
 import com.ai.assistance.operit.services.floating.FloatingWindowState
 import com.ai.assistance.operit.ui.features.chat.components.ChatToastHost
@@ -87,7 +88,7 @@ fun FloatingChatWindow(
         currentX: Float = 0f,
         currentY: Float = 0f,
         saveWindowState: (() -> Unit)? = null,
-        onSendMessage: ((String, PromptFunctionType) -> Unit)? = null,
+        onSendMessage: ((String, PromptFunctionType) -> Job)? = null,
         onCancelMessage: (() -> Unit)? = null,
         onAttachmentRequest: ((String) -> Unit)? = null,
         attachments: List<AttachmentInfo> = emptyList(),

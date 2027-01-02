@@ -418,9 +418,9 @@ class AIForegroundService : Service() {
             }
         }
 
-        fun ensureMicrophoneForeground(context: Context, forceStart: Boolean = false) {
+        fun ensureMicrophoneForeground(context: Context) {
             val appContext = context.applicationContext
-            if (!forceStart && !isRunning.get() && !hasPersistentForegroundResponsibilityConfigured(appContext)) {
+            if (!isRunning.get() && !hasPersistentForegroundResponsibilityConfigured(appContext)) {
                 return
             }
 
@@ -1147,14 +1147,14 @@ class AIForegroundService : Service() {
         }
 
         if (intent?.action == ACTION_ENSURE_MICROPHONE_FOREGROUND) {
-            serviceScope.launch {
+            serviceScope.launch(Dispatchers.Main.immediate) {
                 try {
                     tryPromoteToMicrophoneForeground()
                 } catch (e: Exception) {
                     AppLogger.w(TAG, "ensure microphone foreground failed", e)
                 }
+                if (isActive) stopSelfIfIdle(ignoreAppForeground = true)
             }
-            stopSelfIfIdle(ignoreAppForeground = true)
             return START_NOT_STICKY
         }
 
