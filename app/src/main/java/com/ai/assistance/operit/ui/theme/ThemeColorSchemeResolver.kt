@@ -9,9 +9,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.ColorUtils
 import com.ai.assistance.operit.data.preferences.ThemePreferenceSnapshot
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
-import com.ai.assistance.operit.data.preferences.UserPreferencesManager.Companion.ON_COLOR_MODE_AUTO
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager.Companion.ON_COLOR_MODE_DARK
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager.Companion.ON_COLOR_MODE_LIGHT
 
@@ -39,7 +40,15 @@ fun resolveThemeColorScheme(
             snapshot.themeMode == UserPreferencesManager.THEME_MODE_DARK
         }
 
-    var colorScheme =
+    return resolveThemeColorScheme(context, snapshot, darkTheme)
+}
+
+internal fun resolveThemeColorScheme(
+    context: Context,
+    snapshot: ThemePreferenceSnapshot,
+    darkTheme: Boolean
+): ColorScheme {
+    val colorScheme =
         when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
                 if (darkTheme) {
@@ -52,20 +61,46 @@ fun resolveThemeColorScheme(
             else -> ResolvedLightColorScheme
         }
 
-    if (snapshot.useCustomColors) {
-        snapshot.customPrimaryColor?.let { primaryArgb ->
-            val primary = Color(primaryArgb)
-            val secondary = snapshot.customSecondaryColor?.let(::Color) ?: colorScheme.secondary
-            colorScheme =
-                if (darkTheme) {
-                    generateResolvedDarkColorScheme(primary, secondary, snapshot.onColorMode)
-                } else {
-                    generateResolvedLightColorScheme(primary, secondary, snapshot.onColorMode)
-                }
+    if (!snapshot.useCustomColors) return colorScheme
+    val primary = Color(snapshot.customPrimaryColor ?: return colorScheme)
+    val secondary = snapshot.customSecondaryColor?.let(::Color) ?: colorScheme.secondary
+    val customScheme =
+        if (darkTheme) {
+            generateResolvedDarkColorScheme(primary, secondary, snapshot.onColorMode)
+        } else {
+            generateResolvedLightColorScheme(primary, secondary, snapshot.onColorMode)
         }
+    return customScheme.withCustomSurfaces(primary)
+}
+
+private fun ColorScheme.withCustomSurfaces(seed: Color): ColorScheme {
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(seed.toArgb(), hsl)
+    // Preserve Material's lightness steps while giving neutral roles a hint of the primary hue.
+    val saturation = hsl[1] * 0.12f
+    fun neutral(base: Color): Color {
+        val lightness =
+            (maxOf(base.red, base.green, base.blue) + minOf(base.red, base.green, base.blue)) / 2f
+        return Color.hsl(hsl[0], saturation, lightness)
     }
 
-    return colorScheme
+    return copy(
+        background = neutral(background),
+        surface = neutral(surface),
+        surfaceVariant = neutral(surfaceVariant),
+        surfaceTint = primary,
+        surfaceBright = neutral(surfaceBright),
+        surfaceDim = neutral(surfaceDim),
+        surfaceContainerLowest = neutral(surfaceContainerLowest),
+        surfaceContainerLow = neutral(surfaceContainerLow),
+        surfaceContainer = neutral(surfaceContainer),
+        surfaceContainerHigh = neutral(surfaceContainerHigh),
+        surfaceContainerHighest = neutral(surfaceContainerHighest),
+        inverseSurface = neutral(inverseSurface),
+        inverseOnSurface = neutral(inverseOnSurface),
+        outline = neutral(outline),
+        outlineVariant = neutral(outlineVariant)
+    )
 }
 
 private fun generateResolvedLightColorScheme(
