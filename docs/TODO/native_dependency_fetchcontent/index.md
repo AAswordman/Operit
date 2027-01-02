@@ -33,4 +33,6 @@ For_Agent: native dependency FetchContent migration notes
 
 ## 状态
 
+MMD 的 Bullet3 默认固定到原子模块提交 `63c4d67e337017f9d8b298c900e9aabdb69296e7`。上游主分支已切换为 Bullet 4，后者要求 CMake 3.24。MMD 继续使用 Bullet3 和现有的 CMake 3.22.1 工具链。
+
 [DONE]
