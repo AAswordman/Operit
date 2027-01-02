@@ -172,10 +172,10 @@ class ChatServiceCore(
             retractStreamingMessages = { chatId, timestamps ->
                 chatHistoryDelegate.retractStreamingMessages(chatId, timestamps)
             },
-            saveCurrentChat = {
-                val (inputTokens, outputTokens) = tokenStatisticsDelegate.getCumulativeTokenCounts()
-                val windowSize = tokenStatisticsDelegate.getLastCurrentWindowSize()
-                chatHistoryDelegate.saveCurrentChat(inputTokens, outputTokens, windowSize)
+            saveChat = { chatId ->
+                val (inputTokens, outputTokens) = tokenStatisticsDelegate.getCumulativeTokenCounts(chatId)
+                val windowSize = tokenStatisticsDelegate.getLastCurrentWindowSize(chatId)
+                chatHistoryDelegate.saveCurrentChat(inputTokens, outputTokens, windowSize, chatIdOverride = chatId)
             },
             showErrorMessage = { error ->
                 AppLogger.e(TAG, "错误: $error")

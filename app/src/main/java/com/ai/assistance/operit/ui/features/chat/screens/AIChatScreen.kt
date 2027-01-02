@@ -1524,6 +1524,7 @@ private fun ChatInputBottomBar(
     }
 
     val userMessage by actualViewModel.userMessage.collectAsState()
+    val chatHistory by actualViewModel.chatHistory.collectAsState()
     val attachments by actualViewModel.attachments.collectAsState()
     val attachmentPanelState by actualViewModel.attachmentPanelState.collectAsState()
     val replyToMessage by actualViewModel.replyToMessage.collectAsState()
@@ -1563,6 +1564,19 @@ private fun ChatInputBottomBar(
     val waifuMergeBuffer = remember(currentChatId) { mutableStateListOf<String>() }
     val latestQueueBlocked = rememberUpdatedState(isQueueBlocked)
     val latestCurrentChatId = rememberUpdatedState(currentChatId)
+
+    val floatingStreamingChatIds by actualViewModel.floatingStreamingChatIds.collectAsState()
+    val continueGenerationEnabled =
+        !currentChatId.isNullOrBlank() && currentChatId !in floatingStreamingChatIds &&
+            !isMessageProcessing && inputState !is InputProcessingState.ExecutingPlan &&
+            pendingQueueMessages.isEmpty() && waifuMergeBuffer.isEmpty() &&
+            chatHistory.any { (it.sender == "user" || it.sender == "ai") && it.content.isNotBlank() }
+    val continueGeneration: () -> Unit = {
+        if (continueGenerationEnabled && currentChatId != null && currentChatId == latestCurrentChatId.value) {
+            actualViewModel.continueGeneration(currentChatId)
+            onRequestAutoScrollToBottom()
+        }
+    }
 
     fun buildChatInputHookContext(
         eventName: String,
@@ -1877,6 +1891,8 @@ private fun ChatInputBottomBar(
                 onUserMessageChange = { value -> handleUserMessageChange(value) },
                 enableEnterToSend = enableEnterToSend,
                 onSendMessage = sendMessage,
+                onContinueGeneration = continueGeneration,
+                continueGenerationEnabled = continueGenerationEnabled,
                 onQueueMessage = { enqueueDraftToPendingQueue() },
                 onCancelMessage = actualViewModel::cancelCurrentMessage,
                 isLoading = isLoading,
@@ -1973,6 +1989,8 @@ private fun ChatInputBottomBar(
                 onUserMessageChange = { value -> handleUserMessageChange(value) },
                 enableEnterToSend = enableEnterToSend,
                 onSendMessage = sendMessage,
+                onContinueGeneration = continueGeneration,
+                continueGenerationEnabled = continueGenerationEnabled,
                 onQueueMessage = { enqueueDraftToPendingQueue() },
                 onCancelMessage = actualViewModel::cancelCurrentMessage,
                 isLoading = isLoading,

@@ -378,7 +378,8 @@ object AIMessageManager {
         chatModelConfigIdOverride: String? = null,
         chatModelIndexOverride: Int? = null,
         memorySpaceIdOverride: String? = null,
-        disableWarning: Boolean = false
+        disableWarning: Boolean = false,
+        historyOnly: Boolean = false,
     ): SharedStream<String> {
         val totalStartTime = messageTimingNow()
         val chatKey = chatId ?: DEFAULT_CHAT_KEY
@@ -437,19 +438,21 @@ object AIMessageManager {
             )
 
             val matchPluginStartTime = messageTimingNow()
-            val pluginExecution = MessageProcessingPluginRegistry.createExecutionIfMatched(
-                params = MessageProcessingHookParams(
-                    context = context,
-                    enhancedAIService = enhancedAiService,
-                    chatId = chatId,
-                    messageContent = messageContent,
-                    chatHistory = memoryForRequest,
-                    workspacePath = workspacePath,
-                    maxTokens = maxTokens,
-                    tokenUsageThreshold = tokenUsageThreshold,
-                    onNonFatalError = onNonFatalError
+            val pluginExecution = if (historyOnly) null else {
+                MessageProcessingPluginRegistry.createExecutionIfMatched(
+                    params = MessageProcessingHookParams(
+                        context = context,
+                        enhancedAIService = enhancedAiService,
+                        chatId = chatId,
+                        messageContent = messageContent,
+                        chatHistory = memoryForRequest,
+                        workspacePath = workspacePath,
+                        maxTokens = maxTokens,
+                        tokenUsageThreshold = tokenUsageThreshold,
+                        onNonFatalError = onNonFatalError
+                    )
                 )
-            )
+            }
             logMessageTiming(
                 stage = "sendMessage.matchPlugin",
                 startTimeMs = matchPluginStartTime,
@@ -515,7 +518,8 @@ object AIMessageManager {
                     chatModelIndexOverride = chatModelIndexOverride,
                     memorySpaceIdOverride = memorySpaceIdOverride,
                     stream = enableStream,
-                    disableWarning = disableWarning
+                    disableWarning = disableWarning,
+                    historyOnly = historyOnly,
                 )
             ).shareRevisable(
                 scope = scope,

@@ -62,7 +62,7 @@ class MessageProcessingDelegate(
         private val hasUserMessage: suspend (String) -> Boolean,
         private val addMessageToChat: suspend (String, ChatMessage) -> Unit,
         private val retractStreamingMessages: suspend (String, List<Long>) -> Unit,
-        private val saveCurrentChat: suspend () -> Unit,
+        private val saveChat: suspend (String) -> Unit,
         private val showErrorMessage: (String) -> Unit,
         private val updateChatTitle: (chatId: String, title: String) -> Unit,
         private val getChatTitle: (chatId: String) -> String?,
@@ -278,7 +278,7 @@ class MessageProcessingDelegate(
 
     private fun runtimeFor(chatId: String?): ChatRuntime {
         val key = chatKey(chatId)
-        return chatRuntimes[key] ?: ChatRuntime().also { chatRuntimes[key] = it }
+        return chatRuntimes.getOrPut(key) { ChatRuntime() }
     }
 
     private fun updateGlobalLoadingState() {
@@ -579,7 +579,7 @@ class MessageProcessingDelegate(
                 }
 
                 if (currentTurnOptions.persistTurn) {
-                    withContext(Dispatchers.IO) { saveCurrentChat() }
+                    withContext(Dispatchers.IO) { saveChat(chatId) }
                 }
             } finally {
                 chatRuntime.cancellationInProgress = false
@@ -741,7 +741,7 @@ class MessageProcessingDelegate(
             maxTokens: Int,
             tokenUsageThreshold: Double,
             replyToMessage: ChatMessage? = null, // 新增回复消息参数
-            isAutoContinuation: Boolean = false, // 标识是否为自动续写
+            sendMode: MessageSendMode = MessageSendMode.USER,
             enableSummary: Boolean = true,
             chatModelConfigIdOverride: String? = null,
             chatModelIndexOverride: Int? = null,
@@ -751,17 +751,17 @@ class MessageProcessingDelegate(
             groupParticipantNamesText: String? = null,
             turnOptions: ChatTurnOptions = ChatTurnOptions()
     ) {
-        val rawMessageText = messageTextOverride ?: _userMessage.value.text
-        // 群组编排模式下，允许空消息（后续成员不需要用户消息）
-        if (rawMessageText.isBlank() && attachments.isEmpty() && !isAutoContinuation && !isGroupOrchestrationTurn) {
+        val rawMessageText = if (sendMode.isContinuation) "" else messageTextOverride ?: _userMessage.value.text
+        // Group participants and continuations can request a response without new user input.
+        if (rawMessageText.isBlank() && attachments.isEmpty() && !sendMode.isContinuation && !isGroupOrchestrationTurn) {
             AppLogger.d(
                 TAG,
-                "sendUserMessage忽略: 空消息且无附件, chatId=$chatId, autoContinuation=$isAutoContinuation"
+                "sendUserMessage ignored: empty input, chatId=$chatId, sendMode=$sendMode"
             )
             return
         }
         val chatRuntime = runtimeFor(chatId)
-        if (chatRuntime.isLoading.value) {
+        if (!chatRuntime.isLoading.compareAndSet(false, true)) {
             AppLogger.w(
                 TAG,
                 "sendUserMessage忽略: chat正在处理中, chatId=$chatId, roleCardId=$roleCardId, override=${!messageTextOverride.isNullOrBlank()}, suppressUserMessageInHistory=$suppressUserMessageInHistory"
@@ -774,13 +774,12 @@ class MessageProcessingDelegate(
         val originalMessageText = rawMessageText.trim()
         var messageText = originalMessageText
         
-        if (messageTextOverride == null) {
+        if (messageTextOverride == null && !sendMode.isContinuation) {
             clearUserMessageDraft(chatId)
         }
         resetCurrentTurnToolInvocationCount(chatId)
         chatRuntime.responseStream = null
         chatRuntime.activeStreamingTurn = null
-        chatRuntime.isLoading.value = true
         chatRuntime.currentTurnOptions = turnOptions
         updateGlobalLoadingState()
         setChatInputProcessingState(chatId, EnhancedInputProcessingState.Processing(context.getString(R.string.message_processing)))
@@ -821,8 +820,7 @@ class MessageProcessingDelegate(
             // 标签就是触发这条恢复缺口的实际案例，因此把整段准备工作纳入异常恢复范围。
             try {
             // 检查这是否是聊天中的第一条用户消息（忽略AI的开场白）
-            val isFirstMessage = !hasUserMessage(chatId)
-            val titleFallback = if (effectivePersistTurn && isFirstMessage && chatId != null) {
+            val titleFallback = if (effectivePersistTurn && !sendMode.isContinuation && !hasUserMessage(chatId)) {
                 fallbackConversationTitle(originalMessageText, attachments).also { fallbackTitle ->
                     updateChatTitle(chatId, fallbackTitle)
                 }
@@ -852,9 +850,7 @@ class MessageProcessingDelegate(
 
             // 1. 使用 AIMessageManager 构建最终消息
             val buildUserMessageStartTime = messageTimingNow()
-            finalMessageContent = if (prebuiltMessageContent != null) {
-                prebuiltMessageContent
-            } else {
+            finalMessageContent = sendMode.buildMessageContent(prebuiltMessageContent) {
                 AIMessageManager.buildUserMessageContent(
                     context = context,
                     messageText = messageText,
@@ -885,28 +881,15 @@ class MessageProcessingDelegate(
                 details = "chatId=$chatId, attachments=${attachments.size}, finalLength=${finalMessageContent.length}, prebuilt=${prebuiltMessageContent != null}"
             )
 
-            // 自动继续且原本消息为空时，不添加到聊天历史（虽然会发送"继续"给AI）
-            // 群组编排模式下，空消息也不添加到聊天历史
             val shouldAddUserMessageToChat =
-                effectivePersistTurn &&
-                !suppressUserMessageInHistory &&
-                !(isAutoContinuation &&
-                        originalMessageText.isBlank() &&
-                        attachments.isEmpty()) &&
-                !(isGroupOrchestrationTurn &&
-                        originalMessageText.isBlank() &&
-                        attachments.isEmpty())
-            userMessage = ChatMessage(
-                sender = "user",
-                content = finalMessageContent,
-                roleName = context.getString(R.string.message_role_user), // 用户消息的角色名固定为"用户"
-                displayMode =
-                    if (effectiveHideUserMessage) {
-                        ChatMessageDisplayMode.HIDDEN_PLACEHOLDER
-                    } else {
-                        ChatMessageDisplayMode.NORMAL
-                    }
-            )
+                sendMode.shouldAddUserMessage(
+                    persistTurn = effectivePersistTurn,
+                    suppressUserMessageInHistory = suppressUserMessageInHistory,
+                    isGroupOrchestrationTurn = isGroupOrchestrationTurn,
+                    hasContent = originalMessageText.isNotBlank() || attachments.isNotEmpty(),
+                )
+            // A workspace backup needs a turn timestamp even when there is no user message.
+            val turnTimestamp = ChatMessageTimestampAllocator.next()
 
             // 在消息发送期间临时挂载 workspace hook，结束后卸载
             if (!workspacePath.isNullOrBlank()) {
@@ -917,14 +900,14 @@ class MessageProcessingDelegate(
                             .createWorkspaceToolHookSession(
                                 workspacePath = workspacePath,
                                 workspaceEnv = workspaceEnv,
-                                messageTimestamp = userMessage.timestamp,
+                                messageTimestamp = turnTimestamp,
                                 chatId = chatId
                             )
                     workspaceToolHookSession = session
                     toolHandler.addToolHook(session)
                     AppLogger.d(
                         TAG,
-                        "Workspace hook attached for timestamp=${userMessage.timestamp}, path=$workspacePath"
+                        "Workspace hook attached for timestamp=$turnTimestamp, path=$workspacePath"
                     )
                     logMessageTiming(
                         stage = "delegate.attachWorkspaceHook",
@@ -937,7 +920,19 @@ class MessageProcessingDelegate(
                 }
             }
 
-            if (shouldAddUserMessageToChat && chatId != null) {
+            if (shouldAddUserMessageToChat) {
+                userMessage = ChatMessage(
+                    sender = "user",
+                    timestamp = turnTimestamp,
+                    content = finalMessageContent,
+                    roleName = context.getString(R.string.message_role_user), // 用户消息的角色名固定为"用户"
+                    displayMode =
+                        if (effectiveHideUserMessage) {
+                            ChatMessageDisplayMode.HIDDEN_PLACEHOLDER
+                        } else {
+                            ChatMessageDisplayMode.NORMAL
+                        }
+                )
                 // 等待消息添加到聊天历史完成，确保getChatHistory()包含新消息
                 val addUserMessageStartTime = messageTimingNow()
                 addMessageToChat(chatId, userMessage)
@@ -1089,6 +1084,11 @@ class MessageProcessingDelegate(
 
                 val loadChatHistoryStartTime = messageTimingNow()
                 val chatHistory = getRuntimeChatHistory(activeChatId)
+                if (sendMode == MessageSendMode.CONTINUE) {
+                    check(chatHistory.any { (it.sender == "user" || it.sender == "ai") && it.content.isNotBlank() }) {
+                        context.getString(R.string.chat_continue_unavailable)
+                    }
+                }
                 logMessageTiming(
                     stage = "delegate.loadChatHistory",
                     startTimeMs = loadChatHistoryStartTime,
@@ -1206,7 +1206,8 @@ class MessageProcessingDelegate(
                     chatModelConfigIdOverride = chatModelConfigIdOverride,
                     chatModelIndexOverride = chatModelIndexOverride,
                     memorySpaceIdOverride = memorySpaceIdOverride,
-                    disableWarning = turnOptions.disableWarning
+                    disableWarning = turnOptions.disableWarning,
+                    historyOnly = sendMode == MessageSendMode.CONTINUE,
                 )
                 // AIMessageManager 已返回可重放的共享流，这里直接复用，避免在 viewModelScope 上再包一层。
                 val sharedCharStream = responseStream
@@ -1728,18 +1729,17 @@ class MessageProcessingDelegate(
         onVariantReady: suspend (ChatMessage) -> Unit,
     ) {
         val chatRuntime = runtimeFor(chatId)
-        if (chatRuntime.isLoading.value) {
+        val currentJob = coroutineContext[Job] ?: throw IllegalStateException("Missing coroutine job")
+        if (!chatRuntime.isLoading.compareAndSet(false, true)) {
             throw IllegalStateException(context.getString(R.string.chat_regenerate_busy))
         }
         val turnId = chatRuntime.turnSequence.incrementAndGet()
         chatRuntime.activeTurnId = turnId
 
-        val currentJob = coroutineContext[Job] ?: throw IllegalStateException("Missing coroutine job")
         var serviceForTerminalCleanup: EnhancedAIService? = null
         var shouldResetInputStateToIdle = false
         chatRuntime.sendJob = currentJob
         resetCurrentTurnToolInvocationCount(chatId)
-        chatRuntime.isLoading.value = true
         updateGlobalLoadingState()
         setChatInputProcessingState(
             chatId,

@@ -23,7 +23,7 @@ import com.ai.assistance.operit.core.chat.hooks.PromptHookContext
 import com.ai.assistance.operit.core.chat.hooks.PromptHookRegistry
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
-import com.ai.assistance.operit.core.chat.hooks.appendUserTurnIfMissing
+import com.ai.assistance.operit.core.chat.hooks.applyFinalizedCurrentUserTurn
 import com.ai.assistance.operit.core.chat.hooks.buildActivePromptHookMetadata
 import com.ai.assistance.operit.core.chat.hooks.mergeAdjacentTurns
 import com.ai.assistance.operit.core.chat.hooks.toPromptTurns
@@ -366,6 +366,7 @@ class EnhancedAIService private constructor(private val context: Context) {
         var stream: Boolean = true,
         var disableWarning: Boolean = false,
         var subtaskMaxToolCalls: Int? = null,
+        var historyOnly: Boolean = false,
     )
 
     // MultiServiceManager 管理不同功能的 AIService 实例
@@ -808,31 +809,6 @@ class EnhancedAIService private constructor(private val context: Context) {
         ) + buildActivePromptHookMetadata(context, chatId, roleCardId)
     }
 
-    private fun applyFinalizedCurrentUserTurn(
-        preparedHistory: List<PromptTurn>,
-        originalCurrentMessage: String,
-        finalizedCurrentMessage: String
-    ): List<PromptTurn> {
-        if (finalizedCurrentMessage.isBlank()) {
-            return preparedHistory
-        }
-
-        val lastTurn = preparedHistory.lastOrNull()
-        return when {
-            lastTurn?.kind == PromptTurnKind.USER &&
-                lastTurn.content == finalizedCurrentMessage -> {
-                preparedHistory
-            }
-            lastTurn?.kind == PromptTurnKind.USER &&
-                lastTurn.content == originalCurrentMessage -> {
-                preparedHistory.dropLast(1) + lastTurn.copy(content = finalizedCurrentMessage)
-            }
-            else -> {
-                preparedHistory.appendUserTurnIfMissing(finalizedCurrentMessage)
-            }
-        }
-    }
-
     suspend fun estimateRequestWindowFromMemory(
         message: String,
         chatHistory: List<PromptTurn>,
@@ -1097,7 +1073,9 @@ class EnhancedAIService private constructor(private val context: Context) {
                                     isSubTask,
                                     functionType,
                                     modelSnapshot.config,
-                                    memorySpaceIdOverride
+                                    memorySpaceIdOverride,
+                                    dispatchHistoryHooks = if (options.historyOnly) ::bypassPromptHooks
+                                        else PromptHookRegistry::dispatchPromptHistoryHooks,
                             )
                     val tAfterPrepareHistory = messageTimingNow()
                     AppLogger.d(TAG, "sendMessage本地耗时: prepareConversationHistory=${tAfterPrepareHistory - startTime}ms")
@@ -1143,8 +1121,11 @@ class EnhancedAIService private constructor(private val context: Context) {
 
                     var finalProcessedInput = message
                     var finalPreparedHistory = preparedHistory
+                    // Finalize hooks can also replace the history or insert a user turn directly.
+                    val finalizePrompt = if (options.historyOnly) ::bypassPromptHooks
+                        else PromptHookRegistry::dispatchPromptFinalizeHooks
                     val beforeFinalizeContext =
-                        applyPromptFinalizeHooks(
+                        finalizePrompt(
                             PromptHookContext(
                                 stage = "before_finalize_prompt",
                                 chatId = chatId,
@@ -1169,7 +1150,7 @@ class EnhancedAIService private constructor(private val context: Context) {
                     finalProcessedInput = beforeFinalizeContext.processedInput ?: finalProcessedInput
                     finalPreparedHistory = beforeFinalizeContext.preparedHistory
                     val beforeSendContext =
-                        applyPromptFinalizeHooks(
+                        finalizePrompt(
                             beforeFinalizeContext.copy(
                                 stage = "before_send_to_model",
                                 processedInput = finalProcessedInput,
@@ -1186,7 +1167,8 @@ class EnhancedAIService private constructor(private val context: Context) {
                         applyFinalizedCurrentUserTurn(
                             preparedHistory = finalPreparedHistory,
                             originalCurrentMessage = message,
-                            finalizedCurrentMessage = finalProcessedInput
+                            finalizedCurrentMessage = finalProcessedInput,
+                            historyOnly = options.historyOnly,
                         ).mergeAdjacentTurns { previous, current ->
                             previous.kind == PromptTurnKind.USER &&
                                 current.kind == PromptTurnKind.USER &&

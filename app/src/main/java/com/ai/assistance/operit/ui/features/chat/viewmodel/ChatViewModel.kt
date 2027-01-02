@@ -1488,6 +1488,17 @@ class ChatViewModel(private val context: Context) : ViewModel() {
         )
     }
 
+    internal val floatingStreamingChatIds: StateFlow<Set<String>>
+        get() = chatRuntimeHolder.getCore(ChatRuntimeSlot.FLOATING).activeStreamingChatIds
+
+    fun continueGeneration(chatId: String) {
+        val floating = chatRuntimeHolder.getCore(ChatRuntimeSlot.FLOATING).getMessageCoordinationDelegate()
+        messageCoordinationDelegate.continueGeneration(chatId) {
+            pendingMessageQueueStates.value[chatId]?.messages.isNullOrEmpty() &&
+                !floating.isBusyForContinuation(chatId)
+        }
+    }
+
     fun sendTextMessage(text: String, promptFunctionType: PromptFunctionType = PromptFunctionType.CHAT) {
         hideMentionSuggestionPanel()
         messageCoordinationDelegate.sendUserMessage(

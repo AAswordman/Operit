@@ -871,6 +871,9 @@ class ChatHistoryDelegate(
         }
     }
 
+    internal fun isCurrentChatReady(chatId: String): Boolean =
+        _currentChatId.value == chatId && allowAddMessage.get()
+
     /** 切换聊天 */
     fun switchChat(chatId: String, syncToGlobal: Boolean = true) {
         coroutineScope.launch {
