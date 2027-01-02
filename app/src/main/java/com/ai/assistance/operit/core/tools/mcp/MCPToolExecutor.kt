@@ -5,6 +5,9 @@ import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.core.tools.StringResultData
 import com.ai.assistance.operit.core.tools.ToolExecutionLimits
 import com.ai.assistance.operit.core.tools.ToolExecutor
+import com.ai.assistance.operit.data.mcp.MCPLocalServer
+import com.ai.assistance.operit.data.mcp.plugins.RemoteMcpRuntimeSession
+import com.ai.assistance.operit.data.mcp.remoteDescriptor
 import com.ai.assistance.operit.data.model.AITool
 import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
@@ -277,6 +280,9 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
         val serverName = toolNameParts[0]
         val actualToolName = toolNameParts.subList(1, toolNameParts.size).joinToString(":")
 
+        if (!mcpManager.isServerRegistered(serverName)) {
+            return ToolResult(tool.name, false, StringResultData(""), "MCP server '$serverName' is not registered.")
+        }
         val mcpClient = mcpManager.getOrCreateSession(serverName)
         if (mcpClient == null) {
             val detailedReason = mcpManager.getLastConnectionFailureReason(serverName)
@@ -309,16 +315,11 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
         // 将AITool参数转换为Map
         val parameters = tool.parameters.associate { it.name to it.value }
 
-        // 获取工具参数类型信息 (如果可用)
-        val toolInfo = getToolInfo(serverName, actualToolName)
-
-        // 自动类型转换处理
-        val convertedParameters = convertParameterTypes(parameters, toolInfo)
-
-        // The synchronous ToolExecutor boundary delegates the actual transport call to a coroutine.
         val result =
                 try {
                     val response = kotlinx.coroutines.runBlocking {
+                        val toolInfo = getToolInfo(mcpClient, actualToolName)
+                        val convertedParameters = convertParameterTypes(parameters, toolInfo)
                         mcpClient.callTool(actualToolName, convertedParameters)
                     }
 
@@ -361,16 +362,19 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
         return result
     }
 
-    /** 尝试获取工具的参数类型信息 */
-    private fun getToolInfo(serverName: String, toolName: String): McpRuntimeTool? {
-        try {
-            val client = mcpManager.getOrCreateSession(serverName) ?: return null
-            val tools = kotlinx.coroutines.runBlocking { client.listTools() }
-
-            return tools.find { it.name == toolName }
+    private suspend fun getToolInfo(client: McpRuntimeSession, toolName: String): McpRuntimeTool? {
+        if (client is RemoteMcpRuntimeSession) {
+            // Discovery must succeed before dispatch. In particular, a failed handshake or
+            // authorization check must not be swallowed and followed by a tools/call.
+            return checkNotNull(client.listTools().find { it.name == toolName }) {
+                "Remote MCP server did not advertise tool '$toolName'"
+            }
+        }
+        return try {
+            client.listTools().find { it.name == toolName }
         } catch (e: Exception) {
             AppLogger.w(TAG, "获取工具信息失败: ${e.message}")
-            return null
+            null
         }
     }
 
@@ -496,39 +500,45 @@ class MCPManager(private val context: Context) {
         }
     }
 
+    internal fun isRemoteRegistered(pluginId: String): Boolean =
+            isServerRegistered(pluginId) && runtimeDescriptorCache[pluginId] is McpRuntimeDescriptor.Remote
+
     fun getOrCreateSession(pluginId: String): McpRuntimeSession? {
-        val cachedSession = sessionCache[pluginId]
-        if (cachedSession != null) {
-            if (cachedSession.isConnected()) return cachedSession
-
-            try {
-                if (kotlinx.coroutines.runBlocking { cachedSession.connect() }) {
-                    connectionFailureReasons.remove(pluginId)
-                    return cachedSession
-                }
-            } catch (e: Exception) {
-                connectionFailureReasons[pluginId] =
-                        cachedSession.getLastFailureDetail()
-                                ?: "Exception while reconnecting MCP runtime: ${e.message ?: e.javaClass.simpleName}"
-                AppLogger.e(TAG, "重连 MCP runtime 失败: $pluginId", e)
-            }
-            sessionCache.remove(pluginId)
-            kotlinx.coroutines.runBlocking { cachedSession.close() }
-        }
-
         val descriptor = runtimeDescriptorCache[pluginId]
                 ?: run {
-                    connectionFailureReasons[pluginId] =
-                            "MCP runtime is not registered for plugin $pluginId"
+                    connectionFailureReasons[pluginId] = "MCP runtime is not registered for plugin $pluginId"
                     return null
                 }
-
         val session = when (descriptor) {
-            is McpRuntimeDescriptor.Local ->
+            is McpRuntimeDescriptor.Remote -> {
+                val metadata = MCPLocalServer.getInstance(context).getPluginMetadata(pluginId)
+                if (metadata?.remoteDescriptor(pluginId) != descriptor) {
+                    connectionFailureReasons[pluginId] = "Remote MCP configuration is no longer active"
+                    return null
+                }
+                // Share a single handshake per plugin. A failed reconnect must not fall through
+                // to a second, independent initialization in this same request.
+                sessionCache.getOrPut(pluginId) { RemoteMcpRuntimeSession(pluginId, descriptor) }
+            }
+            is McpRuntimeDescriptor.Local -> {
+                val cached = sessionCache[pluginId]
+                if (cached != null) {
+                    if (cached.isConnected()) return cached
+                    try {
+                        if (kotlinx.coroutines.runBlocking { cached.connect() }) {
+                            connectionFailureReasons.remove(pluginId)
+                            return cached
+                        }
+                    } catch (e: Exception) {
+                        AppLogger.e(TAG, "重连 MCP runtime 失败: $pluginId", e)
+                    }
+                    sessionCache.remove(pluginId, cached)
+                    kotlinx.coroutines.runBlocking { cached.close() }
+                }
                 com.ai.assistance.operit.data.mcp.plugins.BridgeMcpRuntimeSession(context, descriptor.serviceName)
-            is McpRuntimeDescriptor.Remote ->
-                com.ai.assistance.operit.data.mcp.plugins.RemoteMcpRuntimeSession(pluginId, descriptor)
+            }
         }
+        if (session.isConnected()) return session
 
         return try {
             AppLogger.d(TAG, "连接 MCP runtime: $pluginId")
@@ -537,10 +547,15 @@ class MCPManager(private val context: Context) {
                 // error). Verification reports this text directly to the plugin loading screen.
                 connectionFailureReasons[pluginId] =
                         session.getLastFailureDetail() ?: "MCP runtime connection failed"
+                sessionCache.remove(pluginId, session)
+                kotlinx.coroutines.runBlocking { session.close() }
+                null
+            } else if (runtimeDescriptorCache[pluginId] != descriptor) {
+                sessionCache.remove(pluginId, session)
                 kotlinx.coroutines.runBlocking { session.close() }
                 null
             } else {
-                sessionCache[pluginId] = session
+                if (descriptor is McpRuntimeDescriptor.Local) sessionCache[pluginId] = session
                 connectionFailureReasons.remove(pluginId)
                 session
             }
@@ -549,6 +564,7 @@ class MCPManager(private val context: Context) {
                     session.getLastFailureDetail()
                             ?: "Exception while creating MCP runtime: ${e.message ?: e.javaClass.simpleName}"
             AppLogger.e(TAG, "创建 MCP runtime 失败: $pluginId", e)
+            sessionCache.remove(pluginId, session)
             kotlinx.coroutines.runBlocking { session.close() }
             null
         }

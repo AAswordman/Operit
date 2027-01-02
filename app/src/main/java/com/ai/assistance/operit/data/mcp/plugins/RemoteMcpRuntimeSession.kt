@@ -1,6 +1,5 @@
 package com.ai.assistance.operit.data.mcp.plugins
 
-import android.util.Log
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.core.tools.mcp.McpRuntimeCallResult
 import com.ai.assistance.operit.core.tools.mcp.McpRuntimeDescriptor
@@ -19,12 +18,19 @@ import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
 import io.modelcontextprotocol.kotlin.sdk.types.CallToolResult
 import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.ListToolsRequest
+import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import io.modelcontextprotocol.kotlin.sdk.types.McpJson
+import io.modelcontextprotocol.kotlin.sdk.types.RPCError
 import io.modelcontextprotocol.kotlin.sdk.types.PaginatedRequestParams
 import io.modelcontextprotocol.kotlin.sdk.types.Tool
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.RequestBody
+import okio.BufferedSink
 import org.json.JSONObject
 
 /** Remote MCP runtime backed directly by the Kotlin SDK and Ktor. */
@@ -38,7 +44,32 @@ class RemoteMcpRuntimeSession(
         private const val REMOTE_RESULT_TIMEOUT_MILLIS = 60_000L
     }
 
-    private val httpClient = HttpClient(OkHttp) {
+    private class Connection(val client: Client, val http: HttpClient)
+
+    private val connectionMutex = Mutex()
+    @Volatile private var current: Connection? = null
+    @Volatile private var lastFailureDetail: String? = null
+    private var closed = false
+
+    private fun createHttpClient(client: Client) = HttpClient(OkHttp) {
+        engine {
+            config {
+                retryOnConnectionFailure(false)
+                // OkHttp can also resubmit a buffered POST on 503 with Retry-After: 0.
+                addInterceptor { chain ->
+                    val request = chain.request()
+                    val body = request.body
+                    if (request.method != "POST" || body == null) return@addInterceptor chain.proceed(request)
+                    val once = object : RequestBody() {
+                        override fun isOneShot() = true
+                        override fun contentType() = body.contentType()
+                        override fun contentLength() = body.contentLength()
+                        override fun writeTo(sink: BufferedSink) = body.writeTo(sink)
+                    }
+                    chain.proceed(request.newBuilder().post(once).build())
+                }
+            }
+        }
         install(HttpTimeout) {
             connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS
             requestTimeoutMillis = REMOTE_RESULT_TIMEOUT_MILLIS
@@ -49,20 +80,34 @@ class RemoteMcpRuntimeSession(
         install(SSE)
         if (descriptor.connectionType == "httpStream") {
             installMcpHttpResponseGuard(
-                pendingRequestIds = { requireClient().responseHandlers.keys },
-                logWarning = { message -> Log.w(TAG, "Remote MCP plugin $pluginId (httpStream): $message") }
+                pendingRequestIds = { client.responseHandlers.keys },
+                logWarning = { message -> AppLogger.w(TAG, "Remote MCP plugin $pluginId (httpStream): $message") }
             )
         }
     }
 
-    private var client: Client? = null
-    private var connected = false
-
-    @Volatile private var lastFailureDetail: String? = null
-
     override suspend fun connect(): Boolean = withContext(Dispatchers.IO) {
-        if (connected && client != null) return@withContext true
+        connectionMutex.withLock {
+            if (closed) return@withLock false
+            if (current != null) return@withLock true
+            try {
+                openConnection()
+                true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "Failed to connect remote MCP plugin $pluginId", e)
+                false
+            }
+        }
+    }
 
+    // Called under connectionMutex. Each SDK client owns its response guard, including
+    // during initialize when it has not yet been published to concurrent callers.
+    private suspend fun openConnection(): Connection {
+        val client = Client(clientInfo = Implementation(name = "Operit", version = "mcp-runtime"))
+        val httpClient = createHttpClient(client)
+        val connection = Connection(client, httpClient)
         try {
             val transport = when (descriptor.connectionType) {
                 "httpStream" -> StreamableHttpClientTransport(
@@ -78,40 +123,68 @@ class RemoteMcpRuntimeSession(
                 else -> error("Unsupported MCP connection type: ${descriptor.connectionType}")
             }
 
-            val mcpClient = Client(
-                clientInfo = Implementation(
-                    name = "Operit",
-                    version = "mcp-runtime"
-                )
-            )
-            client = mcpClient
-            mcpClient.connect(transport)
-            connected = true
+            client.connect(transport)
             lastFailureDetail = null
-            true
-        } catch (e: CancellationException) {
-            connected = false
-            client = null
-            throw e
+            current = connection
+            return connection
         } catch (e: Exception) {
-            connected = false
-            client = null
-            // Remote failures are otherwise only written to logcat; startup verification
-            // needs the concrete reason to report something actionable.
-            lastFailureDetail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-            Log.e(TAG, "Failed to connect remote MCP plugin $pluginId: ${e.message}", e)
-            false
+            closeConnection(connection)
+            if (e !is CancellationException) {
+                lastFailureDetail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            }
+            throw e
         }
     }
 
-    override fun isConnected(): Boolean = connected && client != null
+    override fun isConnected(): Boolean = current != null
 
     override fun getLastFailureDetail(): String? = lastFailureDetail
 
     override suspend fun isActive(): Boolean = isConnected()
 
     override suspend fun listTools(): List<McpRuntimeTool> {
-        val client = requireClient()
+        val active = connectionMutex.withLock { requireConnection() }
+        val fresh = try {
+            return listTools(active.client)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The SDK wraps a transport failure in McpException(INTERNAL_ERROR).
+            val expired = e is McpListSessionExpired ||
+                (e is McpException && e.code == RPCError.ErrorCode.INTERNAL_ERROR && e.cause is McpListSessionExpired)
+            if (!expired) {
+                invalidate(active)
+                throw e
+            }
+            recoverForDiscovery(active)
+        }
+
+        // Pagination cursors belong to the old session. Restart discovery once from page one.
+        return try {
+            listTools(fresh.client)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            invalidate(fresh)
+            throw IllegalStateException("MCP tools/list failed after session recovery: ${e.message}", e)
+        }
+    }
+
+    private suspend fun recoverForDiscovery(failed: Connection): Connection = connectionMutex.withLock {
+        val active = requireConnection()
+        if (active !== failed) return@withLock active
+        current = null
+        closeConnection(failed)
+        try {
+            openConnection()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw IllegalStateException("MCP session expired and re-initialization failed: $lastFailureDetail", e)
+        }
+    }
+
+    private suspend fun listTools(client: Client): List<McpRuntimeTool> {
         val tools = mutableListOf<Tool>()
         var result = client.listTools()
         tools += result.tools
@@ -130,41 +203,59 @@ class RemoteMcpRuntimeSession(
         name: String,
         arguments: Map<String, Any?>
     ): McpRuntimeCallResult {
-        return try {
-            val argumentTypes = arguments.entries.joinToString { (key, value) ->
-                "$key:${value.mcpJsonType()}"
-            }
-            AppLogger.d(TAG, "Calling MCP tool $pluginId:$name with argument types: {$argumentTypes}")
+        val active = connectionMutex.withLock { requireConnection() }
+        val argumentTypes = arguments.entries.joinToString { (key, value) -> "$key:${value.mcpJsonType()}" }
+        AppLogger.d(TAG, "Calling MCP tool $pluginId:$name with argument types: {$argumentTypes}")
 
-            val response = requireClient().callTool(name = name, arguments = arguments)
-            val responseJson = JSONObject(McpJson.encodeToString(CallToolResult.serializer(), response))
-            McpRuntimeCallResult(
-                success = response.isError != true,
-                result = responseJson,
-                errorMessage = responseJson.optString("content").takeIf { response.isError == true }
-            )
-        } catch (e: Exception) {
-            connected = false
-            Log.e(TAG, "Failed to call MCP tool $pluginId:$name: ${e.message}", e)
+        // A lost response cannot tell us whether a write was committed. Only a subsequent
+        // request may reconnect. Never put tools/call in the discovery retry path.
+        val response = try {
+            active.client.callTool(name = name, arguments = arguments)
+        } catch (e: CancellationException) {
             throw e
+        } catch (e: Exception) {
+            invalidate(active)
+            throw IllegalStateException(
+                "MCP tool '$name' may have executed. No retry was sent. Verify the outcome before repeating it. ${e.message}",
+                e
+            )
+        }
+        val responseJson = JSONObject(McpJson.encodeToString(CallToolResult.serializer(), response))
+        return McpRuntimeCallResult(
+            success = response.isError != true,
+            result = responseJson,
+            errorMessage = responseJson.optString("content").takeIf { response.isError == true }
+        )
+    }
+
+    private suspend fun invalidate(failed: Connection) = connectionMutex.withLock {
+        // A late error from a concurrent request must not tear down a replacement.
+        if (current === failed) {
+            current = null
+            closeConnection(failed)
         }
     }
 
-    override suspend fun close() = withContext(Dispatchers.IO) {
-        connected = false
-        val currentClient = client
-        client = null
-        if (currentClient != null) {
-            try {
-                currentClient.close()
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to close remote MCP plugin $pluginId: ${e.message}", e)
-            }
+    override suspend fun close(): Unit = withContext(Dispatchers.IO) {
+        connectionMutex.withLock {
+            closed = true
+            val active = current
+            current = null
+            if (active != null) closeConnection(active)
         }
-        httpClient.close()
     }
 
-    private fun requireClient(): Client = checkNotNull(client) {
+    private suspend fun closeConnection(connection: Connection): Unit = withContext(NonCancellable) {
+        try {
+            connection.client.close()
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Failed to close remote MCP plugin $pluginId", e)
+        } finally {
+            connection.http.close()
+        }
+    }
+
+    private fun requireConnection(): Connection = checkNotNull(current) {
         "Remote MCP plugin $pluginId is not connected"
     }
 }
@@ -184,6 +275,8 @@ private fun McpRuntimeDescriptor.Remote.applyHeaders(builder: HttpRequestBuilder
     builder.headers {
         bearerToken?.let { append(HttpHeaders.Authorization, "Bearer $it") }
         headers.forEach { (name, value) ->
+            // The streamable transport owns this header, including its absence on initialize.
+            if (connectionType == "httpStream" && name.equals("Mcp-Session-Id", ignoreCase = true)) return@forEach
             remove(name)
             append(name, value)
         }

@@ -45,19 +45,7 @@ data class MCPPackage(
                     errorMessage = mcpManager.getLastConnectionFailureReason(serverConfig.name)
                         ?: "Connection failed"
                 )
-            com.ai.assistance.operit.util.AppLogger.d(TAG, "正在连接到MCP服务器: ${serverConfig.name}")
-
             try {
-                val connected = runBlocking { session.connect() }
-                if (!connected) {
-                    com.ai.assistance.operit.util.AppLogger.w(TAG, "无法连接到MCP服务器: ${serverConfig.name}")
-                    return LoadResult(
-                        mcpPackage = null,
-                        errorMessage = mcpManager.getLastConnectionFailureReason(serverConfig.name)
-                            ?: "Connection failed"
-                    )
-                }
-
                 com.ai.assistance.operit.util.AppLogger.d(TAG, "成功连接到MCP服务器: ${serverConfig.name}，开始获取工具列表")
 
                 // 获取工具列表

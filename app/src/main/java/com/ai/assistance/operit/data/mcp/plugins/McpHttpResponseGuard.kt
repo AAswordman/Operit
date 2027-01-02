@@ -21,6 +21,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
+/** Raised only for a session-bearing tools/list POST, never for tools/call or an SSE stream. */
+internal class McpListSessionExpired : Exception("The MCP session expired during tools/list")
+
 internal fun HttpClientConfig<*>.installMcpHttpResponseGuard(
     pendingRequestIds: () -> Set<RequestId>,
     logWarning: (String) -> Unit
@@ -31,19 +34,24 @@ internal fun HttpClientConfig<*>.installMcpHttpResponseGuard(
         // bodyAsText uses Source, which Ktor parses before its transformResponseBody hooks.
         client.responsePipeline.intercept(HttpResponsePipeline.Transform) {
             val response = context.response
-            if (subject.expectedType.type != Source::class ||
-                response.call.request.method != HttpMethod.Post ||
-                !response.status.isSuccess() ||
-                response.status == HttpStatusCode.Accepted ||
-                response.contentType()?.withoutParameters() != ContentType.Application.Json
-            ) {
+            val request = response.call.request
+            if (subject.expectedType.type != Source::class || request.method != HttpMethod.Post ||
+                response.status == HttpStatusCode.Accepted
+            ) return@intercept
+
+            val outgoing = request.content as? TextContent ?: return@intercept
+            val message = McpJson.parseToJsonElement(outgoing.text) as? JsonObject ?: return@intercept
+            val method = message["method"] as? JsonPrimitive ?: return@intercept
+            val sessionList = method == JsonPrimitive("tools/list") && "id" in message &&
+                !request.headers["Mcp-Session-Id"].isNullOrBlank()
+            if (sessionList && response.status == HttpStatusCode.NotFound) throw McpListSessionExpired()
+
+            if (sessionList) {
+                if (response.status != HttpStatusCode.OK && response.status != HttpStatusCode.BadRequest) return@intercept
+            } else if ("id" in message || !method.isString || !response.status.isSuccess()) {
                 return@intercept
             }
-            val outgoing = response.call.request.content as? TextContent ?: return@intercept
-            val notification = McpJson.parseToJsonElement(outgoing.text) as? JsonObject
-                ?: return@intercept
-            val method = notification["method"] as? JsonPrimitive ?: return@intercept
-            if ("id" in notification || !method.isString) return@intercept
+            if (response.contentType()?.withoutParameters() != ContentType.Application.Json) return@intercept
 
             val body = subject.response as? Source ?: return@intercept
             if (body.exhausted()) return@intercept
@@ -52,6 +60,17 @@ internal fun HttpClientConfig<*>.installMcpHttpResponseGuard(
             if (envelope["jsonrpc"] != JsonPrimitive("2.0") || "method" in envelope ||
                 ("result" in envelope) == ("error" in envelope)
             ) {
+                return@intercept
+            }
+
+            if (sessionList) {
+                // Some servers reject an invalid session with JSON-RPC Invalid Request.
+                // Do not infer session loss from a tool result or a substring in an exception.
+                if (response.status == HttpStatusCode.OK && envelope["id"] != message["id"]) return@intercept
+                val error = envelope["error"] as? JsonObject ?: return@intercept
+                if (error["code"] == JsonPrimitive(-32600) &&
+                    (error["message"] as? JsonPrimitive)?.content.equals("Session not found", ignoreCase = true)
+                ) throw McpListSessionExpired()
                 return@intercept
             }
 

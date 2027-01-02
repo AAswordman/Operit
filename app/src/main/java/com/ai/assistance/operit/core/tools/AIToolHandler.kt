@@ -289,7 +289,12 @@ class AIToolHandler private constructor(private val context: Context) {
     }
 
     private fun isMcpServiceActive(packageName: String): Boolean {
-        val session = MCPManager.getInstance(context).getOrCreateSession(packageName) ?: return false
+        val manager = MCPManager.getInstance(context)
+        // A remote executor checks the connection at dispatch. Probing it here would
+        // reconnect repeatedly during resolution, even before the permission check.
+        if (manager.isRemoteRegistered(packageName)) return true
+        if (!manager.isServerRegistered(packageName)) return false
+        val session = manager.getOrCreateSession(packageName) ?: return false
         return runBlocking { session.isActive() }
     }
 
