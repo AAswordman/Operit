@@ -52,6 +52,14 @@ interface ChatDao {
     @Query("UPDATE chats SET title = :title, updatedAt = :timestamp WHERE id = :chatId")
     suspend fun updateChatTitle(chatId: String, title: String, timestamp: Long = System.currentTimeMillis())
 
+    @Query("UPDATE chats SET title = :title, updatedAt = :timestamp WHERE id = :chatId AND title = :expectedTitle")
+    suspend fun updateChatTitleIfUnchanged(
+        chatId: String,
+        expectedTitle: String,
+        title: String,
+        timestamp: Long = System.currentTimeMillis(),
+    ): Int
+
     /** 更新聊天工作区 */
     @Query("UPDATE chats SET `workspace` = :workspace, `workspaceEnv` = :workspaceEnv, updatedAt = :timestamp WHERE id = :chatId")
     suspend fun updateChatWorkspace(chatId: String, workspace: String?, workspaceEnv: String?, timestamp: Long = System.currentTimeMillis())

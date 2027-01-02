@@ -347,7 +347,6 @@ class ConversationService(
         multiServiceManager: MultiServiceManager,
         recordTokenUsage: Boolean = true,
     ): String {
-        var serviceLease: MultiServiceManager.ServiceLease? = null
         return try {
             val useEnglish = !LocaleUtils.usesChineseContent(context)
             val systemPrompt = FunctionalPrompts.conversationTitleSystemPrompt(useEnglish)
@@ -356,12 +355,39 @@ class ConversationService(
                 attachmentFileNames = attachmentFileNames,
                 useEnglish = useEnglish
             )
-            val preparedHistory = listOf(
-                PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
-                PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
-            )
-            val lease = multiServiceManager.acquireServiceForFunction(FunctionType.TITLE_GENERATION)
-            serviceLease = lease
+            requestConversationTitle(systemPrompt, userPrompt, multiServiceManager, recordTokenUsage)
+        } catch (e: Exception) {
+            AppLogger.e(TAG, "生成对话标题时出错", e)
+            ""
+        }
+    }
+
+    suspend fun generateConversationTitleFromHistory(
+        transcript: String,
+        messageCount: Int,
+        multiServiceManager: MultiServiceManager,
+        recordTokenUsage: Boolean,
+    ): String {
+        val useEnglish = !LocaleUtils.usesChineseContent(context)
+        return requestConversationTitle(
+            FunctionalPrompts.conversationTitleHistorySystemPrompt(useEnglish),
+            FunctionalPrompts.conversationTitleHistoryUserPrompt(transcript, messageCount, useEnglish),
+            multiServiceManager,
+            recordTokenUsage,
+        )
+    }
+
+    private suspend fun requestConversationTitle(
+        systemPrompt: String,
+        userPrompt: String,
+        multiServiceManager: MultiServiceManager,
+        recordTokenUsage: Boolean,
+    ): String {
+        val preparedHistory = listOf(
+            PromptTurn(kind = PromptTurnKind.SYSTEM, content = systemPrompt),
+            PromptTurn(kind = PromptTurnKind.USER, content = userPrompt)
+        )
+        return multiServiceManager.acquireServiceForFunction(FunctionType.TITLE_GENERATION).use { lease ->
             val modelParameters = lease.modelParameters
             val titleService = lease.service
             val contentBuilder = StringBuilder()
@@ -384,11 +410,6 @@ class ConversationService(
             AppLogger.d(TAG, "标题生成使用了输入token: $inputTokens, 缓存token: $cachedInputTokens, 输出token: $outputTokens")
 
             title
-        } catch (e: Exception) {
-            AppLogger.e(TAG, "生成对话标题时出错", e)
-            ""
-        } finally {
-            serviceLease?.close()
         }
     }
 

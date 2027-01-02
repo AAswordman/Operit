@@ -3084,6 +3084,12 @@
     <string name="chat_memory_rebuild_empty_range">선택한 기간에 기억을 구축할 사용자 메시지가 없습니다</string>
     <string name="long_press_to_manage">관리하려면 길게 누르세요.</string>
     <string name="edit_title_desc">제목 수정</string>
+    <string name="ai_summary_title">AI로 제목 요약</string>
+    <string name="ai_summary_title_generating">제목 생성 중…</string>
+    <string name="ai_title_applied">제목 변경됨: %1$s</string>
+    <string name="ai_title_empty_result">AI가 유효한 제목을 생성하지 못했습니다</string>
+    <string name="ai_title_chat_changed">채팅 이름이 변경되었거나 채팅이 삭제되어 제목을 변경하지 않았습니다</string>
+    <string name="ai_title_failed">제목 생성에 실패했습니다. 다시 시도하세요.</string>
     <string name="reorder">순서 변경</string>
     <string name="choose_delete_method">삭제 방법을 선택하세요:</string>
     <string name="swipe_hint">수정 또는 삭제하려면 왼쪽이나 오른쪽으로 스와이프하세요(숨기려면 탭하세요).</string>

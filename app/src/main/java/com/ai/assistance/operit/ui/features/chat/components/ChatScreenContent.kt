@@ -1220,6 +1220,7 @@ fun ChatHistorySelectorPanel(
                             )
     ) {
         val activeStreamingChatIds by actualViewModel.activeStreamingChatIds.collectAsState()
+        val generatingTitleChatIds by actualViewModel.generatingTitleChatIds.collectAsState()
         // 直接使用ChatHistorySelector
         ChatHistorySelector(
                 modifier = Modifier.fillMaxSize().padding(top = 8.dp),
@@ -1237,6 +1238,8 @@ fun ChatHistorySelectorPanel(
                 onUpdateChatTitle = { chatId, newTitle ->
                     actualViewModel.updateChatTitle(chatId, newTitle)
                 },
+                onGenerateAiTitle = actualViewModel::generateAiSummaryTitle,
+                generatingTitleChatIds = generatingTitleChatIds,
                 onUpdateChatBinding = { chatId, characterCardName, characterGroupId ->
                     actualViewModel.updateChatCharacterBinding(chatId, characterCardName, characterGroupId)
                 },

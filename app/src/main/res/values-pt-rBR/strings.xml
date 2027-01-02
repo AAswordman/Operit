@@ -2959,6 +2959,12 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="chat_memory_rebuild_empty_range">O intervalo selecionado não contém mensagens do usuário para construir memória</string>
     <string name="long_press_to_manage">Gerenciamento de imprensa longa</string>
     <string name="edit_title_desc">Editar título</string>
+    <string name="ai_summary_title">Gerar título com IA</string>
+    <string name="ai_summary_title_generating">Gerando título…</string>
+    <string name="ai_title_applied">Título atualizado: %1$s</string>
+    <string name="ai_title_empty_result">A IA não retornou um título válido</string>
+    <string name="ai_title_chat_changed">A conversa foi renomeada ou excluída. O título não foi atualizado.</string>
+    <string name="ai_title_failed">Não foi possível gerar o título. Tente novamente.</string>
     <string name="reorder">Reordenar</string>
     <string name="choose_delete_method">Selecione o método de exclusão:</string>
     <string name="swipe_hint">Deslize para a esquerda ou direita para editar ou excluir (clique para não mostrar novamente)</string>

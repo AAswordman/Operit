@@ -336,6 +336,12 @@ class ChatHistoryDelegate(
     suspend fun getChatHistory(chatId: String): List<ChatMessage> =
         chatHistoryManager.loadChatMessages(chatId)
 
+    suspend fun getRecentChatHistory(chatId: String, limit: Int): List<ChatMessage> =
+        chatHistoryManager.loadChatMessagesDesc(chatId, limit).asReversed()
+
+    suspend fun updateChatTitleIfUnchanged(chatId: String, expectedTitle: String, title: String): Boolean =
+        chatHistoryManager.updateChatTitleIfUnchanged(chatId, expectedTitle, title)
+
     suspend fun getRuntimeChatHistory(chatId: String): List<ChatMessage> =
         chatHistoryManager.loadRuntimeChatMessages(chatId)
 

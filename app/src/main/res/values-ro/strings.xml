@@ -3426,6 +3426,12 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="chat_memory_rebuild_empty_range">Intervalul selectat nu conține mesaje ale utilizatorului pentru construirea memoriei</string>
     <string name="long_press_to_manage">Apăsați lung pe „Gestionare”</string>
     <string name="edit_title_desc">Editează titlul</string>
+    <string name="ai_summary_title">Generează un titlu cu IA</string>
+    <string name="ai_summary_title_generating">Se generează titlul…</string>
+    <string name="ai_title_applied">Titlu actualizat: %1$s</string>
+    <string name="ai_title_empty_result">IA nu a returnat un titlu valid</string>
+    <string name="ai_title_chat_changed">Conversația a fost redenumită sau ștearsă. Titlul a rămas neschimbat.</string>
+    <string name="ai_title_failed">Titlul nu a putut fi generat. Încearcă din nou.</string>
     <string name="reorder">Reorder</string>
     <string name="choose_delete_method">Vă rugăm să alegeți metoda de ștergere:</string>
     <string name="swipe_hint">Glisați spre stânga sau spre dreapta pentru a edita sau șterge(Faceți clic pentru a ascunde)</string>

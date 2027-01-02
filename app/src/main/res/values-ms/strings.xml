@@ -3052,6 +3052,12 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="chat_memory_rebuild_empty_range">Julat masa yang dipilih tidak mengandungi mesej pengguna untuk membina memori</string>
     <string name="long_press_to_manage">Tekan lama untuk urus</string>
     <string name="edit_title_desc">Edit Tajuk</string>
+    <string name="ai_summary_title">Jana tajuk dengan AI</string>
+    <string name="ai_summary_title_generating">Menjana tajuk…</string>
+    <string name="ai_title_applied">Tajuk dikemas kini: %1$s</string>
+    <string name="ai_title_empty_result">AI tidak menjana tajuk yang sah</string>
+    <string name="ai_title_chat_changed">Sembang telah dinamakan semula atau dipadamkan. Tajuk tidak dikemas kini.</string>
+    <string name="ai_title_failed">Gagal menjana tajuk. Cuba lagi.</string>
     <string name="reorder">Susun Semula</string>
     <string name="choose_delete_method">Sila pilih kaedah pemadaman:</string>
     <string name="swipe_hint">Geser kiri/kanan untuk edit atau padam (ketik untuk tidak tunjuk lagi)</string>

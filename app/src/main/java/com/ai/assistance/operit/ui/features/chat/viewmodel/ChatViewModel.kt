@@ -20,6 +20,7 @@ import com.ai.assistance.operit.api.chat.ChatRuntimeHolder
 import com.ai.assistance.operit.api.chat.ChatRuntimeSlot
 import com.ai.assistance.operit.api.chat.EnhancedAIService
 import com.ai.assistance.operit.core.chat.AIMessageManager
+import com.ai.assistance.operit.core.chat.ConversationTitleTranscript
 import com.ai.assistance.operit.core.tools.AIToolHandler
 import com.ai.assistance.operit.core.tools.FileOperationData
 import com.ai.assistance.operit.data.collects.ApiProviderConfigs
@@ -268,6 +269,9 @@ class ChatViewModel(private val context: Context) : ViewModel() {
     // 消息处理相关
     val userMessage: StateFlow<TextFieldValue> by lazy { messageProcessingDelegate.userMessage }
     val isLoading: StateFlow<Boolean> by lazy { messageProcessingDelegate.isLoading }
+
+    private val _generatingTitleChatIds = MutableStateFlow<Set<String>>(emptySet())
+    val generatingTitleChatIds = _generatingTitleChatIds.asStateFlow()
 
     // 会话隔离：仅当“当前聊天ID == 正在流式的聊天ID”时，才显示处理中/停止按钮
     val activeStreamingChatIds: StateFlow<Set<String>> by lazy { messageProcessingDelegate.activeStreamingChatIds }
@@ -2480,6 +2484,42 @@ class ChatViewModel(private val context: Context) : ViewModel() {
     /** 更新指定聊天的标题 */
     fun updateChatTitle(chatId: String, newTitle: String) {
         chatHistoryDelegate.updateChatTitle(chatId, newTitle)
+    }
+
+    fun generateAiSummaryTitle(chatId: String, expectedTitle: String) {
+        if (chatId in _generatingTitleChatIds.value || messageProcessingDelegate.isChatLoading(chatId)) return
+        viewModelScope.launch {
+            _generatingTitleChatIds.value += chatId
+            try {
+                val transcript = withContext(Dispatchers.IO) {
+                    ConversationTitleTranscript.build(
+                        chatHistoryDelegate.getRecentChatHistory(chatId, ConversationTitleTranscript.MAX_MESSAGES)
+                    )
+                }
+                if (!transcript.isUsable) {
+                    showToast(context.getString(R.string.chat_no_messages_to_summarize))
+                    return@launch
+                }
+                val title = withContext(Dispatchers.IO) {
+                    EnhancedAIService.getInstance(context).generateConversationTitleFromHistory(
+                        transcript.transcript, transcript.messageCount
+                    )
+                }
+                when {
+                    title.isBlank() -> showToast(context.getString(R.string.ai_title_empty_result))
+                    chatHistoryDelegate.updateChatTitleIfUnchanged(chatId, expectedTitle, title) ->
+                        showToast(context.getString(R.string.ai_title_applied, title))
+                    else -> showToast(context.getString(R.string.ai_title_chat_changed))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(TAG, "AI 总结标题失败: chatId=$chatId", e)
+                showToast(context.getString(R.string.ai_title_failed))
+            } finally {
+                _generatingTitleChatIds.value -= chatId
+            }
+        }
     }
 
     /** 更新指定聊天绑定的角色卡 */

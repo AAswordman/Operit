@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DragHandle
@@ -429,6 +430,8 @@ fun ChatHistorySelector(
         onSelectChat: (String) -> Unit,
         onDeleteChat: (String) -> Unit,
         onUpdateChatTitle: (chatId: String, newTitle: String) -> Unit,
+        onGenerateAiTitle: (chatId: String, expectedTitle: String) -> Unit,
+        generatingTitleChatIds: Set<String>,
         onUpdateChatBinding: (chatId: String, characterCardName: String?, characterGroupId: String?) -> Unit,
         onCreateGroup: (groupName: String, characterCardName: String?, characterGroupId: String?) -> Unit,
         onUpdateChatOrderAndGroup: (reorderedHistories: List<ChatHistory>, movedItem: ChatHistory, targetGroup: String?) -> Unit,
@@ -847,6 +850,8 @@ fun ChatHistorySelector(
                 chatHistories.firstOrNull { it.id == target.id } ?: target
             }
         }
+        val generatingTitle = resolvedTargetChat != null && resolvedTargetChat.id in generatingTitleChatIds
+        val canGenerateTitle = resolvedTargetChat != null && !generatingTitle && resolvedTargetChat.id !in activeStreamingChatIds
         Dialog(onDismissRequest = { chatItemActionTarget = null }) {
             Card(
                 modifier = Modifier
@@ -895,7 +900,7 @@ fun ChatHistorySelector(
                                 contentDescription = context.getString(R.string.edit_title)
                             }
                             .clickable {
-                                chatToEdit = chatItemActionTarget
+                                chatToEdit = resolvedTargetChat
                                 chatItemActionTarget = null
                             },
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
@@ -924,6 +929,41 @@ fun ChatHistorySelector(
                         }
                     }
                     
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 4.dp)
+                            .clip(MaterialTheme.shapes.medium)
+                            .alpha(if (canGenerateTitle || generatingTitle) 1f else 0.5f)
+                            .clickable(enabled = canGenerateTitle) {
+                                val target = resolvedTargetChat ?: return@clickable
+                                onGenerateAiTitle(target.id, target.title)
+                            },
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (generatingTitle) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Text(
+                                text = stringResource(
+                                    if (generatingTitle) R.string.ai_summary_title_generating else R.string.ai_summary_title
+                                ),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                        }
+                    }
+
                     // 上移选项
                     Surface(
                         modifier = Modifier

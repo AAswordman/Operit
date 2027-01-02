@@ -2972,6 +2972,12 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="chat_memory_rebuild_empty_range">Rentang waktu yang dipilih tidak berisi pesan pengguna yang dapat digunakan untuk membangun memori</string>
     <string name="long_press_to_manage">Tekan lama untuk mengelola</string>
     <string name="edit_title_desc">Edit judul</string>
+    <string name="ai_summary_title">Buat judul dengan AI</string>
+    <string name="ai_summary_title_generating">Membuat judul…</string>
+    <string name="ai_title_applied">Judul diperbarui: %1$s</string>
+    <string name="ai_title_empty_result">AI tidak menghasilkan judul yang valid</string>
+    <string name="ai_title_chat_changed">Nama obrolan telah diubah atau obrolan telah dihapus. Judul tidak diperbarui.</string>
+    <string name="ai_title_failed">Gagal membuat judul. Coba lagi.</string>
     <string name="reorder">Susun ulang</string>
     <string name="choose_delete_method">Silakan pilih metode penghapusan:</string>
     <string name="swipe_hint">Geser kiri/kanan untuk mengedit atau menghapus (ketuk untuk tidak menampilkan lagi)</string>

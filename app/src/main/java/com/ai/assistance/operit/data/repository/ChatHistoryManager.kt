@@ -1344,6 +1344,12 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    // 标题生成期间可能已手动改名或删除，只更新仍匹配的记录。
+    suspend fun updateChatTitleIfUnchanged(chatId: String, expectedTitle: String, title: String): Boolean =
+        chatMutex(chatId).withLock {
+            chatDao.updateChatTitleIfUnchanged(chatId, expectedTitle, title) == 1
+        }
+
     // 更新聊天标题
     suspend fun updateChatTitle(chatId: String, title: String) {
         chatMutex(chatId).withLock {
