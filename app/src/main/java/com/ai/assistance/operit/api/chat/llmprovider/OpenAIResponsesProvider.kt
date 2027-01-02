@@ -28,7 +28,8 @@ open class OpenAIResponsesProvider(
     supportsFiles: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIProvider(
     apiEndpoint = responsesApiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -42,6 +43,7 @@ open class OpenAIResponsesProvider(
     supportsFiles = supportsFiles,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+    llmMaxRetries = llmMaxRetries,
     thinkingOptionId = thinkingOptionId
 ) {
     override val useResponsesApi: Boolean = true

@@ -21,7 +21,8 @@ class MimoProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : KimiProvider(
     apiEndpoint = apiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -34,6 +35,7 @@ class MimoProvider(
     supportsVideo = supportsVideo,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
 ) {
     override fun applyAuthenticationHeaders(

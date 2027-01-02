@@ -31,7 +31,8 @@ open class KimiProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIProvider(
     apiEndpoint = apiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -44,6 +45,7 @@ open class KimiProvider(
     supportsVideo = supportsVideo,
     enableToolCall = enableToolCall,
         thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
 ) {
     private val configuredApiEndpoint = apiEndpoint

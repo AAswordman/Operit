@@ -32,7 +32,8 @@ open class OpenRouterProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIProvider(
     apiEndpoint = apiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -45,6 +46,7 @@ open class OpenRouterProvider(
     supportsVideo = supportsVideo,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
 ) {
 

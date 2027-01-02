@@ -298,6 +298,8 @@
     <string name="api_endpoint_is_transcription_warning">この文字起こしモデルは「機能設定 → 音声認識」で選択してください。チャットには /v1/chat/completions を使用してください。</string>
     <string name="siliconflow_asr_not_chat_model_warning">この設定は音声入力対応のチャットモデル専用です。SiliconFlow ASR には /v1/audio/transcriptions を使用します。マイク入力には音声サービスで OpenAI STT を設定してください。</string>
     <string name="test_media_unverified">接続できましたが、確認できませんでした</string>
+    <string name="llm_max_retries">モデルへのリクエストの再試行上限（%1$d 回）</string>
+    <string name="llm_max_retries_desc">初回のリクエストは含みません。既定値は %1$d 回です。0 にすると自動再試行を無効にできます。</string>
     <string name="test_result_expand">展開</string>
     <string name="test_result_collapse">折りたたむ</string>
     <string name="settings_token_stats_reset_failed">統計をリセットできませんでした。もう一度お試しください。</string>

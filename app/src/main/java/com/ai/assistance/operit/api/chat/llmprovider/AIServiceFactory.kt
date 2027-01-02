@@ -345,6 +345,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             ApiProviderType.OPENAI ->
@@ -361,6 +362,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                     includeUsageInStream = true,
                 )
 
@@ -379,6 +381,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             ApiProviderType.OPENAI_RESPONSES,
@@ -396,6 +399,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             ApiProviderType.OPENAI_CODEX ->
@@ -412,6 +416,7 @@ object AIServiceFactory {
                     enableWebSearch = config.enableCodexWebSearch,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // Claude格式，支持Anthropic Claude系列
@@ -427,7 +432,8 @@ object AIServiceFactory {
                     enableToolCall,
                     config.enableClaude1hPromptCache,
                     config.thinkingConfigurations,
-                    config.thinkingOptionId
+                    config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // Gemini格式，支持Google Gemini系列及通用Gemini端点
@@ -443,7 +449,8 @@ object AIServiceFactory {
                     config.enableGoogleSearch,
                     enableToolCall,
                     config.thinkingConfigurations,
-                    config.thinkingOptionId
+                    config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // LM Studio使用OpenAI兼容格式
@@ -461,6 +468,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // Ollama使用OpenAI兼容格式
@@ -478,6 +486,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // MNN本地推理引擎
@@ -519,6 +528,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             // 其他中文服务商，当前使用OpenAI Provider (大多数兼容OpenAI格式)
@@ -546,6 +556,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
 
             ApiProviderType.MOONSHOT ->
@@ -562,6 +573,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.MIMO ->
                 MimoProvider(
@@ -577,6 +589,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.DEEPSEEK ->
                 DeepseekProvider.create(
@@ -603,6 +616,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.SILICONFLOW ->
                 QwenAIProvider(
@@ -618,6 +632,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.OPENCODE ->
                 OpenCodeProvider.create(
@@ -645,6 +660,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.FOUR_ROUTER ->
                 FourRouterProvider(
@@ -660,6 +676,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.NOUS_PORTAL ->
                 NousPortalProvider(
@@ -675,6 +692,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.DOUBAO ->
                 DoubaoAIProvider(
@@ -690,6 +708,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
             ApiProviderType.NVIDIA ->
                 NvidiaAIProvider(
@@ -705,6 +724,7 @@ object AIServiceFactory {
                     enableToolCall = enableToolCall,
                     thinkingConfigurations = config.thinkingConfigurations,
                     thinkingOptionId = config.thinkingOptionId,
+                    llmMaxRetries = config.llmMaxRetries,
                 )
         }
     }

@@ -8436,6 +8436,8 @@
     <string name="screen_title_windows_control_one_click">Windows 一键配置</string>
     <string name="request_limit_per_minute">每分钟请求次数</string>
     <string name="request_limit_per_minute_desc">超过该阈值会进入排队等待。填 0 或留空表示不限流。</string>
+    <string name="llm_max_retries">模型请求最多重试 %1$d 次</string>
+    <string name="llm_max_retries_desc">不计首次请求。默认重试 %1$d 次，设为 0 可关闭自动重试。</string>
     <string name="max_concurrent_requests">最大并发请求数</string>
     <string name="max_concurrent_requests_desc">超过该阈值会排队等待。填 0 或留空表示不限制。</string>
     <string name="request_queue_controls">请求队列控制</string>

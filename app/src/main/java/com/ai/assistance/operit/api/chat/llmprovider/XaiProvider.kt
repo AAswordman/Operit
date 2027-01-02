@@ -21,7 +21,8 @@ class XaiProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIProvider(
     apiEndpoint = apiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -35,6 +36,7 @@ class XaiProvider(
     enableToolCall = enableToolCall,
     includeUsageInStream = true,
     thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
 ) {
     private val configuredApiEndpoint = apiEndpoint

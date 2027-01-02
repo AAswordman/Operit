@@ -6529,6 +6529,8 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="screen_title_windows_control_one_click">Configuração do Windows com um clique</string>
     <string name="request_limit_per_minute">solicitações por minuto</string>
     <string name="request_limit_per_minute_desc">Se esse limite for excedido, a fila será enfileirada. Preencha 0 ou deixe em branco para indicar que não há limite de corrente.</string>
+    <string name="llm_max_retries">Máximo de novas tentativas por solicitação ao modelo (%1$d)</string>
+    <string name="llm_max_retries_desc">A primeira tentativa não conta. O padrão é %1$d. Defina como 0 para desativar as novas tentativas automáticas.</string>
     <string name="max_concurrent_requests">Número máximo de solicitações simultâneas</string>
     <string name="max_concurrent_requests_desc">Exceder esse limite resultará em fila. Digite 0 ou deixe em branco para indicar que não há restrição.</string>
     <string name="request_queue_controls">solicitar controle de fila</string>

@@ -8110,6 +8110,8 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="screen_title_windows_control_one_click">Windows Configurare cu un singur clic</string>
     <string name="request_limit_per_minute">Numărul de solicitări pe minut</string>
     <string name="request_limit_per_minute_desc">Dacă se depășește acest prag, se intră în lista de așteptare. Completați 0 Sau lăsați câmpul necompletat pentru a indica că nu există limită de trafic.</string>
+    <string name="llm_max_retries">Număr maxim de reîncercări pentru fiecare cerere către model (%1$d)</string>
+    <string name="llm_max_retries_desc">Prima încercare nu se ia în calcul. Valoarea implicită este %1$d. Alege 0 pentru a dezactiva reîncercările automate.</string>
     <string name="max_concurrent_requests">Numărul maxim de cereri simultane</string>
     <string name="max_concurrent_requests_desc">Dacă se depășește acest prag, se va intra în coada de așteptare. Completați 0 Sau lăsați câmpul gol pentru a indica că nu există restricții.</string>
     <string name="request_queue_controls">Controlul cozii de solicitări</string>

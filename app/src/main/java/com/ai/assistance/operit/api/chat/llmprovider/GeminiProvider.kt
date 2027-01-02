@@ -141,7 +141,8 @@ open class GeminiProvider(
     private val enableGoogleSearch: Boolean = false,
     private val enableToolCall: Boolean = false, // 是否启用Tool Call接口（预留，Gemini有原生tool支持）
     private val thinkingConfigurations: String = "",
-    private val thinkingOptionId: String = ""
+    private val thinkingOptionId: String = "",
+    private val llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : AIService {
     companion object {
         private const val TAG = "GeminiProvider"
@@ -1082,7 +1083,7 @@ open class GeminiProvider(
 
         val errorText = resolveRetryErrorText(context, exception)
 
-        if (!enableRetry) {
+        if (!enableRetry || maxRetries == 0) {
             throw IOException(errorText, exception)
         }
 
@@ -1136,7 +1137,7 @@ open class GeminiProvider(
 
         AppLogger.d(TAG, "发送消息到Gemini API, 模型: $modelName")
 
-        val maxRetries = LlmRetryPolicy.MAX_RETRY_ATTEMPTS
+        val maxRetries = LlmRetryPolicy.retryLimit(llmMaxRetries)
         var retryCount = 0
         var lastException: Exception? = null
 

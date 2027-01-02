@@ -15,7 +15,8 @@ class FourRouterProvider(
     supportsVideo: Boolean = false,
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
-    thinkingOptionId: String = ""
+    thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIProvider(
     apiEndpoint = apiEndpoint,
     apiKeyProvider = apiKeyProvider,
@@ -28,5 +29,6 @@ class FourRouterProvider(
     supportsVideo = supportsVideo,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
 )

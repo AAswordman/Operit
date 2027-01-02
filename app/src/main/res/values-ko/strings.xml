@@ -7060,6 +7060,8 @@
     <string name="screen_title_windows_control_one_click">Windows 원클릭 설정</string>
     <string name="request_limit_per_minute">분당 요청</string>
     <string name="request_limit_per_minute_desc">속도 제한이 없으면 0을 입력하거나 비워 두세요.</string>
+    <string name="llm_max_retries">모델 요청당 최대 재시도 횟수(%1$d회)</string>
+    <string name="llm_max_retries_desc">첫 요청은 포함하지 않습니다. 기본값은 %1$d회입니다. 0으로 설정하면 자동 재시도를 끕니다.</string>
     <string name="max_concurrent_requests">최대 동시 요청</string>
     <string name="max_concurrent_requests_desc">동시 요청 수를 제한하지 않으려면 0을 입력하거나 비워 두세요.</string>
     <string name="request_queue_controls">요청 대기열 제어</string>

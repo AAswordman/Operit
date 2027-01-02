@@ -4,12 +4,15 @@ import android.content.Context
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
 import com.ai.assistance.operit.data.model.ApiProviderType
+import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.stream.Stream
 import com.ai.assistance.operit.util.stream.TextStreamEventCarrier
 import com.ai.assistance.operit.util.stream.TextStreamEventType
 import com.ai.assistance.operit.util.stream.TextStreamRevisionTracker
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -25,6 +28,7 @@ import org.mockito.Mockito
 import org.mockito.kotlin.any
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -128,8 +132,54 @@ class ProviderRetryRollbackTest {
         }
     }
 
+    @Test
+    fun `old configs keep five retries and imported limits stay in slider range`() {
+        val config = Json.decodeFromString<ModelConfigData>("""{"id":"old","name":"old"}""")
+        assertEquals(5, config.llmMaxRetries)
+        assertEquals(5, LlmRetryPolicy.DEFAULT_MAX_RETRIES)
+        assertEquals(0, LlmRetryPolicy.retryLimit(-1))
+        assertEquals(10, LlmRetryPolicy.retryLimit(Int.MAX_VALUE))
+    }
+
+    @Test
+    fun `zero retries or caller opt out keeps the initial attempt without rollback`() = runBlocking {
+        Mockito.mockStatic(AppLogger::class.java).use {
+            for ((limit, enabled) in listOf(0 to true, 5 to false)) {
+                val attempts = AtomicInteger(0)
+                val provider = providerFor(attempts, llmMaxRetries = limit) { attempt ->
+                    if (attempt == 1) abortedStream(ABORTED_FIRST_TEXT) else SUCCESSFUL_STREAM
+                }
+                val response = send(provider, enableRetry = enabled)
+                val failure = runCatching { collect(response) }.exceptionOrNull()
+                assertTrue(failure is IOException)
+                assertEquals(1, attempts.get())
+                val events = (response as TextStreamEventCarrier).eventChannel.replayCache
+                assertTrue(events.none { it.eventType == TextStreamEventType.ROLLBACK })
+            }
+        }
+    }
+
+    @Test(timeout = 10000)
+    fun `one retry obtains a new key after a relay rejection and stops after two requests`() = runBlocking {
+        val attempts = AtomicInteger(0)
+        val keys = mock<ApiKeyProvider>()
+        whenever(keys.getApiKey()).thenReturn("test-first", "test-second")
+        val provider = providerFor(attempts, llmMaxRetries = 1, apiKeyProvider = keys, statusCode = 401) {
+            "invalid API key"
+        }
+        Mockito.mockStatic(AppLogger::class.java).use {
+            val failure = runCatching { collect(send(provider)) }.exceptionOrNull()
+            assertTrue(failure is IOException)
+            Mockito.verify(keys, Mockito.times(2)).getApiKey()
+            assertEquals(2, attempts.get())
+        }
+    }
+
     private fun providerFor(
         attempts: AtomicInteger,
+        llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
+        apiKeyProvider: ApiKeyProvider = SingleApiKeyProvider("test-key"),
+        statusCode: Int = 200,
         streamForAttempt: (Int) -> String
     ): OpenAIProvider {
         val client =
@@ -140,7 +190,7 @@ class ProviderRetryRollbackTest {
                         Response.Builder()
                             .request(chain.request())
                             .protocol(Protocol.HTTP_1_1)
-                            .code(200)
+                            .code(statusCode)
                             .message("OK")
                             .header("Content-Type", "text/event-stream")
                             .body(
@@ -153,18 +203,20 @@ class ProviderRetryRollbackTest {
                 .build()
         return OpenAIProvider(
             apiEndpoint = "https://example.test/v1/chat/completions",
-            apiKeyProvider = SingleApiKeyProvider("test-key"),
+            apiKeyProvider = apiKeyProvider,
+            llmMaxRetries = llmMaxRetries,
             modelName = "gpt-test",
             client = client,
             providerType = ApiProviderType.OPENAI
         )
     }
 
-    private suspend fun send(provider: OpenAIProvider): Stream<String> {
+    private suspend fun send(provider: OpenAIProvider, enableRetry: Boolean = true): Stream<String> {
         val context = mock<Context>()
         whenever(context.applicationContext).thenReturn(context)
         whenever(context.getString(any<Int>())).thenReturn("status")
         whenever(context.getString(any<Int>(), any())).thenReturn("status")
+        whenever(context.getString(any<Int>(), any(), any())).thenReturn("invalid API key")
         return provider.sendMessage(
             context = context,
             chatHistory = listOf(PromptTurn(PromptTurnKind.USER, "Hi")),
@@ -175,7 +227,7 @@ class ProviderRetryRollbackTest {
             preserveThinkInHistory = false,
             onTokensUpdated = { _, _, _ -> },
             onNonFatalError = {},
-            enableRetry = true
+            enableRetry = enableRetry
         )
     }
 

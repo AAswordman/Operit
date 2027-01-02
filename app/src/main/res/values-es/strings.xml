@@ -6192,6 +6192,8 @@ Ahora puede usar el modo AutoGLM en la interfaz de conversación.</string>
     <string name="screen_title_windows_control_one_click">Configuración con un clic de Windows</string>
     <string name="request_limit_per_minute">Límite de solicitudes por minuto</string>
     <string name="request_limit_per_minute_desc">Superar este umbral pondrá en cola de espera. Ingrese 0 o déjelo vacío para no limitar.</string>
+    <string name="llm_max_retries">Máximo de reintentos por solicitud al modelo (%1$d)</string>
+    <string name="llm_max_retries_desc">El primer intento no cuenta. El valor predeterminado es %1$d. Selecciona 0 para desactivar los reintentos automáticos.</string>
     <string name="max_concurrent_requests">Número máximo de solicitudes concurrentes</string>
     <string name="max_concurrent_requests_desc">Superar este umbral pondrá en cola de espera. Ingrese 0 o déjelo vacío para no limitar.</string>
     <string name="request_queue_controls">Control de cola de solicitudes</string>

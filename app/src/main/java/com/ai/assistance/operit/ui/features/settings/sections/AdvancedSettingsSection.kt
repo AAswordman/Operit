@@ -32,7 +32,9 @@ import com.ai.assistance.operit.data.model.ApiKeyAvailabilityStatus
 import com.ai.assistance.operit.data.model.ApiKeyInfo
 import com.ai.assistance.operit.data.model.ApiProviderType
 import com.ai.assistance.operit.data.model.ModelConfigData
+import com.ai.assistance.operit.data.model.ModelConfigDefaults
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
+import com.ai.assistance.operit.ui.features.settings.DebouncedModelConfigAutoSaveEffect
 import com.ai.assistance.operit.ui.features.settings.ModelConfigSaveCoordinator
 import com.ai.assistance.operit.ui.features.settings.RegisterModelConfigSaveAction
 import com.ai.assistance.operit.util.AppLogger
@@ -45,6 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.*
+import kotlin.math.roundToInt
 
 @Composable
 fun AdvancedSettingsSection(
@@ -56,8 +59,8 @@ fun AdvancedSettingsSection(
 ) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val isCodexProvider =
-        ApiProviderType.fromProviderTypeId(config.apiProviderTypeId) == ApiProviderType.OPENAI_CODEX
+    val provider = ApiProviderType.fromProviderTypeId(config.apiProviderTypeId)
+    val isCodexProvider = provider == ApiProviderType.OPENAI_CODEX
 
     var useApiKeyPool by remember(config.id) { mutableStateOf(config.useMultipleApiKeys) }
     var apiKeyPool by remember(config.id) { mutableStateOf(config.apiKeyPool) }
@@ -335,6 +338,41 @@ fun AdvancedSettingsSection(
                         }
                     }
                 }
+            }
+
+            if (provider != null && provider != ApiProviderType.MNN && provider != ApiProviderType.LLAMA_CPP) {
+                val range = ModelConfigDefaults.LLM_RETRY_RANGE
+                var retries by remember(config.id) { mutableIntStateOf(config.llmMaxRetries.coerceIn(range)) }
+
+                suspend fun saveRetries(value: Int) {
+                    if (value == config.llmMaxRetries) return
+                    configManager.updateLlmMaxRetries(config.id, value)
+                    EnhancedAIService.refreshAllServices(configManager.appContext)
+                }
+
+                RegisterModelConfigSaveAction(saveCoordinator, "llm-retries:${config.id}") { saveRetries(retries) }
+                DebouncedModelConfigAutoSaveEffect(
+                    effectKey = config.id,
+                    valueProvider = { retries },
+                    persist = { saveRetries(it) },
+                    onError = { showNotification(context.getString(R.string.save_failed)) }
+                )
+                Text(
+                    text = stringResource(R.string.llm_max_retries, retries),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = stringResource(R.string.llm_max_retries_desc, ModelConfigDefaults.DEFAULT_LLM_MAX_RETRIES),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Slider(
+                    value = retries.toFloat(),
+                    onValueChange = { retries = it.roundToInt() },
+                    valueRange = range.first.toFloat()..range.last.toFloat(),
+                    steps = range.last - range.first - 1
+                )
             }
 
             if (!isCodexProvider) {

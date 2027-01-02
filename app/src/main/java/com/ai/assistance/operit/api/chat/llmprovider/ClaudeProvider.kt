@@ -51,7 +51,8 @@ open class ClaudeProvider(
     private val enableToolCall: Boolean = false, // 是否启用Tool Call接口（预留，Claude有原生tool支持）
     private val enableClaude1hPromptCache: Boolean = false,
     private val thinkingConfigurations: String = "",
-    private val thinkingOptionId: String = ""
+    private val thinkingOptionId: String = "",
+    private val llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : AIService {
     // private val client: OkHttpClient = HttpClientFactory.instance
 
@@ -1201,7 +1202,7 @@ open class ClaudeProvider(
 
         val errorText = resolveRetryErrorText(context, exception)
 
-        if (!enableRetry) {
+        if (!enableRetry || maxRetries == 0) {
             throw IOException(errorText, exception)
         }
 
@@ -1245,7 +1246,7 @@ open class ClaudeProvider(
         isManuallyCancelled = false
         tokenCacheManager.setOutputTokens(0)
 
-        val maxRetries = LlmRetryPolicy.MAX_RETRY_ATTEMPTS
+        val maxRetries = LlmRetryPolicy.retryLimit(llmMaxRetries)
         var retryCount = 0
         var lastException: Exception? = null
         val receivedContent = StringBuilder()

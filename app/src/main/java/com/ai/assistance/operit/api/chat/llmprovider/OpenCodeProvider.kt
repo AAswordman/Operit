@@ -110,17 +110,17 @@ class OpenCodeProvider private constructor(
             val routed: AIService = when (provider) {
                 ApiProviderType.OPENAI_RESPONSES_GENERIC -> OpenCodeResponsesProvider(
                     endpoint, apiKeyProvider, model, client, routedHeaders,
-                    supportsVision, supportsAudio, supportsVideo, enableToolCall
+                    supportsVision, supportsAudio, supportsVideo, enableToolCall, config.llmMaxRetries
                 )
                 ApiProviderType.ANTHROPIC_GENERIC -> OpenCodeClaudeProvider(
-                    endpoint, apiKeyProvider, model, client, routedHeaders, enableToolCall
+                    endpoint, apiKeyProvider, model, client, routedHeaders, enableToolCall, config.llmMaxRetries
                 )
                 ApiProviderType.GEMINI_GENERIC -> OpenCodeGeminiProvider(
-                    endpoint, apiKeyProvider, model, client, routedHeaders, enableToolCall
+                    endpoint, apiKeyProvider, model, client, routedHeaders, enableToolCall, config.llmMaxRetries
                 )
                 else -> OpenCodeChatProvider(
                     endpoint, apiKeyProvider, model, context.applicationContext, client, routedHeaders,
-                    supportsVision, supportsAudio, supportsVideo, enableToolCall
+                    supportsVision, supportsAudio, supportsVideo, enableToolCall, config.llmMaxRetries
                 )
             }
             return OpenCodeProvider(
@@ -214,7 +214,8 @@ internal class OpenCodeChatProvider(
     supportsVision: Boolean,
     supportsAudio: Boolean,
     supportsVideo: Boolean,
-    enableToolCall: Boolean
+    enableToolCall: Boolean,
+    llmMaxRetries: Int
 ) : OpenAIProvider(
     apiEndpoint = endpoint,
     apiKeyProvider = apiKeyProvider,
@@ -225,6 +226,7 @@ internal class OpenCodeChatProvider(
     supportsVision = supportsVision,
     supportsAudio = supportsAudio,
     supportsVideo = supportsVideo,
+    llmMaxRetries = llmMaxRetries,
     enableToolCall = enableToolCall
 ) {
     // OpenCode 的 OpenAI Chat 路由会向后端透传 DeepSeek 风格 thinking 输出
@@ -303,7 +305,8 @@ internal class OpenCodeResponsesProvider(
     supportsVision: Boolean,
     supportsAudio: Boolean,
     supportsVideo: Boolean,
-    enableToolCall: Boolean
+    enableToolCall: Boolean,
+    llmMaxRetries: Int
 ) : OpenAIProvider(
     apiEndpoint = endpoint,
     apiKeyProvider = apiKeyProvider,
@@ -314,6 +317,7 @@ internal class OpenCodeResponsesProvider(
     supportsVision = supportsVision,
     supportsAudio = supportsAudio,
     supportsVideo = supportsVideo,
+    llmMaxRetries = llmMaxRetries,
     enableToolCall = enableToolCall
 ) {
     override val useResponsesApi: Boolean = true
@@ -350,7 +354,8 @@ internal class OpenCodeClaudeProvider(
     modelName: String,
     client: OkHttpClient,
     customHeaders: Map<String, String>,
-    enableToolCall: Boolean
+    enableToolCall: Boolean,
+    llmMaxRetries: Int
 ) : ClaudeProvider(
     apiEndpoint = endpoint,
     apiKeyProvider = apiKeyProvider,
@@ -358,6 +363,7 @@ internal class OpenCodeClaudeProvider(
     client = client,
     customHeaders = customHeaders,
     providerType = ApiProviderType.ANTHROPIC_GENERIC,
+    llmMaxRetries = llmMaxRetries,
     enableToolCall = enableToolCall,
     thinkingConfigurations = "[]"
 ) {
@@ -401,7 +407,8 @@ internal class OpenCodeGeminiProvider(
     private val opencodeModelName: String,
     client: OkHttpClient,
     private val opencodeCustomHeaders: Map<String, String>,
-    enableToolCall: Boolean
+    enableToolCall: Boolean,
+    llmMaxRetries: Int
 ) : GeminiProvider(
     apiEndpoint = endpoint,
     apiKeyProvider = opencodeApiKeyProvider,
@@ -409,6 +416,7 @@ internal class OpenCodeGeminiProvider(
     client = client,
     customHeaders = opencodeCustomHeaders,
     providerType = ApiProviderType.GEMINI_GENERIC,
+    llmMaxRetries = llmMaxRetries,
     enableToolCall = enableToolCall,
     thinkingConfigurations = "[]"
 ) {

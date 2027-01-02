@@ -36,6 +36,7 @@ class CodexProvider(
     private val enableWebSearch: Boolean = false,
     thinkingConfigurations: String = "",
     thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : OpenAIResponsesProvider(
     responsesApiEndpoint = CodexOAuthProtocol.CODEX_RESPONSES_ENDPOINT,
     apiKeyProvider = CodexAccessTokenProvider(authManager),
@@ -49,6 +50,7 @@ class CodexProvider(
     supportsFiles = supportsFiles,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+    llmMaxRetries = llmMaxRetries,
     thinkingOptionId = thinkingOptionId,
 ) {
     private val sessionId = UUID.randomUUID().toString()

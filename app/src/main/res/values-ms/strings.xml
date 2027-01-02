@@ -6837,6 +6837,8 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="screen_title_windows_control_one_click">Konfigurasi Satu Klik Windows</string>
     <string name="request_limit_per_minute">Bilangan permintaan seminit</string>
     <string name="request_limit_per_minute_desc">Melebihi ambang ini akan masuk ke baris menunggu. Isi 0 atau biarkan kosong untuk tiada had.</string>
+    <string name="llm_max_retries">Had percubaan semula bagi setiap permintaan model (%1$d)</string>
+    <string name="llm_max_retries_desc">Percubaan pertama tidak dikira. Nilai lalai ialah %1$d. Tetapkan kepada 0 untuk mematikan percubaan semula automatik.</string>
     <string name="max_concurrent_requests">Bilangan permintaan serentak maksimum</string>
     <string name="max_concurrent_requests_desc">Melebihi ambang ini akan beratur menunggu. Isi 0 atau biarkan kosong untuk tiada had.</string>
     <string name="request_queue_controls">Kawalan Baris Permintaan</string>

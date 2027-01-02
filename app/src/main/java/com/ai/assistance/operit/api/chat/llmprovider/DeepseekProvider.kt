@@ -35,6 +35,7 @@ class DeepseekProvider(
     enableToolCall: Boolean = false,
     thinkingConfigurations: String = "",
     thinkingOptionId: String = "",
+    llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
     private val enableWebSearch: Boolean = false
 ) : OpenAIProvider(
         apiEndpoint = apiEndpoint,
@@ -48,6 +49,7 @@ class DeepseekProvider(
         supportsVideo = supportsVideo,
         enableToolCall = enableToolCall,
         thinkingConfigurations = thinkingConfigurations,
+        llmMaxRetries = llmMaxRetries,
         thinkingOptionId = thinkingOptionId
     ) {
     private val configuredApiEndpoint = apiEndpoint
@@ -77,6 +79,7 @@ class DeepseekProvider(
                         supportsVideo = supportsVideo,
                         enableToolCall = enableToolCall,
                         thinkingConfigurations = config.thinkingConfigurations,
+                        llmMaxRetries = config.llmMaxRetries,
                         thinkingOptionId = config.thinkingOptionId,
                         enableWebSearch = config.enableDeepSeekWebSearch
                     )
@@ -93,6 +96,7 @@ class DeepseekProvider(
                         supportsVideo = supportsVideo,
                         enableToolCall = enableToolCall,
                         thinkingConfigurations = config.thinkingConfigurations,
+                        llmMaxRetries = config.llmMaxRetries,
                         thinkingOptionId = config.thinkingOptionId,
                         enableWebSearch = config.enableDeepSeekWebSearch
                     )
@@ -1337,6 +1341,7 @@ private class DeepseekResponsesProvider(
     enableToolCall: Boolean,
     thinkingConfigurations: String,
     thinkingOptionId: String,
+    llmMaxRetries: Int,
     private val enableWebSearch: Boolean
 ) : OpenAIProvider(
     apiEndpoint = responsesApiEndpoint,
@@ -1350,6 +1355,7 @@ private class DeepseekResponsesProvider(
     supportsVideo = supportsVideo,
     enableToolCall = enableToolCall,
     thinkingConfigurations = thinkingConfigurations,
+    llmMaxRetries = llmMaxRetries,
     thinkingOptionId = thinkingOptionId
 ) {
     override val useResponsesApi: Boolean = true

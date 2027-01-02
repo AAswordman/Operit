@@ -797,6 +797,12 @@ class ModelConfigManager(
         }
     }
 
+    suspend fun updateLlmMaxRetries(configId: String, retries: Int): ModelConfigData {
+        return updateConfigInternal(configId) {
+            it.copy(llmMaxRetries = retries.coerceIn(ModelConfigDefaults.LLM_RETRY_RANGE))
+        }
+    }
+
     suspend fun updateRequestQueueSettings(
             configId: String,
             requestLimitPerMinute: Int,

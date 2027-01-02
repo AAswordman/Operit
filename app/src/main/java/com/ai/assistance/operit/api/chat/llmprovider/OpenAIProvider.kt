@@ -100,6 +100,7 @@ open class OpenAIProvider(
     private val includeUsageInStream: Boolean = false,
     protected val thinkingConfigurations: String = "",
     protected val thinkingOptionId: String = "",
+    private val llmMaxRetries: Int = LlmRetryPolicy.DEFAULT_MAX_RETRIES,
 ) : AIService {
     // private val client: OkHttpClient = HttpClientFactory.instance
 
@@ -1622,7 +1623,7 @@ open class OpenAIProvider(
 
         val errorText = resolveRetryErrorText(context, exception)
 
-        if (!enableRetry) {
+        if (!enableRetry || maxRetries == 0) {
             throw IOException(errorText, exception)
         }
 
@@ -3265,7 +3266,7 @@ open class OpenAIProvider(
                 "【发送消息】开始处理sendMessage请求，历史记录数量: ${chatHistory.size}，最后一条长度: ${chatHistory.lastOrNull()?.content?.length ?: 0}"
             )
 
-            val maxRetries = LlmRetryPolicy.MAX_RETRY_ATTEMPTS
+            val maxRetries = LlmRetryPolicy.retryLimit(llmMaxRetries)
             var retryCount = 0
             var lastException: Exception? = null
 

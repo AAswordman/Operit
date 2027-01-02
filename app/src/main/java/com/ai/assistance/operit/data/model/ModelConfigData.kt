@@ -62,6 +62,8 @@ object ModelConfigDefaults {
         const val DEFAULT_MAX_CONTEXT_LENGTH = 200.0f
         const val DEFAULT_ENABLE_MAX_CONTEXT_MODE = false
         const val DEFAULT_ENABLE_TOOL_CALL = true
+        const val DEFAULT_LLM_MAX_RETRIES = 5
+        val LLM_RETRY_RANGE = 0..10
         const val DEFAULT_SUMMARY_TOKEN_THRESHOLD = 0.70f
         const val DEFAULT_ENABLE_SUMMARY = true
         const val DEFAULT_ENABLE_SUMMARY_BY_MESSAGE_COUNT = true
@@ -198,7 +200,8 @@ data class ModelConfigData(
 
         // 请求频率限制配置
         val requestLimitPerMinute: Int = 0, // 每分钟最大请求次数，0表示不限流
-        val maxConcurrentRequests: Int = 0 // 最大并发请求数，0表示不限制
+        val maxConcurrentRequests: Int = 0, // 最大并发请求数，0表示不限制
+        val llmMaxRetries: Int = ModelConfigDefaults.DEFAULT_LLM_MAX_RETRIES // 首次请求之外的重试次数
 )
 
 /** 简化版的模型配置数据，用于列表显示 */

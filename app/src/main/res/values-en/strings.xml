@@ -7872,6 +7872,8 @@
     <string name="screen_title_windows_control_one_click">Windows One-Click Setup</string>
     <string name="request_limit_per_minute">Requests per minute</string>
     <string name="request_limit_per_minute_desc">Requests over this limit will wait in queue. Use 0 or empty for no rate limit.</string>
+    <string name="llm_max_retries">Maximum retries per model request (%1$d)</string>
+    <string name="llm_max_retries_desc">The first attempt does not count. The default is %1$d retries. Set to 0 to disable automatic retries.</string>
     <string name="max_concurrent_requests">Max concurrent requests</string>
     <string name="max_concurrent_requests_desc">Requests over this limit will wait in queue. Use 0 or empty for unlimited concurrency.</string>
     <string name="request_queue_controls">Request Queue Controls</string>
