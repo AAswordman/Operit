@@ -1919,7 +1919,7 @@ export interface ChatMessagesResult extends BaseResult {
 export interface MemoryQueryResultMemoryInfo {
     /** Memory title */
     title: string;
-    /** Memory content or formatted document chunk summary */
+    /** Ordinary memories contain full text except for `*` previews (first 10 characters plus `...` if truncated). Documents contain matched chunks or a summary. */
     content: string;
     /** Memory source */
     source: string;
@@ -1931,6 +1931,16 @@ export interface MemoryQueryResultMemoryInfo {
     chunkInfo?: string | null;
     /** Optional matched chunk indices for document memories */
     chunkIndices?: number[] | null;
+    /** Fused relevance score for ranked queries. Absent for `*` and exact title lookups. */
+    score?: number;
+    /** Weighted contributions to the fused score. */
+    scoreBreakdown?: {
+        keywordScore: number;
+        tagScore: number;
+        reverseContainmentScore: number;
+        semanticScore: number;
+        edgeScore: number;
+    };
 }
 
 /**
@@ -1945,6 +1955,8 @@ export interface MemoryQueryResultData {
     snapshotCreated?: boolean;
     /** Number of matched memories excluded because they were already seen in the snapshot */
     excludedBySnapshotCount?: number;
+    /** Matching memories before snapshot exclusions and limit, for query calls only. */
+    totalCount?: number;
     /** Returns a formatted string representation */
     toString(): string;
 }

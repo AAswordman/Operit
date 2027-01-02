@@ -51,12 +51,27 @@ query(options: {
 
 facade 将字段转换为宿主参数：`folderPath` -> `folder_path`、`startTime` -> `start_time`、`endTime` -> `end_time`、`snapshotId` -> `snapshot_id`、`callerCardId` -> `caller_card_id`。查询字符串会原样传入搜索实现；支持自然语言、空格短语、`|` 分隔的关键词和关键词内部的 `*` 模糊占位符。
 
+按日期列出某个目录下的记忆时，将所有参数放进同一个对象，使用驼峰式字段名。位置参数形式的第二个参数是目录字符串，不能在这里传选项对象。
+
+```ts
+const page = await Tools.Memory.query({
+  query: '*',
+  folderPath: 'dev/network',
+  startTime: '2026-10-10 00:00',
+  endTime: '2026-10-12',
+  limit: 5
+});
+console.log(page.totalCount, page.memories);
+```
+
 #### 默认值与校验
 
 - `query` 为空或只包含空白字符时失败，错误为 `Query parameter cannot be empty.`。
 - 普通查询默认 `limit` 为 `20`。`limit < 1` 不会失败，而是被宿主钳制为 `1`；当前实现没有更大的上限。
 - 当查询恰好是 `"*"` 且没有显式 `limit` 时，内部使用最大整数以返回所有匹配项。结果内容仍可能按通配查询规则缩短。
-- `threshold` 默认 `0`；非数字或小于 `0` 时失败，错误为 `Invalid threshold. Expected a non-negative number.`。
+- `threshold` 是普通查询的最低总分，默认 `0.025`。可以显式传 `0`。传入负数或非有限数值时查询失败。`"*"` 按范围列举记忆，不参与打分。
+- `folderPath` 的查询范围包含指定目录及其子目录。创建、更新和查询时都会规范化路径，`dev/network/` 和 `dev/network` 指向同一目录。标题、标签、语义匹配和双向关联扩展都遵守目录和创建时间范围。
+- 启用向量检索后，每个关键词在查询范围内最多取 20 条余弦相似度达到 `0.6` 的语义候选。`threshold` 仅控制合并各项得分后的筛选。
 - `startTime` 和 `endTime` 只接受本地时间格式 `YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm`。按天时，起始边界为当天 `00:00:00.000`，结束边界为当天 `23:59:59.999`；按分钟时，结束边界包含该分钟的 `59.999`。
 - 时间解析使用设备当前时区。解析失败或 `startTime` 晚于 `endTime` 时，Promise reject。
 
@@ -72,8 +87,9 @@ facade 将字段转换为宿主参数：`folderPath` -> `folder_path`、`startTi
 
 - `memories: MemoryInfo[]`
 - `snapshotId?: string`
-- `snapshotCreated: boolean`
-- `excludedBySnapshotCount: number`
+- `snapshotCreated?: boolean`
+- `excludedBySnapshotCount?: number`
+- `totalCount` 是本次查询在快照去重和 `limit` 截取前的匹配总数
 
 每个 `MemoryInfo` 包含：
 
@@ -84,6 +100,7 @@ facade 将字段转换为宿主参数：`folderPath` -> `folder_path`、`startTi
 - `createdAt`：按本地环境格式化为 `yyyy-MM-dd HH:mm`
 - `chunkInfo?`
 - `chunkIndices?: number[]`
+- `score` 是普通查询的总分，`scoreBreakdown` 给出标题 `keywordScore`、标签 `tagScore`、反向包含 `reverseContainmentScore`、语义 `semanticScore` 和关联 `edgeScore` 的贡献。`"*"` 和按标题读取时省略这两个字段。
 
 普通记忆在非通配查询中返回完整内容；恰好查询 `"*"` 时，普通记忆内容只保留前 10 个字符，超出时追加 `...`。文档型记忆会二次搜索匹配分块：普通查询最多拼接 5 个相关分块，`limit > 20` 或通配查询时返回文档摘要和分块信息而不是完整分块内容。
 
@@ -97,7 +114,7 @@ getByTitle(
   query?: string,
   limit?: number,
   callerCardId?: string
-): Promise<string>;
+): Promise<MemoryQueryResultData | string>;
 
 getByTitle(options: {
   title: string;
@@ -106,10 +123,15 @@ getByTitle(options: {
   query?: string;
   limit?: number;
   callerCardId?: string;
-}): Promise<string>;
+}): Promise<MemoryQueryResultData | string>;
 ```
 
-该方法按标题精确查找记忆。`title` 为空或找不到记忆时失败。普通记忆直接返回格式化后的完整内容；只有文档型记忆同时提供分块参数时才进入分块读取。
+按标题精确查找时，`title` 为空或找不到记忆会导致调用失败。普通记忆和未指定分块参数的文档都返回只含一条记忆的 `MemoryQueryResultData`。例如从 `"*"` 预览读取普通记忆的完整正文，可以使用下面的调用。
+
+```ts
+const detail = await Tools.Memory.getByTitle('网络排错记录');
+console.log(detail.memories[0].content);
+```
 
 文档型记忆的参数优先级为 `query` > `chunkRange` > `chunkIndex`：
 

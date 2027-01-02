@@ -142,28 +142,17 @@ class MemoryViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
-                val query = _uiState.value.searchQuery
-                val config = _uiState.value.searchConfig
-                val memories =
-                    if (query.isBlank()) {
-                        repository.searchMemories(
-                            query = "",
-                            scoreMode = config.scoreMode,
-                            keywordWeight = config.keywordWeight,
-                            tagWeight = config.tagWeight,
-                            semanticWeight = config.vectorWeight,
-                            edgeWeight = config.edgeWeight
-                        )
-                    } else {
-                        repository.searchMemories(
-                            query = query,
-                            scoreMode = config.scoreMode,
-                            keywordWeight = config.keywordWeight,
-                            tagWeight = config.tagWeight,
-                            semanticWeight = config.vectorWeight,
-                            edgeWeight = config.edgeWeight
-                        )
-                    }
+                val state = _uiState.value
+                val config = state.searchConfig
+                val memories = repository.searchMemoriesWithScores(
+                    query = state.searchQuery,
+                    folderPath = state.selectedFolderPath.takeIf { it.isNotBlank() },
+                    scoreMode = config.scoreMode,
+                    keywordWeight = config.keywordWeight,
+                    tagWeight = config.tagWeight,
+                    semanticWeight = config.vectorWeight,
+                    edgeWeight = config.edgeWeight
+                ).memories
                 val graphData = repository.getGraphForMemories(memories)
                 _uiState.update { it.copy(graph = graphData, isLoading = false) }
             } catch (e: Exception) {

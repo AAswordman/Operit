@@ -399,6 +399,7 @@
 | `memories` | `MemoryQueryResultMemoryInfo[]` | 本次返回的记忆项。查询会先按 snapshot 去重，再应用结果上限；已在同一 snapshot 返回过的项计入 `excludedBySnapshotCount`。 |
 | `snapshotId?` | `string \| null` | 查询 snapshot 标识。未指定时生成 UUID；指定时复用已存在的 snapshot，首次使用时创建。 |
 | `snapshotCreated?` | `boolean` | 本次调用是否创建了 snapshot；数据类默认值为 `false`。 |
+| `totalCount?` | `number` | `query` 匹配总数，包含快照已见和超过 `limit` 的结果。按标题读取时省略。 |
 | `excludedBySnapshotCount?` | `number` | 本次搜索中因 snapshot 去重而排除的匹配数；默认 `0`，不包括超过结果上限而未选择的项。 |
 | `toString()` | `string` | 返回格式化文本；空结果会按 snapshot 信息决定是否附加摘要。该方法不是 JSON 字段。 |
 
@@ -406,11 +407,13 @@
 | 字段 | 声明类型 | 运行时语义 |
 | --- | --- | --- |
 | `title` | `string` | 记忆标题。 |
-| `content` | `string` | 普通记忆通常返回正文；通配查询可能只返回短摘要。文档记忆按命中的 chunk 形成内容，最多展示 5 段；通配查询或 limit 大于 20 时只给文档/分块摘要。 |
+| `content` | `string` | 普通记忆仅在查询 `"*"` 时保留前 10 个字符，截断时追加 `...`。其他查询返回正文。文档记忆按命中的 chunk 形成内容，最多展示 5 段；通配查询或 limit 大于 20 时只给文档/分块摘要。 |
 | `source` | `string` | 记忆来源字段。 |
 | `tags` | `string[]` | 记忆标签名称列表，不是标签实体对象。 |
 | `createdAt` | `string` | 使用设备默认 locale 格式化为 `yyyy-MM-dd HH:mm`。 |
 | `chunkInfo?` | `string \| null` | 文档记忆命中 chunk 时的摘要，例如 `Chunk 2/8`；普通记忆、未找到具体 chunk 时为空或省略。 |
+| `score?` | `number` | 普通查询的相关度总分。`"*"` 和按标题读取时无分数。 |
+| `scoreBreakdown?` | `object` | 总分的五项贡献为 `keywordScore`、`tagScore`、`reverseContainmentScore`、`semanticScore` 和 `edgeScore`，仅在有分数时返回。 |
 | `chunkIndices?` | `number[] \| null` | 命中的 chunk 索引；值按零起始，展示在 `chunkInfo` 中时会加一。普通记忆或无 chunk 命中时为空或省略。 |
 
 #### `MemoryLinkResultData`

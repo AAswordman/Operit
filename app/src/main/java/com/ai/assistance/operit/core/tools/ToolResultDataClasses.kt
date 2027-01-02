@@ -1376,7 +1376,8 @@ data class MemoryQueryResultData(
     val memories: List<MemoryInfo>,
     val snapshotId: String? = null,
     val snapshotCreated: Boolean = false,
-    val excludedBySnapshotCount: Int = 0
+    val excludedBySnapshotCount: Int = 0,
+    val totalCount: Int? = null
 ) : ToolResultData() {
 
     @Serializable
@@ -1387,7 +1388,18 @@ data class MemoryQueryResultData(
         val tags: List<String>,
         val createdAt: String,
         val chunkInfo: String? = null,
-        val chunkIndices: List<Int>? = null
+        val chunkIndices: List<Int>? = null,
+        val score: Double? = null,
+        val scoreBreakdown: ScoreBreakdown? = null
+    )
+
+    @Serializable
+    data class ScoreBreakdown(
+        val keywordScore: Double,
+        val tagScore: Double,
+        val reverseContainmentScore: Double,
+        val semanticScore: Double,
+        val edgeScore: Double
     )
 
     override fun toString(): String {

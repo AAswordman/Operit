@@ -39,16 +39,17 @@ export namespace Memory {
     }
 
     /**
-     * Query the memory library
+     * Query the memory library. Pass a single options object or use positional arguments.
+     * @example Tools.Memory.query({ query: '*', startTime: '2026-10-10', limit: 5 })
      * @param query - Search query. Supports a natural-language question, a space-separated phrase, or `|`-separated keywords. Inside a keyword, `*` works as a fuzzy wildcard placeholder such as `error*timeout`; use only `*` to return all memories
      * @param folderPath - Optional folder path to search within
-     * @param limit - Optional maximum number of results (>=1, default 20)
+     * @param limit - Optional maximum number of results (>=1, default 20 for ranked searches, unlimited for `*`)
      * @param startTime - Optional local-time start time in `YYYY-MM-DD` or `YYYY-MM-DD HH:mm` format, filters memories by createdAt >= startTime
      * @param endTime - Optional local-time end time in `YYYY-MM-DD` or `YYYY-MM-DD HH:mm` format, filters memories by createdAt <= endTime
      * @param snapshotId - Optional snapshot id. Omit or pass empty to auto-create one; pass any non-empty id to use or create that exact snapshot so follow-up or parallel queries can exclude already returned memories
-     * @param threshold - Optional relevance threshold (>=0). Only memories whose score is at least this value are returned; `query_memory` defaults to `0`
+     * @param threshold - Minimum fused relevance score (>=0, default 0.025). Does not apply to `*` listings.
      * @param callerCardId - Optional caller role card id used to select the bound memory profile
-     * @returns Structured query results
+     * @returns Structured results. Ordinary memories have full content for ranked queries and a short preview for `*`.
      */
     function query(
         query: string,
@@ -70,10 +71,12 @@ export namespace Memory {
      * @param query - Optional query to search within the document. Supports natural language, space-separated phrases, `|`-separated keywords, and `*` as a fuzzy wildcard inside a keyword
      * @param limit - Optional maximum number of matched chunks when using query (>=1, default 20)
      * @param callerCardId - Optional caller role card id used to select the bound memory profile
-     * @returns Memory content as a string
+     * @returns Structured data with one memory. Document chunk requests return formatted text.
      */
-    function getByTitle(title: string, chunkIndex?: number, chunkRange?: string, query?: string, limit?: number, callerCardId?: string): Promise<string>;
-    function getByTitle(options: GetByTitleOptions): Promise<string>;
+    function getByTitle(title: string, chunkIndex?: undefined, chunkRange?: undefined, query?: undefined, limit?: number, callerCardId?: string): Promise<import('./results').MemoryQueryResultData>;
+    function getByTitle(options: GetByTitleOptions & { chunkIndex?: never; chunkRange?: never; query?: never }): Promise<import('./results').MemoryQueryResultData>;
+    function getByTitle(title: string, chunkIndex?: number, chunkRange?: string, query?: string, limit?: number, callerCardId?: string): Promise<import('./results').MemoryQueryResultData | string>;
+    function getByTitle(options: GetByTitleOptions): Promise<import('./results').MemoryQueryResultData | string>;
 
     /**
      * Create a new memory

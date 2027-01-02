@@ -11,6 +11,7 @@ import com.ai.assistance.operit.core.tools.ToolExecutor
 import com.ai.assistance.operit.data.model.AITool
 import com.ai.assistance.operit.data.model.CharacterCardMemoryProfileBindingMode
 import com.ai.assistance.operit.data.model.Memory
+import com.ai.assistance.operit.data.model.MemorySearchDebugCandidate
 import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.data.model.ToolValidationResult
 import com.ai.assistance.operit.data.preferences.CharacterCardManager
@@ -34,7 +35,6 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
     companion object {
         private const val TAG = "MemoryQueryToolExecutor"
         private const val MAX_QUERY_SNAPSHOTS_PER_PROFILE = 32
-        private const val DEFAULT_RELEVANCE_THRESHOLD = 0.0
 
         private data class QuerySnapshotState(
             val id: String,
@@ -223,7 +223,7 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
         val snapshotIdParam = tool.parameters.find { it.name == "snapshot_id" }?.value
         val thresholdParam = tool.parameters.find { it.name == "threshold" }?.value
         val normalizedSnapshotId = snapshotIdParam?.trim()?.takeIf { it.isNotEmpty() }
-        val threshold = thresholdParam?.trim()?.takeIf { it.isNotEmpty() }?.toDoubleOrNull()
+        val threshold = thresholdParam?.trim()?.toDoubleOrNull()?.takeIf { it.isFinite() && it >= 0.0 }
 
         if (!thresholdParam.isNullOrBlank() && threshold == null) {
             return ToolResult(
@@ -234,15 +234,7 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
             )
         }
 
-        if (threshold != null && threshold < 0.0) {
-            return ToolResult(
-                toolName = tool.name,
-                success = false,
-                result = StringResultData(""),
-                error = "Invalid threshold. Expected a non-negative number."
-            )
-        }
-
+        val relevanceThreshold = threshold ?: MemoryRepository.SEARCH_RELEVANCE_THRESHOLD
         val startTimeMs = parseTimeBoundary(startTimeParam, isEnd = false)
         if (!startTimeParam.isNullOrBlank() && startTimeMs == null) {
             return ToolResult(
@@ -291,11 +283,11 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
 
         AppLogger.d(
             TAG,
-            "Executing memory query: '$query' in folder: '${folderPath ?: "All"}', snapshot_id=${snapshotState.id}, snapshot_created=$snapshotCreated, start_time: ${startTimeMs ?: "null"}, end_time: ${endTimeMs ?: "null"}, limit: $validLimit, threshold=${threshold ?: DEFAULT_RELEVANCE_THRESHOLD}, mode=${settings.scoreMode}, keywordWeight=${settings.keywordWeight}, tagWeight=${settings.tagWeight}, vectorWeight=${settings.vectorWeight}, edgeWeight=${settings.edgeWeight}"
+            "Executing memory query: '$query' in folder: '${folderPath ?: "All"}', snapshot_id=${snapshotState.id}, snapshot_created=$snapshotCreated, start_time: ${startTimeMs ?: "null"}, end_time: ${endTimeMs ?: "null"}, limit: $validLimit, threshold=$relevanceThreshold, mode=${settings.scoreMode}, keywordWeight=${settings.keywordWeight}, tagWeight=${settings.tagWeight}, vectorWeight=${settings.vectorWeight}, edgeWeight=${settings.edgeWeight}"
         )
 
         return try {
-            val results = memoryRepository.searchMemories(
+            val search = memoryRepository.searchMemoriesWithScores(
                 query = query,
                 folderPath = folderPath,
                 scoreMode = settings.scoreMode,
@@ -303,11 +295,12 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
                 tagWeight = settings.tagWeight,
                 semanticWeight = settings.vectorWeight,
                 edgeWeight = settings.edgeWeight,
-                relevanceThreshold = threshold ?: DEFAULT_RELEVANCE_THRESHOLD,
+                relevanceThreshold = relevanceThreshold,
                 createdAtStartMs = startTimeMs,
                 createdAtEndMs = endTimeMs
             )
 
+            val results = search.memories
             // Keep de-duplication stable even when multiple calls share the same snapshot in parallel.
             val (excludedBySnapshotCount, returnedMemories) = synchronized(snapshotState.lock) {
                 val excludedCount = results.count { it.id in snapshotState.seenMemoryIds }
@@ -325,9 +318,12 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
                 memories = returnedMemories,
                 query = query,
                 limit = validLimit,
+                isWildcardQuery = isWildcardQuery,
                 snapshotId = snapshotState.id,
                 snapshotCreated = snapshotCreated,
-                excludedBySnapshotCount = excludedBySnapshotCount
+                excludedBySnapshotCount = excludedBySnapshotCount,
+                totalCount = results.size,
+                scoresById = search.debug.candidates.associateBy { it.memoryId }
             )
             AppLogger.d(TAG, "Memory query result for '$query':\n$formattedResult")
             ToolResult(toolName = tool.name, success = true, result = formattedResult)
@@ -1290,13 +1286,15 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
         memories: List<Memory>,
         query: String,
         limit: Int,
+        isWildcardQuery: Boolean = false,
         snapshotId: String? = null,
         snapshotCreated: Boolean = false,
-        excludedBySnapshotCount: Int = 0
+        excludedBySnapshotCount: Int = 0,
+        totalCount: Int? = null,
+        scoresById: Map<Long, MemorySearchDebugCandidate> = emptyMap()
     ): MemoryQueryResultData = withContext(Dispatchers.IO) {
         val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
-        val isWildcardQuery = query.trim() == "*"
-        
+
         val memoryInfos = memories.map { memory ->
             val content: String
             val chunkInfo: String?
@@ -1352,6 +1350,7 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
                 }
             }
 
+            val candidate = scoresById[memory.id]
             MemoryQueryResultData.MemoryInfo(
                 title = memory.title,
                 content = content,
@@ -1359,14 +1358,25 @@ class MemoryQueryToolExecutor(private val context: Context) : ToolExecutor {
                 tags = memory.tags.map { it.name },
                 createdAt = sdf.format(memory.createdAt),
                 chunkInfo = chunkInfo,
-                chunkIndices = chunkIndices
+                chunkIndices = chunkIndices,
+                score = candidate?.totalScore,
+                scoreBreakdown = candidate?.let {
+                    MemoryQueryResultData.ScoreBreakdown(
+                        keywordScore = it.keywordScore,
+                        tagScore = it.tagScore,
+                        reverseContainmentScore = it.reverseContainmentScore,
+                        semanticScore = it.semanticScore,
+                        edgeScore = it.edgeScore
+                    )
+                }
             )
         }
         MemoryQueryResultData(
             memories = memoryInfos,
             snapshotId = snapshotId,
             snapshotCreated = snapshotCreated,
-            excludedBySnapshotCount = excludedBySnapshotCount
+            excludedBySnapshotCount = excludedBySnapshotCount,
+            totalCount = totalCount
         )
     }
 
