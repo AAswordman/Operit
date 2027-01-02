@@ -125,6 +125,29 @@ internal suspend fun awaitAiResponseWithin(
     }
 }
 
+internal suspend fun ChatServiceCore.awaitNewResponseStream(
+    chatId: String,
+    previous: SharedStream<String>?,
+    timeoutMs: Long,
+    cancelOnTimeout: Boolean
+): SharedStream<String>? {
+    val response = withTimeoutOrNull(timeoutMs) {
+        var stream = getResponseStream(chatId)
+        while (stream == null || stream === previous) {
+            val state = inputProcessingStateByChatId.value[chatId]
+            if (state is InputProcessingState.Error) throw IllegalStateException(state.message)
+            delay(50)
+            stream = getResponseStream(chatId)
+        }
+        stream
+    }
+    // A failed A2A task loses its cancellation handle. A caller-only wait must leave the chat running.
+    if (response == null && cancelOnTimeout) {
+        cancelMessage(chatId, "Response stream startup timed out after ${timeoutMs}ms")
+    }
+    return response
+}
+
 sealed class MessageSendStreamStartResult {
     data class Started(val session: MessageSendStreamSession) : MessageSendStreamStartResult()
 
@@ -1771,7 +1794,10 @@ class StandardChatManagerTool(private val context: Context) {
     /**
      * 向AI发送消息
      */
-    suspend fun startMessageToAIStream(tool: AITool): MessageSendStreamStartResult {
+    suspend fun startMessageToAIStream(
+        tool: AITool,
+        cancelOnStartTimeout: Boolean = false
+    ): MessageSendStreamStartResult {
         return try {
             val runtimeParam = tool.parameters.find { it.name == "runtime" }?.value?.trim()
             val runtimeSlot = parseMessageRuntimeSlot(runtimeParam)
@@ -1991,24 +2017,19 @@ class StandardChatManagerTool(private val context: Context) {
                 }
 
                 val streamAcquireBudgetMs = remainingTimeoutMs(RESPONSE_STREAM_ACQUIRE_TIMEOUT)
-                val responseStream = withTimeoutOrNull(streamAcquireBudgetMs) {
-                    var stream = core.getResponseStream(resolvedChatId)
-                    while (stream == null || stream === preflightResponseStream) {
-                        val state = core.inputProcessingStateByChatId.value[resolvedChatId]
-                        if (state is InputProcessingState.Error) throw IllegalStateException(state.message)
-                        delay(50)
-                        stream = core.getResponseStream(resolvedChatId)
-                    }
-                    stream
-                }
+                val responseStream = core.awaitNewResponseStream(
+                    resolvedChatId, preflightResponseStream, streamAcquireBudgetMs, cancelOnStartTimeout
+                )
                 if (responseStream == null) {
-                    AppLogger.d(TAG, "Timed out after ${streamAcquireBudgetMs}ms waiting for AI stream: chatId=$resolvedChatId")
+                    val timeoutError = "Timed out after ${streamAcquireBudgetMs}ms waiting for AI response to start."
+                    AppLogger.d(TAG, "$timeoutError chatId=$resolvedChatId")
                     return MessageSendStreamStartResult.Failed(
                         ToolResult(
                             toolName = tool.name,
                             success = false,
                             result = MessageSendResultData(chatId = resolvedChatId, message = message),
-                            error = "Timed out after ${streamAcquireBudgetMs}ms waiting for AI response to start. Processing continues in chat $resolvedChatId."
+                            error = if (cancelOnStartTimeout) timeoutError
+                            else "$timeoutError Processing continues in chat $resolvedChatId."
                         )
                     )
                 }

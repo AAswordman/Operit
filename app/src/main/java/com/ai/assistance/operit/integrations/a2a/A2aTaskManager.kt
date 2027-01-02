@@ -131,7 +131,7 @@ class A2aTaskManager(
                 createIfNone = false,
                 returnToolStatus = false
             )
-            when (val startResult = executor.startStreaming(request)) {
+            when (val startResult = executor.startStreaming(request, cancelOnStartTimeout = true)) {
                 is ExternalChatStreamingStartResult.Failed -> {
                     record.fail(startResult.result.error ?: "A2A task could not start")
                 }

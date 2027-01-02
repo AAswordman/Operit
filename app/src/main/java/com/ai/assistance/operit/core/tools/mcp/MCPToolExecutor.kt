@@ -385,8 +385,7 @@ class MCPToolExecutor(private val context: Context, private val mcpManager: MCPM
     ): Map<String, Any> {
         val properties = toolInfo?.inputSchemaObject()?.optJSONObject("properties")
         return parameters.mapValues { (name, value) ->
-            val type = properties?.optJSONObject(name)?.opt("type") as? String
-            MCPToolParameter.smartConvert(value, type)
+            MCPToolParameter.convertArgument(value, properties?.optJSONObject(name))
         }
     }
 

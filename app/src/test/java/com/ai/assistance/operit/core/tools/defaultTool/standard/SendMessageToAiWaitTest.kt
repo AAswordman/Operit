@@ -2,6 +2,7 @@ package com.ai.assistance.operit.core.tools.defaultTool.standard
 
 import com.ai.assistance.operit.core.chat.AIMessageManager
 import com.ai.assistance.operit.data.model.InputProcessingState
+import com.ai.assistance.operit.services.ChatServiceCore
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.stream.MutableSharedStreamImpl
 import kotlinx.coroutines.launch
@@ -11,6 +12,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.verifyNoInteractions
 
 /**
  * Regression tests for #1225: the caller-side wait of send_message_to_ai is decoupled
@@ -34,6 +38,16 @@ class SendMessageToAiWaitTest {
     fun restoreAndroidLogging() {
         AppLogger.enableSystemLog = previousSystemLogEnabled
         AppLogger.enableFileLogging = previousFileLogEnabled
+    }
+
+    @Test
+    fun `only a task that owns the turn cancels it when stream startup times out`() = runBlocking {
+        val core = mock<ChatServiceCore>()
+        core.awaitNewResponseStream("chat", null, 0, cancelOnTimeout = false)
+        verifyNoInteractions(core)
+
+        core.awaitNewResponseStream("chat", null, 0, cancelOnTimeout = true)
+        verify(core).cancelMessage("chat", "Response stream startup timed out after 0ms")
     }
 
     @Test

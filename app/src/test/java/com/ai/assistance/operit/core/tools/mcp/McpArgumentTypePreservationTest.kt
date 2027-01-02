@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.core.tools.mcp
 
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -53,5 +54,13 @@ class McpArgumentTypePreservationTest {
         val fields = value as Map<*, *>
         assertEquals("098.25336", fields["from_lng"])
         assertEquals(12.5, (fields["accuracy"] as Number).toDouble(), 0.000001)
+    }
+
+    @Test
+    fun declaredArrayItemTypesAreAppliedWithoutGuessingOtherFields() {
+        val schema = JSONObject("""{"type":"object","properties":{"ids":{"type":"array","items":{"type":"integer"}}}}""")
+        val value = MCPToolParameter.convertArgument("""{"ids":["42",7],"code":"0042"}""", schema)
+
+        assertEquals(mapOf("ids" to listOf(42, 7), "code" to "0042"), value)
     }
 }

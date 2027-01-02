@@ -24,7 +24,12 @@ data class MCPToolParameter(
 
     companion object {
         // Text arguments need an explicit schema before they can become numbers or booleans.
-        fun smartConvert(value: Any, typeName: String?): Any {
+        fun smartConvert(value: Any, typeName: String?): Any = convert(value, typeName, null)
+
+        internal fun convertArgument(value: Any, schema: JSONObject?): Any =
+            convert(value, schema?.opt("type") as? String, schema)
+
+        private fun convert(value: Any, typeName: String?, schema: JSONObject?): Any {
             if (value !is String) return value
 
             return when (typeName?.lowercase()) {
@@ -52,38 +57,50 @@ data class MCPToolParameter(
                         value
                     }
                 }
-                "array" -> parseArray(value)
-                "object" -> parseObject(value)
+                "array" -> parseArray(value, schema)
+                "object" -> parseObject(value, schema)
                 else -> {
                     val trimmed = value.trim()
                     when {
-                        trimmed.startsWith('{') && trimmed.endsWith('}') -> parseObject(value)
-                        trimmed.startsWith('[') && trimmed.endsWith(']') -> parseArray(value)
+                        trimmed.startsWith('{') && trimmed.endsWith('}') -> parseObject(value, schema)
+                        trimmed.startsWith('[') && trimmed.endsWith(']') -> parseArray(value, schema)
                         else -> value
                     }
                 }
             }
         }
 
-        private fun jsonValue(value: Any): Any? = when (value) {
+        private fun jsonValue(value: Any, schema: JSONObject?): Any? = when (value) {
             JSONObject.NULL -> null
-            is JSONArray -> value.toValues()
-            is JSONObject -> value.toValues()
+            is JSONArray -> value.toValues(schema)
+            is JSONObject -> value.toValues(schema)
+            // Only declared scalar fields can coerce quoted values inside JSON.
+            is String -> when (val type = schema?.opt("type") as? String) {
+                "integer", "number", "float", "double" -> smartConvert(value, type)
+                "boolean" -> value.lowercase().toBooleanStrictOrNull() ?: value
+                else -> value
+            }
             else -> value
         }
 
-        private fun JSONArray.toValues() = List(length()) { jsonValue(get(it)) }
+        private fun JSONArray.toValues(schema: JSONObject?): List<Any?> {
+            val items = schema?.optJSONObject("items")
+            return List(length()) { jsonValue(get(it), items) }
+        }
 
-        private fun JSONObject.toValues() = keys().asSequence().associateWith { jsonValue(get(it)) }
+        private fun JSONObject.toValues(schema: JSONObject?): Map<String, Any?> {
+            val properties = schema?.optJSONObject("properties")
+            return keys().asSequence().associateWith { jsonValue(get(it), properties?.optJSONObject(it)) }
+        }
 
-        private fun parseArray(value: String): Any = try {
-            JSONArray(value).toValues()
+        private fun parseArray(value: String, schema: JSONObject?): Any = try {
+            JSONArray(value).toValues(schema)
         } catch (e: JSONException) {
             value
         }
 
-        private fun parseObject(value: String): Any = try {
-            JSONObject(value).toValues()
+        private fun parseObject(value: String, schema: JSONObject?): Any = try {
+            JSONObject(value).toValues(schema)
         } catch (e: JSONException) {
             value
         }
