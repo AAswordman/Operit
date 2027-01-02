@@ -4,11 +4,11 @@ import android.content.Context
 import com.ai.assistance.operit.api.chat.enhance.ToolExecutionManager
 import com.ai.assistance.operit.core.chat.hooks.PromptTurn
 import com.ai.assistance.operit.core.chat.hooks.PromptTurnKind
+import com.ai.assistance.operit.data.model.ModelConfigData
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.util.ChatMarkupRegex
 import com.ai.assistance.operit.util.ChatUtils
 import kotlinx.coroutines.runBlocking
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
@@ -96,6 +96,42 @@ class OpenAIProviderContentFieldTest {
         assertEquals("first and last" to "quote </think> private <think>", ChatUtils.extractThinkingContent(result))
     }
 
+    @Test
+    fun `non-streaming DeepSeek responses emit the answer once and keep commentary in metadata`() = runBlocking {
+        val payload = """
+            {"output":[
+              {"type":"reasoning","id":"rs_1","content":[
+                {"type":"reasoning_text","text":"literal </think> private <think>"}]},
+              {"type":"message","phase":"commentary","content":[
+                {"type":"output_text","text":"private\n<tool_A name=\"quoted\"></tool_A>"}]},
+              {"type":"message","phase":"final_answer","content":[
+                {"type":"output_text","text":"first"},{"type":"output_text","text":" and last"}]}
+            ]}
+        """.trimIndent()
+        val provider = DeepseekProvider.create(
+            config = ModelConfigData(
+                id = "test", name = "test", modelName = "deepseek-flash",
+                apiEndpoint = "https://example.test/v1/responses",
+            ),
+            client = responseClient(payload),
+            customHeaders = emptyMap(),
+            apiKeyProvider = SingleApiKeyProvider("test-key"),
+            supportsVision = false,
+            supportsAudio = false,
+            supportsVideo = false,
+            enableToolCall = false,
+        )
+        val result = receive(provider, stream = false)
+
+        assertEquals(1, ChatMarkupRegex.extractOpenAiResponsesReasoningPayloads(result).size)
+        assertEquals(1, ChatMarkupRegex.extractOpenAiResponsesOutputItemPayloads(result).size)
+        assertEquals(0, ToolExecutionManager.extractToolInvocations(result).size)
+        assertEquals(
+            "first and last" to "literal </think> private <think>",
+            ChatUtils.extractThinkingContent(ChatUtils.stripOpenAiResponsesProtocolMeta(result)),
+        )
+    }
+
     private fun responseClient(payload: String): OkHttpClient =
         OkHttpClient.Builder().addInterceptor { chain ->
             Response.Builder()
@@ -103,11 +139,11 @@ class OpenAIProviderContentFieldTest {
                 .protocol(Protocol.HTTP_1_1)
                 .code(200)
                 .message("OK")
-                .body(payload.toResponseBody("text/event-stream".toMediaType()))
+                .body(payload.toResponseBody())
                 .build()
         }.build()
 
-    private suspend fun receive(provider: OpenAIProvider, stream: Boolean): String {
+    private suspend fun receive(provider: AIService, stream: Boolean): String {
         val context = mock<Context>()
         whenever(context.applicationContext).thenReturn(context)
         whenever(context.getString(any<Int>())).thenReturn("status")

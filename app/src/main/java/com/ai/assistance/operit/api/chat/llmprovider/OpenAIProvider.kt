@@ -470,6 +470,9 @@ open class OpenAIProvider(
                     val part = contentArr.optJSONObject(j) ?: continue
                     val partType = part.optString("type", "")
                     if (partType == "output_text" || partType == "text") {
+                        // Responses adapters distinguish visible text from commentary. Emitting
+                        // both here would expose reasoning before the adapter can isolate it.
+                        if (useResponsesApi) continue
                         val text = part.optString("text", "")
                         if (text.isNotEmpty()) {
                             emitter.emitContent(text)
@@ -3346,8 +3349,6 @@ open class OpenAIProvider(
                             val responseText = responseBody.string()
                             AppLogger.d("AIService", "[req=$requestTraceId] 收到完整响应，长度: ${responseText.length}")
 
-                            var hasEmittedRegularContent = false
-
                             try {
                                 val jsonResponse = JSONObject(responseText)
                                 throwIfOpenAiErrorPayload(context, jsonResponse)
@@ -3375,13 +3376,8 @@ open class OpenAIProvider(
                                         emitter
                                     )
 
-                                    if (!handledImages) {
-                                        parsed.textChunks.forEach { textChunk ->
-                                            if (textChunk.isNotEmpty()) {
-                                                hasEmittedRegularContent = true
-                                                emitter.emitContent(textChunk)
-                                            }
-                                        }
+                                    parsed.textChunks.forEach { textChunk ->
+                                        emitter.emitContent(textChunk)
                                     }
 
                                     if (parsed.toolCalls.length() > 0 && enableToolCall) {
@@ -3420,15 +3416,10 @@ open class OpenAIProvider(
                                             val regularContent = messageObj.optString("content", "")
 
                                             // 处理思考内容（如果有）
-                                            if (reasoningContent.isNotNullOrEmpty() && !hasEmittedRegularContent) {
-                                                emitter.emitThinkContent(reasoningContent)
-                                            }
+                                            emitter.emitThinkContent(reasoningContent)
 
                                             // 处理常规内容
-                                            if (regularContent.isNotNullOrEmpty()) {
-                                                hasEmittedRegularContent = true
-                                                emitter.emitContent(regularContent)
-                                            }
+                                            emitter.emitContent(regularContent)
                                         }
                                     }
                                 }
