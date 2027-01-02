@@ -73,7 +73,12 @@ class TokenTrackingAIService(
         recordTokenUsage: Boolean,
         onUsageFinalized: (suspend (attempt: Int?) -> Unit)?,
     ): Stream<String> {
-        val request = RequestTracker(configId = configId, providerModel = providerModel)
+        val request = RequestTracker(
+            configId = configId,
+            providerModel = providerModel,
+            recordTokenUsage = recordTokenUsage,
+            stream = stream,
+        )
         val requestEpoch = synchronized(cancellationLock) { cancellationEpoch }
         val onStarted: () -> Unit = {
             synchronized(cancellationLock) {
@@ -238,6 +243,8 @@ class TokenTrackingAIService(
     private class RequestTracker(
         private val configId: String,
         private val providerModel: String,
+        private val recordTokenUsage: Boolean,
+        private val stream: Boolean,
     ) {
         private val startedAtMs = System.currentTimeMillis()
         private val lock = Any()
@@ -268,13 +275,20 @@ class TokenTrackingAIService(
         }
 
         fun finish(): TokenUsageRecordEntity? {
+            if (!recordTokenUsage || cancelled.get()) return null
+            val (attempt, snapshot) = synchronized(lock) {
+                successfulAttempt to successfulAttempt?.let(attempts::get)
+            }
             if (cancelled.get()) return null
-            val snapshot =
-                synchronized(lock) {
-                    successfulAttempt?.let(attempts::get)
-                } ?: return null
-            if (cancelled.get()) return null
-            if (!snapshot.hasKnownFields()) return null
+            if (snapshot == null) {
+                val reason = if (attempt == null) "no confirmed attempt" else "no usage for attempt $attempt"
+                AppLogger.d(TAG, "Token stats skipped: $reason, provider=${providerModel.substringBefore(':')}, stream=$stream")
+                return null
+            }
+            if (!snapshot.hasKnownFields()) {
+                AppLogger.w(TAG, "Token stats skipped: no known usage fields, source=${snapshot.source}")
+                return null
+            }
 
             val separator = providerModel.indexOf(':')
             require(separator > 0 && separator < providerModel.lastIndex) {
@@ -295,6 +309,7 @@ class TokenTrackingAIService(
                 snapshot.totalInputTokens == null &&
                 persistedOutputTokens == null
             ) {
+                AppLogger.w(TAG, "Token stats skipped: no recordable input or output, source=${snapshot.source}")
                 return null
             }
             return TokenUsageRecordEntity(
