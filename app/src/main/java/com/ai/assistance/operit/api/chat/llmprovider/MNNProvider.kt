@@ -101,6 +101,18 @@ class MNNProvider(
         AppLogger.d(TAG, "已取消MNN推理（已通知底层中断）")
     }
 
+    // precision 控制计算精度，权重和输出层的量化位数由 MNN 导出器单独记录。
+    private fun hasInt4OrInt8Weights(modelDir: String): Boolean {
+        val exportArgs = File(modelDir, "export_args.json")
+        if (!exportArgs.isFile) return false
+
+        val args = JSONObject(exportArgs.readText())
+        return listOf("quant_bit", "lm_quant_bit").any { key ->
+            val bits = args.optInt(key)
+            bits == 4 || bits == 8
+        }
+    }
+
     /**
      * 初始化 MNN LLM 模型
      */
@@ -144,14 +156,13 @@ class MNNProvider(
                 
                 AppLogger.d(TAG, "创建MNN LLM会话，后端: $backendType, 线程数: $threadCount")
                 
-                // Vulkan/OpenCL 后端需要 normal 内存模式以避免 Clone error
-                // CPU 后端可以使用 low 内存模式
-                val memoryMode = if (backendType in listOf("vulkan", "opencl", "opengl")) {
-                    "normal"
-                } else {
-                    "low"
+                // 量化模型使用低内存模式，其他 GPU 模型保留 normal 以避免 Clone error。
+                val memoryMode = when (backendType) {
+                    "opencl", "vulkan" -> if (hasInt4OrInt8Weights(modelDir)) "low" else "normal"
+                    "opengl" -> "normal"
+                    else -> "low"
                 }
-                
+
                 AppLogger.d(TAG, "内存模式: $memoryMode (后端: $backendType)")
                 
                 // 创建缓存目录（用于存放 mnn_cachefile.bin 等临时文件）
@@ -169,7 +180,7 @@ class MNNProvider(
                     backendType = backendType,
                     threadNum = threadCount,
                     precision = "low",      // 使用低精度以提升性能
-                    memory = memoryMode,    // 根据后端选择内存模式
+                    memory = memoryMode,
                     tmpPath = cacheDir.absolutePath  // 指定缓存目录
                 )
                 
