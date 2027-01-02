@@ -278,6 +278,26 @@ object AIServiceFactory {
             configId = config.id,
         )
     }
+
+    internal fun createTranscriptionClient(
+        config: ModelConfigData,
+        modelConfigManager: ModelConfigManager,
+    ) = AudioTranscriptionClient(
+        config = config,
+        apiKeyProvider = createApiKeyProvider(config, modelConfigManager),
+        customHeaders = parseCustomHeaders(config.customHeaders),
+    )
+
+    private fun createApiKeyProvider(
+        config: ModelConfigData,
+        modelConfigManager: ModelConfigManager,
+    ): ApiKeyProvider =
+        if (config.useMultipleApiKeys) {
+            MultiApiKeyProvider(config.id, modelConfigManager)
+        } else {
+            SingleApiKeyProvider(config.apiKey)
+        }
+
     private fun buildService(
         config: ModelConfigData,
         modelConfigManager: ModelConfigManager,
@@ -299,12 +319,7 @@ object AIServiceFactory {
                     "AI provider type not found or not enabled: $providerTypeId"
                 )
 
-        // 根据配置决定使用单个API Key还是多API Key轮询
-        val apiKeyProvider = if (config.useMultipleApiKeys) {
-            MultiApiKeyProvider(config.id, modelConfigManager)
-        } else {
-            SingleApiKeyProvider(config.apiKey)
-        }
+        val apiKeyProvider = createApiKeyProvider(config, modelConfigManager)
 
         // 图片处理支持标志
         val supportsVision = config.enableDirectImageProcessing

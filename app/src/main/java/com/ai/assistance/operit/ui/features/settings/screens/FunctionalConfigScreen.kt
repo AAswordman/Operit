@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.sp
 import android.widget.Toast
 import com.ai.assistance.operit.util.AssetCopyUtils
 import com.ai.assistance.operit.api.chat.llmprovider.AIServiceFactory
+import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionProtocol
 import com.ai.assistance.operit.api.chat.llmprovider.MediaCapabilityProbe
 import com.ai.assistance.operit.api.chat.llmprovider.MediaLinkBuilder
 import com.ai.assistance.operit.api.chat.llmprovider.ModelConnectionTestOutcome
@@ -45,6 +46,7 @@ import com.ai.assistance.operit.core.config.FunctionalPrompts
 import com.ai.assistance.operit.util.ImagePoolManager
 import com.ai.assistance.operit.util.MediaPoolManager
 import com.ai.assistance.operit.util.LocaleUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
@@ -298,7 +300,9 @@ fun FunctionConfigCard(
 
         val isSupported = when (functionType) {
             FunctionType.IMAGE_RECOGNITION -> fullConfig.enableDirectImageProcessing
-            FunctionType.AUDIO_RECOGNITION -> fullConfig.enableDirectAudioProcessing
+            FunctionType.AUDIO_RECOGNITION ->
+                fullConfig.enableDirectAudioProcessing ||
+                    AudioTranscriptionProtocol.isTranscriptionEndpoint(fullConfig.apiEndpoint)
             FunctionType.VIDEO_RECOGNITION -> fullConfig.enableDirectVideoProcessing
             else -> true
         }
@@ -484,6 +488,22 @@ fun FunctionConfigCard(
                                             val actualIndex = getValidModelIndex(fullConfig.modelName, currentModelIndex)
                                             val selectedModelName = getModelByIndex(fullConfig.modelName, actualIndex)
                                             val configWithSelectedModel = fullConfig.copy(modelName = selectedModelName)
+
+                                            if (AudioTranscriptionProtocol.isTranscriptionEndpoint(fullConfig.apiEndpoint)) {
+                                                require(functionType == FunctionType.AUDIO_RECOGNITION) {
+                                                    context.getString(R.string.api_endpoint_is_transcription_warning)
+                                                }
+                                                val client = AIServiceFactory.createTranscriptionClient(
+                                                    configWithSelectedModel, modelConfigManager
+                                                )
+                                                testResult = FunctionTestDisplay.fromResponse(
+                                                    context = context,
+                                                    functionType = functionType,
+                                                    response = client.probe(context),
+                                                    isTranscription = true
+                                                )
+                                                return@launch
+                                            }
 
                                             val service =
                                                     AIServiceFactory.createService(
@@ -735,6 +755,8 @@ fun FunctionConfigCard(
                                                     functionType = functionType,
                                                     response = result
                                                 )
+                                        } catch (e: CancellationException) {
+                                            throw e
                                         } catch (e: Exception) {
                                             testResult =
                                                 FunctionTestDisplay(
@@ -747,8 +769,8 @@ fun FunctionConfigCard(
                                                 )
                                         } finally {
                                             cleanupTasks.forEach { task -> runCatching { task() } }
+                                            isTestingConnection = false
                                         }
-                                        isTestingConnection = false
                                     }
                                 },
                                 modifier = Modifier.height(32.dp),
@@ -1013,19 +1035,24 @@ private data class FunctionTestDisplay(
         fun fromResponse(
             context: android.content.Context,
             functionType: FunctionType,
-            response: String
+            response: String,
+            isTranscription: Boolean = false
         ): FunctionTestDisplay {
             val understoodRes =
                 when (functionType) {
                     FunctionType.IMAGE_RECOGNITION -> R.string.test_media_image_understood
-                    FunctionType.AUDIO_RECOGNITION -> R.string.test_media_audio_understood
+                    FunctionType.AUDIO_RECOGNITION ->
+                        if (isTranscription) R.string.test_transcription_succeeded
+                        else R.string.test_media_audio_understood
                     FunctionType.VIDEO_RECOGNITION -> R.string.test_media_video_understood
                     else -> null
                 }
             val unverifiedRes =
                 when (functionType) {
                     FunctionType.IMAGE_RECOGNITION -> R.string.test_media_image_unverified
-                    FunctionType.AUDIO_RECOGNITION -> R.string.test_media_audio_unverified
+                    FunctionType.AUDIO_RECOGNITION ->
+                        if (isTranscription) R.string.test_transcription_unverified
+                        else R.string.test_media_audio_unverified
                     FunctionType.VIDEO_RECOGNITION -> R.string.test_media_video_unverified
                     else -> null
                 }

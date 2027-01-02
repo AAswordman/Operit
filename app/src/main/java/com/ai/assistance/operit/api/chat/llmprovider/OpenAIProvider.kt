@@ -3241,6 +3241,9 @@ open class OpenAIProvider(
         recordTokenUsage: Boolean,
         onUsageFinalized: (suspend (attempt: Int?) -> Unit)?,
     ): Stream<String> {
+        require(!AudioTranscriptionProtocol.isTranscriptionEndpoint(apiEndpoint)) {
+            context.getString(R.string.api_endpoint_is_transcription_warning)
+        }
         val eventChannel = MutableSharedStream<TextStreamEvent>(replay = Int.MAX_VALUE)
         val responseStream = stream {
             isManuallyCancelled = false

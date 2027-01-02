@@ -2436,6 +2436,7 @@
     <string name="speech_services_openai_stt_api_key_placeholder">Contoh: sk-xxxxxx</string>
     <string name="speech_services_openai_stt_model">model</string>
     <string name="speech_services_openai_stt_model_placeholder">Contoh: whisper-1 atau gpt-4o-mini-transcribe</string>
+    <string name="speech_services_openai_stt_siliconflow_models_hint">Model SiliconFlow: FunAudioLLM/SenseVoiceSmall, TeleAI/TeleSpeechASR</string>
     <string name="speech_services_deepgram_stt_config">Konfigurasi Deepgram STT</string>
     <string name="speech_services_deepgram_stt_url">URL</string>
     <string name="speech_services_deepgram_stt_url_placeholder">Contoh: https://api.deepgram.com/v1/listen</string>
@@ -2721,6 +2722,8 @@
     <string name="test_media_image_unverified">Permintaan imej berjaya disambungkan, tetapi pemahaman tidak dapat disahkan</string>
     <string name="test_media_audio_unverified">Permintaan audio berjaya disambungkan, tetapi pemahaman tidak dapat disahkan</string>
     <string name="test_media_video_unverified">Permintaan video berjaya disambungkan, tetapi pemahaman tidak dapat disahkan</string>
+    <string name="test_transcription_succeeded">Endpoint transkripsi pertuturan memberi respons dengan jayanya</string>
+    <string name="test_transcription_unverified">Permintaan transkripsi berjaya disambungkan, tetapi teks transkripsi tidak dapat disahkan</string>
     <string name="test_media_unverified">Disambungkan, tetapi tidak disahkan</string>
     <string name="test_result_expand">Kembangkan</string>
     <string name="test_result_collapse">Runtuhkan</string>
@@ -3474,6 +3477,8 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="enable_direct_image_processing_desc">Setelah diaktifkan, imej akan dihantar terus kepada AI untuk diproses, bukan membiarkan AI membacanya melalui alat OCR</string>
     <string name="enable_direct_audio_processing">Model menyokong pemprosesan audio langsung</string>
     <string name="enable_direct_audio_processing_desc">Setelah diaktifkan, audio akan dihantar terus kepada AI untuk diproses, bukan melalui alat yang mengembalikan transkripsi/deskripsi teks</string>
+    <string name="api_endpoint_is_transcription_warning">Pilih model transkripsi ini dalam Konfigurasi Fungsi → Pengenalan audio. Untuk sembang, gunakan /v1/chat/completions.</string>
+    <string name="siliconflow_asr_not_chat_model_warning">Tetapan ini hanya untuk model sembang yang menerima audio. SiliconFlow ASR menggunakan /v1/audio/transcriptions. Untuk input mikrofon, tetapkan OpenAI STT dalam perkhidmatan suara.</string>
     <string name="enable_direct_video_processing">Model menyokong pemprosesan video langsung</string>
     <string name="enable_direct_video_processing_desc">Setelah diaktifkan, video akan dihantar terus kepada AI untuk diproses, bukan melalui alat yang mengekstrak bingkai/menganalisis</string>
     <string name="enable_google_search">Aktifkan Google Search</string>

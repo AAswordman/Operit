@@ -90,6 +90,7 @@ import com.ai.assistance.operit.api.voice.SimpleVoiceProvider
 import com.ai.assistance.operit.api.voice.VoiceListFetcher
 import com.ai.assistance.operit.api.voice.VoiceService
 import com.ai.assistance.operit.api.chat.llmprovider.ModelListFetcher
+import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionProtocol
 import androidx.compose.runtime.LaunchedEffect
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -2211,6 +2212,13 @@ fun SpeechServicesSettingsScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     singleLine = true
                                 )
+                                if (AudioTranscriptionProtocol.isSiliconFlowEndpoint(sttEndpointUrlInput)) {
+                                    Text(
+                                        text = stringResource(R.string.speech_services_openai_stt_siliconflow_models_hint),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
 

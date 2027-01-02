@@ -127,6 +127,49 @@ object ModelConfigConnectionTester {
         val configForTest = config.copy(modelName = testedModelName)
         val items = mutableListOf<ModelConnectionTestItem>()
 
+        fun report() = ModelConnectionTestReport(
+            configId = configForTest.id,
+            configName = configForTest.name,
+            providerType = configForTest.apiProviderTypeId,
+            requestedModelIndex = requestedModelIndex,
+            actualModelIndex = actualModelIndex,
+            testedModelName = testedModelName,
+            items = items
+        )
+
+        suspend fun runCase(
+            type: ModelConnectionTestType,
+            block: suspend () -> ModelConnectionTestOutcome
+        ) {
+            val item =
+                try {
+                    ModelConnectionTestItem(type = type, outcome = block())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // 每个测试项失败都要记录堆栈，否则排查时看不到真实原因（#915）。
+                    AppLogger.e("ModelConfigConnectionTester", "连接测试项失败: ${type.name}", e)
+                    ModelConnectionTestItem(
+                        type = type,
+                        outcome = ModelConnectionTestOutcome.FAILED,
+                        error = describeError(e)
+                    )
+                }
+            items.add(item)
+        }
+
+        if (AudioTranscriptionProtocol.isTranscriptionEndpoint(configForTest.apiEndpoint)) {
+            runCase(ModelConnectionTestType.AUDIO) {
+                val client = AIServiceFactory.createTranscriptionClient(configForTest, modelConfigManager)
+                if (MediaCapabilityProbe.matchesAudio(client.probe(context))) {
+                    ModelConnectionTestOutcome.PASSED
+                } else {
+                    ModelConnectionTestOutcome.UNVERIFIED
+                }
+            }
+            return report()
+        }
+
         val service =
             AIServiceFactory.createService(
                 config = configForTest,
@@ -157,27 +200,6 @@ object ModelConfigConnectionTester {
                     recordTokenUsage = false,
                 ).collect { chunk -> buffer.append(chunk) }
                 return buffer.toString()
-            }
-
-            suspend fun runCase(
-                type: ModelConnectionTestType,
-                block: suspend () -> ModelConnectionTestOutcome
-            ) {
-                val item =
-                    try {
-                        ModelConnectionTestItem(type = type, outcome = block())
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        // 每个测试项失败都要记录堆栈，否则排查时看不到真实原因（#915）。
-                        AppLogger.e("ModelConfigConnectionTester", "连接测试项失败: ${type.name}", e)
-                        ModelConnectionTestItem(
-                            type = type,
-                            outcome = ModelConnectionTestOutcome.FAILED,
-                            error = describeError(e)
-                        )
-                    }
-                items.add(item)
             }
 
             runCase(ModelConnectionTestType.CHAT) {
@@ -323,14 +345,6 @@ object ModelConfigConnectionTester {
             service.release()
         }
 
-        return ModelConnectionTestReport(
-            configId = configForTest.id,
-            configName = configForTest.name,
-            providerType = configForTest.apiProviderTypeId,
-            requestedModelIndex = requestedModelIndex,
-            actualModelIndex = actualModelIndex,
-            testedModelName = testedModelName,
-            items = items
-        )
+        return report()
     }
 }

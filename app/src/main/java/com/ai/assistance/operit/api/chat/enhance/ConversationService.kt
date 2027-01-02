@@ -1295,6 +1295,10 @@ ${FunctionalPrompts.translationUserPrompt(targetLanguage, text)}
     ): String {
         val lease = multiServiceManager.acquireServiceForFunction(FunctionType.AUDIO_RECOGNITION)
         return try {
+            multiServiceManager.audioTranscriptionClient(lease)?.let { client ->
+                return client.transcribe(java.io.File(audioPath))
+            }
+
             val service = lease.service
             val modelParameters = lease.modelParameters
 
@@ -1325,6 +1329,8 @@ ${FunctionalPrompts.translationUserPrompt(targetLanguage, text)}
 
             com.ai.assistance.operit.util.MediaPoolManager.removeMedia(mediaId)
             ChatUtils.removeThinkingContent(result.toString()).trim()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLogger.e(TAG, "音频识别失败", e)
             "Audio recognition failed: ${e.message}"

@@ -292,6 +292,11 @@
     <string name="test_media_image_unverified">画像リクエストは成功しましたが、理解を確認できませんでした</string>
     <string name="test_media_audio_unverified">音声リクエストは成功しましたが、理解を確認できませんでした</string>
     <string name="test_media_video_unverified">動画リクエストは成功しましたが、理解を確認できませんでした</string>
+    <string name="speech_services_openai_stt_siliconflow_models_hint">SiliconFlow のモデル例は FunAudioLLM/SenseVoiceSmall、TeleAI/TeleSpeechASR です。</string>
+    <string name="test_transcription_succeeded">音声の文字起こしに成功しました</string>
+    <string name="test_transcription_unverified">リクエストには成功しましたが、文字起こしの内容を確認できませんでした</string>
+    <string name="api_endpoint_is_transcription_warning">この文字起こしモデルは「機能設定 → 音声認識」で選択してください。チャットには /v1/chat/completions を使用してください。</string>
+    <string name="siliconflow_asr_not_chat_model_warning">この設定は音声入力対応のチャットモデル専用です。SiliconFlow ASR には /v1/audio/transcriptions を使用します。マイク入力には音声サービスで OpenAI STT を設定してください。</string>
     <string name="test_media_unverified">接続できましたが、確認できませんでした</string>
     <string name="test_result_expand">展開</string>
     <string name="test_result_collapse">折りたたむ</string>

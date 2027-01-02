@@ -189,6 +189,11 @@ class ApiKeyPoolAvailabilityTester(
                 apiKeyPool = emptyList()
             )
 
+            if (AudioTranscriptionProtocol.isTranscriptionEndpoint(configForTest.apiEndpoint)) {
+                val client = AIServiceFactory.createTranscriptionClient(configForTest, configManager)
+                return@runCatching client.probe(context)
+            }
+
             val service = AIServiceFactory.createService(
                 config = configForTest,
                 modelConfigManager = configManager,
@@ -201,6 +206,6 @@ class ApiKeyPoolAvailabilityTester(
             } finally {
                 service.release()
             }
-        }.isSuccess
+        }.onFailure { if (it is CancellationException) throw it }.isSuccess
     }
 }

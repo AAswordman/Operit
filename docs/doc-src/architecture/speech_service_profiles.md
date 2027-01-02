@@ -24,3 +24,9 @@ TTS 和 STT 档案保存在独立的 `speech_service_profiles` DataStore。每�
 ## 设置页交互
 
 设置页将档案管理与参数表单分离：顶部管理卡片分别列出当前 TTS/STT 档案，使用整行 Surface 选择档案，提供新建和重命名入口，并在档案菜单中删除非当前档案。参数表单使用 `LazyColumn` 承载，保存异常通过 Snackbar 呈现，保持 Provider 专属字段的原有编辑逻辑。
+
+## 硅基流动语音转写
+
+麦克风输入使用当前的 OpenAI STT 档案。填写完整地址 `https://api.siliconflow.cn/v1/audio/transcriptions` 和模型名，例如 `FunAudioLLM/SenseVoiceSmall`。硅基流动官方转写接口使用 multipart 的 `file` 和 `model` 字段。其他 OpenAI STT 地址沿用原有的可选 `language` 和 `response_format=json`。
+
+音频文件转写使用独立的 AI 模型配置。填写同一转写地址和模型名，在“功能配置 → 音频识别”中选择该模型即可，无需开启“模型支持音频解析”。连接测试会上传应用内置的音频样本。专用转写接口只返回录音文字，聊天模型请单独配置 `/v1/chat/completions`。

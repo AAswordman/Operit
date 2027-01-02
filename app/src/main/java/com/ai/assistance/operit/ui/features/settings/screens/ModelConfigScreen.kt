@@ -46,6 +46,7 @@ import com.ai.assistance.operit.api.chat.llmprovider.ApiKeyPoolAvailabilityTeste
 import com.ai.assistance.operit.api.chat.llmprovider.ChatConfigReadiness
 import com.ai.assistance.operit.api.chat.llmprovider.ChatConfigReadinessIssue
 import com.ai.assistance.operit.api.chat.llmprovider.ModelConfigConnectionTester
+import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionProtocol
 import com.ai.assistance.operit.api.chat.llmprovider.ModelConnectionTestOutcome
 import com.ai.assistance.operit.api.chat.llmprovider.ModelConnectionTestType
 import com.ai.assistance.operit.ui.features.settings.components.ExpandableStatusText
@@ -592,7 +593,9 @@ fun ModelConfigScreen(
                                                                 labelResId = item.type.toLabelResId(),
                                                                 type = item.type,
                                                                 outcome = item.outcome,
-                                                                error = item.error
+                                                                error = item.error,
+                                                                isTranscription = AudioTranscriptionProtocol
+                                                                    .isTranscriptionEndpoint(config.apiEndpoint)
                                                             )
                                                         )
                                                     }
@@ -2494,7 +2497,8 @@ private data class ConnectionTestItem(
     val labelResId: Int,
     val type: ModelConnectionTestType,
     val outcome: ModelConnectionTestOutcome,
-    val error: String? = null
+    val error: String? = null,
+    val isTranscription: Boolean = false
 ) {
     fun statusText(context: android.content.Context): String {
         return when (outcome) {
@@ -2504,7 +2508,8 @@ private data class ConnectionTestItem(
                         ModelConnectionTestType.IMAGE ->
                             R.string.test_media_image_understood
                         ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_understood
+                            if (isTranscription) R.string.test_transcription_succeeded
+                            else R.string.test_media_audio_understood
                         ModelConnectionTestType.VIDEO ->
                             R.string.test_media_video_understood
                         else -> R.string.test_connection_success
@@ -2516,7 +2521,8 @@ private data class ConnectionTestItem(
                         ModelConnectionTestType.IMAGE ->
                             R.string.test_media_image_unverified
                         ModelConnectionTestType.AUDIO ->
-                            R.string.test_media_audio_unverified
+                            if (isTranscription) R.string.test_transcription_unverified
+                            else R.string.test_media_audio_unverified
                         ModelConnectionTestType.VIDEO ->
                             R.string.test_media_video_unverified
                         else -> R.string.test_media_unverified

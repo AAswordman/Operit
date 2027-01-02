@@ -4,6 +4,8 @@ import android.content.Context
 import com.ai.assistance.operit.util.AppLogger
 import com.ai.assistance.operit.api.chat.llmprovider.AIService
 import com.ai.assistance.operit.api.chat.llmprovider.AIServiceFactory
+import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionClient
+import com.ai.assistance.operit.api.chat.llmprovider.AudioTranscriptionProtocol
 import com.ai.assistance.operit.api.chat.llmprovider.RateLimitedAIService
 import com.ai.assistance.operit.api.chat.llmprovider.RateLimiterRegistry
 import com.ai.assistance.operit.api.chat.llmprovider.RequestConcurrencyRegistry
@@ -37,6 +39,7 @@ class MultiServiceManager(
         private val closeAction: suspend () -> Unit,
         val service: AIService,
         val modelConfig: ModelConfigData,
+        internal val modelIndex: Int,
         val modelParameters: List<ModelParameter<*>>
     ) {
         private val closed = AtomicBoolean(false)
@@ -138,6 +141,7 @@ class MultiServiceManager(
                 closeAction = { releaseLease(managedService) },
                 service = managedService.service,
                 modelConfig = managedService.modelConfig,
+                modelIndex = managedService.modelIndex,
                 modelParameters = modelParameters
             )
         } catch (error: Throwable) {
@@ -466,7 +470,18 @@ class MultiServiceManager(
         ensureInitialized()
         val configMapping = functionalConfigManager.getConfigMappingForFunction(FunctionType.AUDIO_RECOGNITION)
         val config = modelConfigManager.getModelConfigFlow(configMapping.configId).first()
-        return config.enableDirectAudioProcessing
+        return config.enableDirectAudioProcessing ||
+            AudioTranscriptionProtocol.isTranscriptionEndpoint(config.apiEndpoint)
+    }
+
+    internal fun audioTranscriptionClient(lease: ServiceLease): AudioTranscriptionClient? {
+        // Use the same mapping snapshot as the leased service, even if settings change mid-request.
+        val config = lease.modelConfig
+        if (!AudioTranscriptionProtocol.isTranscriptionEndpoint(config.apiEndpoint)) return null
+        val selectedModel = getModelByIndex(config.modelName, lease.modelIndex)
+        return AIServiceFactory.createTranscriptionClient(
+            config.copy(modelName = selectedModel), modelConfigManager
+        )
     }
 
     suspend fun hasVideoRecognitionConfigured(): Boolean {
