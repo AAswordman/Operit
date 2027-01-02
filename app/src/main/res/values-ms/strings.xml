@@ -7400,6 +7400,7 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="memory_space_select">Pilih Ruang Memori</string>
     <string name="settings_privacy_data_cleanup">Privasi &amp; Pembersihan Data</string>
     <string name="settings_clear_cookies">Kosongkan Kuki</string>
+    <string name="settings_env_vars_subtitle">Tetapkan kunci API pakej alat di sini. Jangan hantar dalam sembang.</string>
     <string name="settings_clear_cookies_subtitle">Kosongkan kuki yang disimpan oleh alat carian, pakej Pelayar dan pelayar terbina dalam</string>
     <string name="clear_cookies_dialog_title">Kosongkan Kuki?</string>
     <string name="clear_cookies_dialog_message">Kuki yang disimpan oleh alat carian, pakej Pelayar dan pelayar terbina dalam akan dikosongkan. Halaman web yang telah dibuka mungkin perlu log masuk semula.</string>

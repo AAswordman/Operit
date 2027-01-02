@@ -3509,6 +3509,7 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="settings_tool_permissions_subtitle">Permisiuni pentru instrumente și setări de securitate</string>
     <string name="settings_privacy_data_cleanup">Confidențialitate și curățarea datelor</string>
     <string name="settings_clear_cookies">Ștergere Cookie</string>
+    <string name="settings_env_vars_subtitle">Setează aici cheile API ale pachetelor de instrumente. Nu le trimite în chat.</string>
     <string name="settings_clear_cookies_subtitle">Ștergerea instrumentelor de căutare,Browser Salvate în geantă și în browserul încorporat Cookie</string>
     <string name="clear_cookies_dialog_title">Ștergere Cookie?</string>
     <string name="clear_cookies_dialog_message">Se vor șterge instrumentele de căutare,Browser Salvate în geantă și în browserul încorporat Cookie, este posibil să fie necesar să vă autentificați din nou pe paginile web deja deschise.</string>

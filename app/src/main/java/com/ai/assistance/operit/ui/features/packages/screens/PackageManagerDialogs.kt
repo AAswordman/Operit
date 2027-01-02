@@ -31,6 +31,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,8 +42,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.R
+import com.ai.assistance.operit.core.tools.AIToolHandler
 import com.ai.assistance.operit.core.tools.EnvVar
 import com.ai.assistance.operit.core.tools.packTool.PackageManager
+import com.ai.assistance.operit.data.preferences.EnvPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 internal enum class PackageEnvVarFieldState {
     REQUIRED_EMPTY,
@@ -121,35 +126,37 @@ fun PackageLoadErrorsDialog(
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun PackageEnvironmentVariablesDialog(
-    requiredEnvByPackage: Map<String, List<EnvVar>>,
-    currentValues: Map<String, String>,
-    onDismiss: () -> Unit,
-    onConfirm: (Map<String, String>) -> Unit
-) {
+fun PackageEnvironmentVariablesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
-
-    val requiredEnvKeys = remember(requiredEnvByPackage) {
-        requiredEnvByPackage.values
-            .flatten()
-            .map { it.name }
-            .toSet()
-            .toList()
-            .sorted()
-    }
-
-    var editableValues by
-        remember(requiredEnvKeys, currentValues) {
-            mutableStateOf(
-                requiredEnvKeys.associateWith { key: String -> currentValues[key] ?: "" }
-            )
+    val envPreferences = remember(context) { EnvPreferences.getInstance(context) }
+    val declarations by produceState<Result<Map<String, List<EnvVar>>>?>(null, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val manager = PackageManager.getInstance(context, AIToolHandler.getInstance(context))
+                val packages = manager.getAvailablePackages()
+                manager.getEnabledPackageNames()
+                    .mapNotNull { packages[it] }
+                    .filter { it.env.isNotEmpty() }
+                    .sortedBy { it.name }
+                    .associate { it.name to it.env }
+            }
         }
+    }
+    val requiredEnvByPackage = declarations?.getOrNull().orEmpty()
+    var editableValues by remember(requiredEnvByPackage) {
+        val keys = requiredEnvByPackage.values.flatten().map { it.name }.toSet()
+        mutableStateOf(keys.associateWith { envPreferences.getEnv(it).orEmpty() })
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(text = stringResource(R.string.pkg_config_env_vars)) },
         text = {
-            if (requiredEnvKeys.isEmpty()) {
+            if (declarations == null) {
+                Text(stringResource(R.string.loading))
+            } else if (declarations?.isFailure == true) {
+                Text(stringResource(R.string.plugin_loading_failed))
+            } else if (requiredEnvByPackage.isEmpty()) {
                 Text(
                     text = stringResource(R.string.pkg_no_env_vars),
                     style = MaterialTheme.typography.bodyMedium
@@ -325,7 +332,17 @@ fun PackageEnvironmentVariablesDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(editableValues) }) {
+            TextButton(
+                enabled = requiredEnvByPackage.isNotEmpty(),
+                onClick = {
+                    val merged = envPreferences.getAllEnv().toMutableMap()
+                    editableValues.forEach { (key, value) ->
+                        if (value.isBlank()) merged.remove(key) else merged[key] = value
+                    }
+                    envPreferences.setAllEnv(merged)
+                    onDismiss()
+                }
+            ) {
                 Text(text = stringResource(R.string.pkg_save))
             }
         },

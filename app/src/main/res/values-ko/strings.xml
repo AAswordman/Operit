@@ -7250,6 +7250,7 @@
     <string name="memory_space_select">메모리 공간 선택</string>
     <string name="settings_privacy_data_cleanup">개인정보 및 데이터 정리</string>
     <string name="settings_clear_cookies">쿠키 삭제</string>
+    <string name="settings_env_vars_subtitle">도구 패키지 API 키는 여기에서 설정하고 채팅으로 보내지 마세요.</string>
     <string name="settings_clear_cookies_subtitle">검색 도구, Browser 패키지 및 내장 브라우저에 저장된 쿠키 삭제</string>
     <string name="clear_cookies_dialog_title">쿠키를 삭제하시겠습니까?</string>
     <string name="clear_cookies_dialog_message">검색 도구, Browser 패키지 및 내장 브라우저에 저장된 쿠키가 삭제되며, 열려 있는 웹페이지는 다시 로그인해야 할 수 있습니다.</string>

@@ -7241,6 +7241,7 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="memory_space_select">Selecionar espaço de memória</string>
     <string name="settings_privacy_data_cleanup">Privacidade e limpeza de dados</string>
     <string name="settings_clear_cookies">Limpar cookies</string>
+    <string name="settings_env_vars_subtitle">Configure aqui as chaves de API dos pacotes. Não as envie no chat.</string>
     <string name="settings_clear_cookies_subtitle">Limpar cookies salvos pela ferramenta de busca, pacotes Browser e navegador integrado</string>
     <string name="clear_cookies_dialog_title">Limpar cookies?</string>
     <string name="clear_cookies_dialog_message">Os cookies salvos pela ferramenta de busca, pacotes Browser e navegador integrado serão limpos. Páginas abertas podem exigir novo login.</string>

@@ -7471,6 +7471,7 @@ Ahora puede usar el modo AutoGLM en la interfaz de conversación.</string>
     <string name="memory_space_select">Seleccionar espacio de memoria</string>
     <string name="settings_privacy_data_cleanup">Privacidad y limpieza de datos</string>
     <string name="settings_clear_cookies">Borrar cookies</string>
+    <string name="settings_env_vars_subtitle">Configura aquí las claves de API de los paquetes. No las envíes al chat.</string>
     <string name="settings_clear_cookies_subtitle">Borrar cookies guardadas por la herramienta de búsqueda, el paquete Browser y el navegador integrado</string>
     <string name="clear_cookies_dialog_title">¿Borrar cookies?</string>
     <string name="clear_cookies_dialog_message">Se borrarán las cookies guardadas por la herramienta de búsqueda, el paquete Browser y el navegador integrado. Es posible que las páginas web abiertas necesiten iniciar sesión nuevamente.</string>

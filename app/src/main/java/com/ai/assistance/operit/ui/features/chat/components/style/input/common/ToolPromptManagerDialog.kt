@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ai.assistance.operit.R
 import com.ai.assistance.operit.core.config.SystemToolPrompts
+import com.ai.assistance.operit.ui.features.packages.screens.PackageEnvironmentVariablesDialog
 import com.ai.assistance.operit.util.LocaleUtils
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -77,8 +78,19 @@ fun ToolPromptManagerDialog(
         onSaveToolOrder(newOrder)
     }
 
+    var showEnvDialog by remember { mutableStateOf(false) }
+    if (showEnvDialog) {
+        PackageEnvironmentVariablesDialog(onDismiss = { showEnvDialog = false })
+        return
+    }
+
     AlertDialog(
         onDismissRequest = onDismissRequest,
+        dismissButton = {
+            TextButton(onClick = { showEnvDialog = true }) {
+                Text(stringResource(R.string.pkg_manage_env_vars))
+            }
+        },
         confirmButton = {
             TextButton(onClick = onDismissRequest) {
                 Text(stringResource(R.string.common_close))

@@ -3693,6 +3693,7 @@
     <string name="settings_tool_permissions_subtitle">工具权限和安全设置</string>
     <string name="settings_privacy_data_cleanup">隐私与数据清理</string>
     <string name="settings_clear_cookies">清除 Cookie</string>
+    <string name="settings_env_vars_subtitle">在这里配置工具包的 API 密钥，请勿发到聊天中</string>
     <string name="settings_clear_cookies_subtitle">清除搜索工具、Browser 包和内置浏览器保存的 Cookie</string>
     <string name="clear_cookies_dialog_title">清除 Cookie？</string>
     <string name="clear_cookies_dialog_message">将清除搜索工具、Browser 包和内置浏览器保存的 Cookie，已打开的网页可能需要重新登录。</string>

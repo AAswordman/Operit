@@ -17,7 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Extension
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.AutoMode
@@ -48,14 +48,11 @@ import androidx.compose.ui.unit.dp
 import com.ai.assistance.operit.core.tools.AIToolHandler
 import com.ai.assistance.operit.core.tools.PackageTool
 import com.ai.assistance.operit.core.tools.ToolPackage
-import com.ai.assistance.operit.core.tools.EnvVar
 import com.ai.assistance.operit.core.tools.packTool.PackageManager
 import com.ai.assistance.operit.core.tools.packTool.ToolPkgMarketOrigin
 import com.ai.assistance.operit.data.mcp.MCPRepository
-import com.ai.assistance.operit.data.preferences.EnvPreferences
 import com.ai.assistance.operit.data.preferences.ApiPreferences
 import com.ai.assistance.operit.data.skill.SkillRepository
-import com.ai.assistance.operit.ui.features.packages.screens.mcp.components.MCPEnvironmentVariablesDialog
 import com.ai.assistance.operit.data.model.ToolResult
 import com.ai.assistance.operit.ui.components.ErrorDialog
 import com.ai.assistance.operit.ui.features.packages.components.EmptyState
@@ -140,7 +137,6 @@ fun PackageManagerScreen(
     val mcpRepository = remember { MCPRepository(context) }
     val skillRepository = remember { SkillRepository.getInstance(context.applicationContext) }
 
-    val envPreferences = remember { EnvPreferences.getInstance(context) }
     val apiPreferences = remember { ApiPreferences.getInstance(context) }
 
     // State for available and imported packages
@@ -198,7 +194,6 @@ fun PackageManagerScreen(
 
     // Environment variables dialog state
     var showEnvDialog by remember { mutableStateOf(false) }
-    var envVariables by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
 
     val packageLoadErrors = remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     val packageLoadErrorInfos =
@@ -212,34 +207,6 @@ fun PackageManagerScreen(
     var quickPluginRequirement by rememberSaveable { mutableStateOf("") }
     var quickPluginSetupRunning by remember { mutableStateOf(false) }
     var quickPluginSetupResult by remember { mutableStateOf<ToolResult?>(null) }
-
-    val requiredEnvByPackage by remember {
-        derivedStateOf {
-            val packagesMap = allAvailablePackages.value
-            val imported = importedPackages.value.toSet()
-
-            imported
-                .mapNotNull { packageName ->
-                    packagesMap[packageName]
-                }
-                .sortedBy { it.name }
-                .associate { toolPackage ->
-                    toolPackage.name to toolPackage.env
-                }
-                .filterValues { envVars -> envVars.isNotEmpty() }
-        }
-    }
-
-    val requiredEnvKeys by remember {
-        derivedStateOf {
-            requiredEnvByPackage.values
-                .flatten()
-                .map { it.name }
-                .toSet()
-                .toList()
-                .sorted()
-        }
-    }
 
     LaunchedEffect(pluginSearchInput) {
         delay(320)
@@ -554,24 +521,6 @@ fun PackageManagerScreen(
                         }
                     }
 
-                    // Environment variables management button
-                    SmallFloatingActionButton(
-                        onClick = {
-                            envVariables =
-                                requiredEnvKeys.associateWith { key ->
-                                    envPreferences.getEnv(key) ?: ""
-                                }
-                            showEnvDialog = true
-                        },
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = stringResource(R.string.pkg_manage_env_vars)
-                        )
-                    }
-
                     FloatingActionButton(
                         onClick = onNavigateToArtifactMarket,
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -767,6 +716,17 @@ fun PackageManagerScreen(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
+            }
+
+            if (selectedTab == PackageTab.PLUGINS || selectedTab == PackageTab.PACKAGES) {
+                FilledTonalButton(
+                    onClick = { showEnvDialog = true },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Icon(Icons.Default.Key, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pkg_manage_env_vars))
                 }
             }
 
@@ -1019,27 +979,8 @@ fun PackageManagerScreen(
                 )
             }
 
-            // Environment Variables Dialog for packages
             if (showEnvDialog) {
-                PackageEnvironmentVariablesDialog(
-                    requiredEnvByPackage = requiredEnvByPackage,
-                    currentValues = envVariables,
-                    onDismiss = { showEnvDialog = false },
-                    onConfirm = { updated ->
-                        val merged = envPreferences.getAllEnv().toMutableMap().apply {
-                            updated.forEach { (key, value) ->
-                                if (value.isBlank()) {
-                                    remove(key)
-                                } else {
-                                    this[key] = value
-                                }
-                            }
-                        }
-                        envPreferences.setAllEnv(merged)
-                        envVariables = updated
-                        showEnvDialog = false
-                    }
-                )
+                PackageEnvironmentVariablesDialog(onDismiss = { showEnvDialog = false })
             }
 
             if (showPackageLoadErrorsDialog) {

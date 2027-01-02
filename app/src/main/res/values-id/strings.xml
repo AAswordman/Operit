@@ -7403,6 +7403,7 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="memory_space_select">Pilih Ruang Memori</string>
     <string name="settings_privacy_data_cleanup">Privasi &amp; Pembersihan Data</string>
     <string name="settings_clear_cookies">Hapus Cookie</string>
+    <string name="settings_env_vars_subtitle">Atur kunci API paket alat di sini. Jangan kirim ke chat.</string>
     <string name="settings_clear_cookies_subtitle">Hapus cookie yang disimpan oleh alat pencarian, paket Browser, dan browser bawaan</string>
     <string name="clear_cookies_dialog_title">Hapus Cookie?</string>
     <string name="clear_cookies_dialog_message">Cookie dari alat pencarian, paket Browser, dan browser bawaan akan dihapus. Halaman web yang sudah terbuka mungkin perlu login ulang.</string>

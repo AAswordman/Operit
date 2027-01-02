@@ -26,6 +26,7 @@ import com.ai.assistance.operit.data.model.FunctionType
 import com.ai.assistance.operit.data.preferences.GitHubAuthPreferences
 import com.ai.assistance.operit.data.repository.ChatHistoryManager
 import com.ai.assistance.operit.ui.features.github.GitHubLoginDialog
+import com.ai.assistance.operit.ui.features.packages.screens.PackageEnvironmentVariablesDialog
 import com.ai.assistance.operit.ui.theme.LocalThemePreferenceSnapshot
 import com.ai.assistance.operit.util.AppLogger
 import kotlinx.coroutines.launch
@@ -61,6 +62,7 @@ fun SettingsScreen(
         val githubAuth = remember { GitHubAuthPreferences.getInstance(context) }
         val scope = rememberCoroutineScope()
         var showGitHubLogin by remember { mutableStateOf(false) }
+        var showEnvDialog by remember { mutableStateOf(false) }
         var showClearCookieConfirm by remember { mutableStateOf(false) }
 
         val isGitHubLoggedIn = githubAuth.isLoggedInFlow.collectAsState(initial = false).value
@@ -294,6 +296,13 @@ fun SettingsScreen(
                         containerColor = cardContainerColor
                 ) {
                         CompactSettingsItem(
+                                title = stringResource(id = R.string.pkg_manage_env_vars),
+                                subtitle = stringResource(id = R.string.settings_env_vars_subtitle),
+                                icon = Icons.Default.Key,
+                                onClick = { showEnvDialog = true }
+                        )
+
+                        CompactSettingsItem(
                                 title = stringResource(id = R.string.settings_clear_cookies),
                                 subtitle = stringResource(id = R.string.settings_clear_cookies_subtitle),
                                 icon = Icons.Default.DeleteSweep,
@@ -317,6 +326,10 @@ fun SettingsScreen(
 
                 // 底部间距
                 Spacer(modifier = Modifier.height(16.dp))
+        }
+
+        if (showEnvDialog) {
+                PackageEnvironmentVariablesDialog(onDismiss = { showEnvDialog = false })
         }
 
         if (showClearCookieConfirm) {

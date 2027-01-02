@@ -314,4 +314,8 @@
     <string name="memory_auto_update_last_outcome_failed">保存に失敗しました</string>
     <string name="memory_auto_update_dead_letter_count">試行回数の上限に達して自動再試行を停止した項目は%1$d件です</string>
     <string name="chat_memory_no_new_content">この会話には新たに保存するメモリがないとモデルが判断しました</string>
+    <string name="pkg_manage_env_vars">環境変数の管理</string>
+    <string name="pkg_config_env_vars">環境変数の設定</string>
+    <string name="pkg_no_env_vars">有効なツールパッケージに環境変数の指定はありません。</string>
+    <string name="settings_env_vars_subtitle">ツールパッケージの API キーはここで設定し、チャットには送信しないでください</string>
 </resources>

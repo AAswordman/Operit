@@ -3773,6 +3773,7 @@
     <string name="settings_tool_permissions_subtitle">Tool permissions and security settings</string>
     <string name="settings_privacy_data_cleanup">Privacy and Data Cleanup</string>
     <string name="settings_clear_cookies">Clear Cookies</string>
+    <string name="settings_env_vars_subtitle">Set tool package API keys here. Keep them out of chats.</string>
     <string name="settings_clear_cookies_subtitle">Clear cookies saved by search tools, the Browser package, and the built-in browser</string>
     <string name="clear_cookies_dialog_title">Clear cookies?</string>
     <string name="clear_cookies_dialog_message">This will clear cookies saved by search tools, the Browser package, and the built-in browser. Open pages may need you to sign in again.</string>
