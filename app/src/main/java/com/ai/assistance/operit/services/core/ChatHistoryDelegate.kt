@@ -821,7 +821,8 @@ class ChatHistoryDelegate(
                 inheritGroupFromChatId = inheritGroupFromChatId,
                 characterCardName = effectiveCharacterCardName,
                 characterGroupId = characterGroupId,
-                setAsCurrentChat = shouldSyncCurrentChatToGlobal
+                setAsCurrentChat = shouldSyncCurrentChatToGlobal,
+                resolvedCard = resolvedCard
             )
 
             // --- 新增：检查并添加开场白（群组模式跳过） ---

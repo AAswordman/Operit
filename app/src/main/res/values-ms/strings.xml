@@ -7002,6 +7002,11 @@ Kini anda boleh menggunakan mod AutoGLM di antara muka perbualan.</string>
     <string name="character_card_memory_profile_fixed_profile">Konfigurasi Tetap</string>
     <string name="character_card_memory_profile_specify_fixed_profile">Tentukan Konfigurasi Ingatan Tetap</string>
     <string name="character_card_memory_profile_select">Pilih Konfigurasi Ingatan</string>
+    <string name="character_card_workspace_binding">Ruang kerja lalai</string>
+    <string name="character_card_workspace_default">Gunakan untuk sembang baharu</string>
+    <string name="character_card_workspace_none">Tiada ruang kerja</string>
+    <string name="character_card_workspace_select">Pilih ruang kerja lalai</string>
+    <string name="character_card_workspace_empty_hint">Belum ada repositori. Tambahkan repositori dalam pengurus fail.</string>
     <string name="github_login_external_waiting">Penyemak imbas telah dibuka, sila kembali ke aplikasi selepas selesai pengesahan.</string>
     <string name="artifact_publication_pending_review_waiting_schedule">Dalam semakan, sila tunggu penjadualan penerbitan</string>
     <string name="artifact_publication_approved_waiting_schedule">Diluluskan, sila tunggu penjadualan penerbitan</string>

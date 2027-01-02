@@ -301,4 +301,9 @@
     <string name="settings_reset_confirmation">リセットの確認</string>
     <string name="settings_reset_warning">すべてのトークン使用履歴が削除されます。この操作は取り消せません。</string>
     <string name="settings_reset">リセット</string>
+    <string name="character_card_workspace_binding">デフォルトのワークスペース</string>
+    <string name="character_card_workspace_default">新しいチャットに適用</string>
+    <string name="character_card_workspace_none">設定しない</string>
+    <string name="character_card_workspace_select">デフォルトのワークスペースを選択</string>
+    <string name="character_card_workspace_empty_hint">リポジトリがありません。ファイルマネージャーで追加してください。</string>
 </resources>

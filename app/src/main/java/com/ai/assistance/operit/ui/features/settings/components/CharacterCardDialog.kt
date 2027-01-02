@@ -49,6 +49,7 @@ import com.ai.assistance.operit.data.model.getValidModelIndex
 import com.ai.assistance.operit.core.config.SystemToolPrompts
 import com.ai.assistance.operit.core.tools.AIToolHandler
 import com.ai.assistance.operit.core.tools.packTool.PackageManager
+import com.ai.assistance.operit.data.preferences.ApiPreferences
 import com.ai.assistance.operit.data.preferences.ModelConfigManager
 import com.ai.assistance.operit.data.preferences.UserPreferencesManager
 import com.ai.assistance.operit.data.skill.SkillRepository
@@ -104,12 +105,16 @@ fun CharacterCardDialog(
     var fixedMemoryProfileId by remember(characterCard.id) {
         mutableStateOf(characterCard.memoryProfileId ?: "")
     }
+    var defaultWorkspaceName by remember(characterCard.id) {
+        mutableStateOf(characterCard.defaultWorkspaceName ?: "")
+    }
     var toolAccessConfig by remember(characterCard.id) {
         mutableStateOf(characterCard.toolAccessConfig.normalized())
     }
     var showFixedConfigPickerDialog by remember(characterCard.id) { mutableStateOf(false) }
     var popupExpandedFixedConfigId by remember(characterCard.id) { mutableStateOf<String?>(null) }
     var showFixedMemoryProfilePickerDialog by remember(characterCard.id) { mutableStateOf(false) }
+    var showDefaultWorkspacePickerDialog by remember(characterCard.id) { mutableStateOf(false) }
     var showToolAccessDialog by remember(characterCard.id) { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
     
@@ -145,6 +150,8 @@ fun CharacterCardDialog(
     }
     val avatarUri by userPreferencesManager.getAiAvatarForCharacterCardFlow(characterCard.id)
         .collectAsState(initial = null)
+    val apiPreferences = remember { ApiPreferences.getInstance(context) }
+    val workspaceBookmarks by apiPreferences.safBookmarksFlow.collectAsState(initial = null)
 
     LaunchedEffect(Unit) {
         configSummaries = modelConfigManager.getAllConfigSummaries()
@@ -185,6 +192,13 @@ fun CharacterCardDialog(
             }
         } else {
             showFixedMemoryProfilePickerDialog = false
+        }
+    }
+
+    LaunchedEffect(characterCard.id, workspaceBookmarks) {
+        val bookmarks = workspaceBookmarks ?: return@LaunchedEffect
+        if (bookmarks.none { it.name == defaultWorkspaceName }) {
+            defaultWorkspaceName = ""
         }
     }
 
@@ -758,10 +772,11 @@ fun CharacterCardDialog(
                                 }
                             }
 
-                            CharacterCardFixedMemoryProfilePickerDialog(
+                            CharacterCardBindingPickerDialog(
                                 visible = showFixedMemoryProfilePickerDialog,
-                                preferenceProfiles = preferenceProfiles,
-                                selectedProfileId = fixedMemoryProfileId,
+                                title = stringResource(R.string.character_card_memory_profile_select),
+                                options = preferenceProfiles.map { BindingOption(it.id, it.name, it.id) },
+                                selectedId = fixedMemoryProfileId,
                                 onSelect = { profileId ->
                                     fixedMemoryProfileId = profileId
                                     showFixedMemoryProfilePickerDialog = false
@@ -769,6 +784,71 @@ fun CharacterCardDialog(
                                 onDismiss = { showFixedMemoryProfilePickerDialog = false }
                             )
                         }
+
+                        val noWorkspace = stringResource(R.string.character_card_workspace_none)
+
+                        Text(
+                            text = stringResource(R.string.character_card_workspace_binding),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { showDefaultWorkspacePickerDialog = true },
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(
+                                width = 0.8.dp,
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.character_card_workspace_default),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = defaultWorkspaceName.ifBlank { noWorkspace },
+                                        fontSize = 11.sp,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                Icon(
+                                    imageVector = Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        CharacterCardBindingPickerDialog(
+                            visible = showDefaultWorkspacePickerDialog,
+                            title = stringResource(R.string.character_card_workspace_select),
+                            options = listOf(BindingOption("", noWorkspace)) +
+                                workspaceBookmarks.orEmpty().map { BindingOption(it.name, it.name) },
+                            selectedId = defaultWorkspaceName,
+                            hint = if (workspaceBookmarks?.isEmpty() == true) {
+                                stringResource(R.string.character_card_workspace_empty_hint)
+                            } else null,
+                            onSelect = { workspaceName ->
+                                defaultWorkspaceName = workspaceName
+                                showDefaultWorkspacePickerDialog = false
+                            },
+                            onDismiss = { showDefaultWorkspacePickerDialog = false }
+                        )
 
                         Text(
                             text = stringResource(R.string.character_card_tool_access_title),
@@ -959,6 +1039,7 @@ fun CharacterCardDialog(
                                     } else {
                                         null
                                     },
+                                    defaultWorkspaceName = defaultWorkspaceName.trim().takeIf { it.isNotEmpty() },
                                     toolAccessConfig = finalToolAccessConfig
                                 )
                             )
@@ -1502,13 +1583,17 @@ private fun CharacterCardFixedModelPickerDialog(
     }
 }
 
+private data class BindingOption(val id: String, val name: String, val description: String? = null)
+
 @Composable
-private fun CharacterCardFixedMemoryProfilePickerDialog(
+private fun CharacterCardBindingPickerDialog(
     visible: Boolean,
-    preferenceProfiles: List<MemorySpace>,
-    selectedProfileId: String,
+    title: String,
+    options: List<BindingOption>,
+    selectedId: String,
     onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    hint: String? = null
 ) {
     if (!visible) return
 
@@ -1534,7 +1619,7 @@ private fun CharacterCardFixedMemoryProfilePickerDialog(
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.character_card_memory_profile_select),
+                    text = title,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.primary
@@ -1548,13 +1633,13 @@ private fun CharacterCardFixedMemoryProfilePickerDialog(
                         .heightIn(max = 300.dp)
                         .verticalScroll(scrollState)
                 ) {
-                    preferenceProfiles.forEach { profile ->
-                        val isSelected = profile.id == selectedProfileId
+                    options.forEach { option ->
+                        val isSelected = option.id == selectedId
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 2.dp)
-                                .clickable { onSelect(profile.id) },
+                                .clickable { onSelect(option.id) },
                             shape = RoundedCornerShape(6.dp),
                             color = if (isSelected) {
                                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
@@ -1588,7 +1673,7 @@ private fun CharacterCardFixedMemoryProfilePickerDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = profile.name,
+                                        text = option.name,
                                         fontSize = 12.sp,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                         color = if (isSelected) {
@@ -1598,15 +1683,25 @@ private fun CharacterCardFixedMemoryProfilePickerDialog(
                                         },
                                         maxLines = 1
                                     )
-                                    Text(
-                                        text = profile.id,
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1
-                                    )
+                                    if (option.description != null) {
+                                        Text(
+                                            text = option.description,
+                                            fontSize = 10.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
+                    if (hint != null) {
+                        Text(
+                            text = hint,
+                            fontSize = 10.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 6.dp)
+                        )
                     }
                 }
 

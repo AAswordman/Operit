@@ -7005,6 +7005,11 @@ Sekarang Anda dapat menggunakan mode AutoGLM di antarmuka percakapan.</string>
     <string name="character_card_memory_profile_fixed_profile">Konfigurasi Tetap</string>
     <string name="character_card_memory_profile_specify_fixed_profile">Tentukan Konfigurasi Memori Tetap</string>
     <string name="character_card_memory_profile_select">Pilih Konfigurasi Memori</string>
+    <string name="character_card_workspace_binding">Ruang kerja default</string>
+    <string name="character_card_workspace_default">Gunakan untuk obrolan baru</string>
+    <string name="character_card_workspace_none">Tanpa ruang kerja</string>
+    <string name="character_card_workspace_select">Pilih ruang kerja default</string>
+    <string name="character_card_workspace_empty_hint">Belum ada repositori. Tambahkan repositori di pengelola berkas.</string>
     <string name="github_login_external_waiting">Browser telah dibuka, silakan kembali ke aplikasi setelah menyelesaikan otorisasi.</string>
     <string name="artifact_publication_pending_review_waiting_schedule">Sedang ditinjau, harap tunggu jadwal rilis</string>
     <string name="artifact_publication_approved_waiting_schedule">Disetujui, harap tunggu jadwal rilis</string>

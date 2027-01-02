@@ -14,7 +14,9 @@ import com.ai.assistance.operit.data.model.ChatEntity
 import com.ai.assistance.operit.data.model.ChatHistory
 import com.ai.assistance.operit.data.model.ChatMessage
 import com.ai.assistance.operit.data.model.ChatMessageLocatorPreview
+import com.ai.assistance.operit.data.model.CharacterCard
 import com.ai.assistance.operit.data.model.CharacterCardChatStats
+import com.ai.assistance.operit.data.model.CharacterCardWorkspaceBinding
 import com.ai.assistance.operit.data.model.CharacterGroupChatStats
 import com.ai.assistance.operit.data.model.MessageEntity
 import com.ai.assistance.operit.data.model.MessageVariantEntity
@@ -23,6 +25,8 @@ import com.ai.assistance.operit.data.model.OperitArchivedMessage
 import com.ai.assistance.operit.data.model.OperitArchivedMessageVariant
 import com.ai.assistance.operit.data.model.OperitChatArchive
 import com.ai.assistance.operit.data.model.WorkspaceRenameResult
+import com.ai.assistance.operit.data.preferences.ApiPreferences
+import com.ai.assistance.operit.data.preferences.CharacterCardManager
 import com.ai.assistance.operit.util.LocaleUtils
 import com.ai.assistance.operit.data.converter.*
 import com.ai.assistance.operit.data.exporter.*
@@ -1457,13 +1461,33 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
+    private suspend fun resolveDefaultWorkspaceBinding(
+        characterCardName: String?,
+        characterGroupId: String?,
+        resolvedCard: CharacterCard?
+    ): CharacterCardWorkspaceBinding? {
+        if (!characterGroupId.isNullOrBlank() || characterCardName.isNullOrBlank()) return null
+
+        // 显式指定的名称可能与当前角色不同。只有名称时不能在同名角色之间猜测工作区。
+        val card = if (resolvedCard?.name == characterCardName) {
+            resolvedCard
+        } else {
+            CharacterCardManager.getInstance(context).getAllCharacterCards()
+                .singleOrNull { it.name == characterCardName }
+        }
+        val name = card?.defaultWorkspaceName ?: return null
+        val bookmarks = ApiPreferences.getInstance(context).safBookmarksFlow.first()
+        return CharacterCardWorkspaceBinding.resolveRepoBookmark(name, bookmarks.map { it.name })
+    }
+
     // 创建新对话
     suspend fun createNewChat(
         group: String? = null,
         inheritGroupFromChatId: String? = null,
         characterCardName: String? = null,
         characterGroupId: String? = null,
-        setAsCurrentChat: Boolean = true
+        setAsCurrentChat: Boolean = true,
+        resolvedCard: CharacterCard? = null
     ): ChatHistory {
         val dateTime = LocalDateTime.now()
         val formattedTime =
@@ -1485,6 +1509,8 @@ class ChatHistoryManager private constructor(private val context: Context) {
             else -> null
         }
 
+        // 仅在插入新对话时应用默认值，保留已有对话的手动绑定或解绑状态。
+        val defaultWorkspace = resolveDefaultWorkspaceBinding(characterCardName, characterGroupId, resolvedCard)
         val newHistory =
             ChatHistory(
                 title = "${localizedContext.getString(R.string.new_conversation)} $formattedTime",
@@ -1493,7 +1519,9 @@ class ChatHistoryManager private constructor(private val context: Context) {
                 outputTokens = 0,
                 group = finalGroup,
                 characterCardName = characterCardName, // 使用传入的角色卡名称，如果为null则不绑定
-                characterGroupId = characterGroupId // 绑定群组角色卡ID（可选）
+                characterGroupId = characterGroupId, // 绑定群组角色卡ID（可选）
+                workspace = defaultWorkspace?.workspacePath,
+                workspaceEnv = defaultWorkspace?.workspaceEnv
             )
 
         // 保存新聊天

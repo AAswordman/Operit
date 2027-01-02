@@ -4225,6 +4225,11 @@ Acum poate fi utilizat în interfața de dialog AutoGLM A devenit un model.</str
     <string name="character_card_memory_profile_fixed_profile">Configurație fixă</string>
     <string name="character_card_memory_profile_specify_fixed_profile">Specificarea unei configurații fixe de memorie</string>
     <string name="character_card_memory_profile_select">Selectarea configurației de memorie</string>
+    <string name="character_card_workspace_binding">Zonă de lucru implicită</string>
+    <string name="character_card_workspace_default">Folosește pentru conversații noi</string>
+    <string name="character_card_workspace_none">Fără zonă de lucru</string>
+    <string name="character_card_workspace_select">Selectează zona de lucru implicită</string>
+    <string name="character_card_workspace_empty_hint">Nu există depozite. Adaugă unul în managerul de fișiere.</string>
     <string name="character_card_tool_access_title">Personalizarea instrumentelor permise</string>
     <string name="character_card_tool_access_enable">Activarea listei albe pentru instrumentul de nivelare a cărților de rol</string>
     <string name="character_card_tool_access_follow_global">În prezent se utilizează configurația globală</string>

@@ -46,6 +46,8 @@ createNew(group?: string, setAsCurrentChat?: boolean, characterCardId?: string):
 
 创建新的聊天会话。`group` 和 `characterCardId` 会转为字符串并忽略空白值；`setAsCurrentChat` 默认是 `true`，只接受 `true` 或 `false`。宿主等待新会话 ID 最多 5 秒；要求聊天服务已连接，并在请求切换当前会话时再等待最多 5 秒。
 
+角色卡可在高级选项中选择一个仓库书签作为默认工作区。新建该角色的会话时，宿主将仍然存在的书签绑定到仓库根目录。留空、书签已失效或使用角色群组时不绑定。切换角色和修改默认值不会改变已有会话的工作区。
+
 `createdAt` 是结果对象创建时的 Unix 毫秒时间戳。当前实现会调用角色卡读取接口，但该接口对任意 ID 都能构造快照，因而 `characterCardId` 的“必须存在”检查不能可靠地拒绝未知 ID。
 
 ### `listAll()`

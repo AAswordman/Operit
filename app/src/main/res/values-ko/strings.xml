@@ -3827,6 +3827,11 @@
     <string name="character_card_memory_profile_fixed_profile">고정 구성</string>
     <string name="character_card_memory_profile_specify_fixed_profile">고정 메모리 구성 지정</string>
     <string name="character_card_memory_profile_select">메모리 구성 선택</string>
+    <string name="character_card_workspace_binding">기본 작업 공간</string>
+    <string name="character_card_workspace_default">새 대화에 적용</string>
+    <string name="character_card_workspace_none">연결 안 함</string>
+    <string name="character_card_workspace_select">기본 작업 공간 선택</string>
+    <string name="character_card_workspace_empty_hint">저장소가 없습니다. 파일 관리자에서 저장소를 추가하세요.</string>
     <string name="character_card_tool_access_title">사용자 정의 허용 도구</string>
     <string name="character_card_tool_access_enable">캐릭터 카드 도구 허용 목록 활성화</string>
     <string name="character_card_tool_access_follow_global">현재 전역 설정을 따르는 중입니다.</string>

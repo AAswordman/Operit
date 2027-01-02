@@ -7072,6 +7072,11 @@ Ahora puede usar el modo AutoGLM en la interfaz de conversación.</string>
     <string name="character_card_memory_profile_fixed_profile">Configuración fija</string>
     <string name="character_card_memory_profile_specify_fixed_profile">Especificar configuración de memoria fija</string>
     <string name="character_card_memory_profile_select">Seleccionar configuración de memoria</string>
+    <string name="character_card_workspace_binding">Espacio de trabajo predeterminado</string>
+    <string name="character_card_workspace_default">Usar en chats nuevos</string>
+    <string name="character_card_workspace_none">Sin vincular</string>
+    <string name="character_card_workspace_select">Seleccionar espacio de trabajo predeterminado</string>
+    <string name="character_card_workspace_empty_hint">No hay repositorios. Añade uno en el administrador de archivos.</string>
     <string name="github_login_external_waiting">Se ha abierto el navegador. Vuelve a la aplicación después de completar la autorización.</string>
     <string name="artifact_publication_pending_review_waiting_schedule">En revisión, espera la programación de publicación</string>
     <string name="artifact_publication_approved_waiting_schedule">Aprobado, espera la programación de publicación</string>
