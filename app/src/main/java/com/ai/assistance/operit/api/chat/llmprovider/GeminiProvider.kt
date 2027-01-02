@@ -597,14 +597,7 @@ open class GeminiProvider(
             }
 
             // 添加图片
-            imageLinks.forEach { link ->
-                partsArray.put(JSONObject().apply {
-                    put("inline_data", JSONObject().apply {
-                        put("mime_type", link.mimeType)
-                        put("data", link.base64Data)
-                    })
-                })
-            }
+            imageLinks.forEach { link -> partsArray.put(imagePart(link)) }
 
             // 添加文本（如果有）
             if (textWithoutLinks.isNotEmpty()) {
@@ -624,6 +617,13 @@ open class GeminiProvider(
         }
         
         return partsArray
+    }
+
+    private fun imagePart(link: ImageLink): JSONObject = JSONObject().apply {
+        put("inline_data", JSONObject().apply {
+            put("mime_type", link.mimeType)
+            put("data", link.base64Data)
+        })
     }
 
     private fun buildContentsAndCountTokens(
@@ -877,6 +877,7 @@ open class GeminiProvider(
 
                         if (responsesList.isNotEmpty() && openFunctionCalls.isNotEmpty()) {
                             val partsArray = JSONArray()
+                            val resultImages = linkedMapOf<String, ImageLink>()
                             val resultNames = responsesList.map { it.optString("name", "") }
                             val matchedCalls =
                                 StructuredToolCallBridge.consumeMatchingToolCalls(
@@ -885,6 +886,12 @@ open class GeminiProvider(
                                 )
                             matchedCalls.forEach { matchedCall ->
                                 val response = JSONObject(responsesList[matchedCall.resultIndex].toString())
+                                val payload = response.getJSONObject("response")
+                                val result = payload.getString("result")
+                                if (MediaLinkParser.hasImageLinks(result)) {
+                                    MediaLinkParser.extractImageLinks(result).forEach { resultImages[it.id] = it }
+                                    payload.put("result", MediaLinkParser.removeImageLinks(result).trim())
+                                }
                                 val pendingName = matchedCall.call.id
                                 if (pendingName.isNotBlank()) {
                                     response.put("name", pendingName)
@@ -902,6 +909,8 @@ open class GeminiProvider(
                             }
 
                             appendUnmatchedOpenFunctionResponses(partsArray, "tool_result_partial_batch")
+                            // Keep the batch of function responses together before its image parts.
+                            resultImages.values.forEach { partsArray.put(imagePart(it)) }
 
                             if (textContent.isNotEmpty()) {
                                 appendParts(partsArray, buildPartsArray(textContent))

@@ -866,7 +866,11 @@ open class ClaudeProvider(
                                     JSONObject().apply {
                                         put("type", "tool_result")
                                         put("tool_use_id", matchedCall.call.id)
-                                        put("content", nonEmptyContentText(resultContent))
+                                        if (MediaLinkParser.hasImageLinks(resultContent)) {
+                                            put("content", buildContentArray(resultContent))
+                                        } else {
+                                            put("content", nonEmptyContentText(resultContent))
+                                        }
                                     }
                                 )
                                 AppLogger.d(

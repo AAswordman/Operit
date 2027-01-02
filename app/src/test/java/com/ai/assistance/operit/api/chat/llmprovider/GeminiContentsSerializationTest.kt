@@ -255,6 +255,30 @@ class GeminiContentsSerializationTest {
     }
 
     @Test
+    fun `function response keeps its text and includes the screenshot once`() {
+        val id = registerImage("tool-screenshot")
+        val link = """<link type="image" id="$id"></link>"""
+        val contents = buildContents(
+            history = listOf(
+                PromptTurn(PromptTurnKind.USER, "Take a screenshot"),
+                PromptTurn(PromptTurnKind.TOOL_CALL, """<tool name="screenshot"></tool>"""),
+                PromptTurn(PromptTurnKind.TOOL_RESULT,
+                    """<tool_result name="screenshot"><content>page.png$link$link</content></tool_result>""")
+            ),
+            enableToolCall = true,
+        )
+        assertProtocolValid(contents)
+        val result = parts(contents, 2)
+        assertEquals(2, result.length())
+        val response = result.getJSONObject(0).getJSONObject("functionResponse")
+        assertEquals("screenshot", response.getString("name"))
+        assertEquals("page.png", response.getJSONObject("response").getString("result"))
+        val image = result.getJSONObject(1).getJSONObject("inline_data")
+        assertEquals("image/png", image.getString("mime_type"))
+        assertEquals(IMAGE_BASE64, image.getString("data"))
+    }
+
+    @Test
     fun `image and text stay together in one multimodal content`() {
         val imageId = registerImage("image-present")
 
