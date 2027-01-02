@@ -59,6 +59,17 @@ class LocaleUtilsConfigurationAndroidTest {
         }
     }
 
+    @Test fun turkishRegion_usesTurkishResourcesWithoutAddingAnotherLocale() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val locale = LocaleUtils.getLocaleForLanguageCode("tr-TR")
+        val config = LocaleUtils.createLocaleOverrideConfiguration(locale)
+        assertEquals("tr", config.locales.toLanguageTags())
+        assertEquals("tr", LocaleUtils.createCompatLocaleList(locale).toLanguageTags())
+        val localized = context.createConfigurationContext(config)
+        assertEquals("Ayarlar", localized.getString(R.string.nav_settings))
+        assertEquals("Konum", localized.getString(R.string.floating_position))
+    }
+
     @Test fun japaneseOverride_usesEnglishAfterJapanese() {
         val override = LocaleUtils.createLocaleOverrideConfiguration(Locale.JAPANESE)
 
