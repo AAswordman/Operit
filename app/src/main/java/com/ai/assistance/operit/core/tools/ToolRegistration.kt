@@ -17,11 +17,22 @@ import com.ai.assistance.operit.ui.common.displays.VirtualDisplayOverlay
 import com.ai.assistance.operit.util.LocaleUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+
+// Chat collects the flow in its own job. Only synchronous callers need a blocking bridge.
+private class SuspendingToolExecutor(
+    private val execute: suspend (AITool) -> ToolResult
+) : ToolExecutor {
+    override fun invoke(tool: AITool): ToolResult = runBlocking { execute(tool) }
+
+    override fun invokeAndStream(tool: AITool): Flow<ToolResult> = flow { emit(execute(tool)) }
+}
 
 /**
  * This file contains all tool registrations centralized for easier maintenance and integration It
@@ -219,7 +230,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
         )
     }
 
-    fun executeProxyTargetWithPermissionCheck(
+    suspend fun executeProxyTargetWithPermissionCheck(
         targetToolName: String,
         forwardedParameters: List<ToolParameter>,
         useEnglish: Boolean
@@ -257,7 +268,11 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
         }
 
         handler.notifyToolPermissionChecked(proxiedTool, granted = true)
-        val proxiedResult = handler.executeTool(proxiedTool)
+        val proxiedResult = if (executor is SuspendingToolExecutor) {
+            handler.executeToolAndStream(proxiedTool).last()
+        } else {
+            handler.executeTool(proxiedTool)
+        }
         return ToolResult(
             toolName = targetToolName,
             success = proxiedResult.success,
@@ -1078,11 +1093,11 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                 val targetToolName = tool.parameters.find { it.name == "tool_name" }?.value ?: ""
                 "Proxy call to hidden tool: $targetToolName"
             },
-            executor = { tool ->
+            executor = SuspendingToolExecutor { tool ->
                 val useEnglish = isEnglishLanguage()
                 val runtimeContext = ToolExecutionManager.currentToolRuntimeContext()
                 if (runtimeContext?.toolExposureMode != ToolExposureMode.CLI) {
-                    return@registerTool ToolResult(
+                    return@SuspendingToolExecutor ToolResult(
                         toolName = tool.name,
                         success = false,
                         result = StringResultData(""),
@@ -1095,15 +1110,15 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                     requireQualifiedTarget = false
                 )
                 if (parseError != null) {
-                    return@registerTool parseError
+                    return@SuspendingToolExecutor parseError
                 }
-                val resolvedInvocation = parsedInvocation ?: return@registerTool buildToolErrorResult(
+                val resolvedInvocation = parsedInvocation ?: return@SuspendingToolExecutor buildToolErrorResult(
                     tool,
                     "Missing required parameter: tool_name"
                 )
 
                 if (CliToolModeSupport.isReservedProxyTarget(resolvedInvocation.targetToolName)) {
-                    return@registerTool ToolResult(
+                    return@SuspendingToolExecutor ToolResult(
                         toolName = tool.name,
                         success = false,
                         result = StringResultData(""),
@@ -1121,7 +1136,7 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                         roleCardToolAccess = roleCardToolAccess
                     )
                 ) {
-                    return@registerTool ToolResult(
+                    return@SuspendingToolExecutor ToolResult(
                         toolName = resolvedInvocation.targetToolName,
                         success = false,
                         result = StringResultData(""),
@@ -1385,17 +1400,12 @@ fun registerAllTools(handler: AIToolHandler, context: Context) {
                                 ?: 1000
                 s(R.string.toolreg_sleep_desc, durationMs)
             },
-            executor = { tool ->
+            executor = SuspendingToolExecutor { tool ->
                 val durationMs =
                         tool.parameters.find { it.name == "duration_ms" }?.value?.toIntOrNull()
                                 ?: 1000
-
                 val safeDuration = durationMs.coerceAtLeast(0)
-
-                // Use runBlocking with Dispatchers.IO to ensure sleep happens on background thread
-                runBlocking(Dispatchers.IO) {
-                    delay(safeDuration.toLong())
-                }
+                delay(safeDuration.toLong())
 
                 ToolResult(
                         toolName = tool.name,
