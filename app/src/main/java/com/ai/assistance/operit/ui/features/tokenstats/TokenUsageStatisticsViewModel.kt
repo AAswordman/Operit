@@ -13,7 +13,9 @@ import com.ai.assistance.operit.data.stats.TokenActivityViewMode
 import com.ai.assistance.operit.data.stats.TokenActivityRangeData
 import com.ai.assistance.operit.data.stats.TokenCostCurrency
 import com.ai.assistance.operit.data.stats.TokenStatsDisplayModelBreakdown
+import com.ai.assistance.operit.data.stats.TokenStatsDisplayNames
 import com.ai.assistance.operit.data.stats.TokenStatsDisplayUnit
+import com.ai.assistance.operit.data.stats.TokenStatsGrouping
 import com.ai.assistance.operit.data.stats.TokenStatsPriceDraft
 import com.ai.assistance.operit.data.stats.TokenStatsLifetimeOverview
 import com.ai.assistance.operit.data.stats.TokenStatsPriceSetting
@@ -57,6 +59,7 @@ data class TokenStatsUiState(
     val manualRate: Double = TokenCostCurrency.DEFAULT_USD_TO_CNY_RATE,
     val rateIsEstimated: Boolean = true,
     val selectedModels: Set<String> = emptySet(),
+    val modelGrouping: TokenStatsGrouping = TokenStatsGrouping.MERGED_MODEL,
     val availableDisplayModels: List<TokenStatsDisplayModelBreakdown> = emptyList(),
     val knownModelNames: Map<String, String> = emptyMap(),
     val configurationNames: Map<String, String> = emptyMap(),
@@ -93,7 +96,7 @@ class TokenUsageStatisticsViewModel(
     private var loadJob: Job? = null
     private var modeRangeJob: Job? = null
     private val knownModelNames = linkedMapOf<String, String>()
-    private val knownModelProviderModels = linkedMapOf<String, Set<String>>()
+    private val knownModelFilterKeys = linkedMapOf<String, Set<String>>()
 
     fun consumeActionMessage() {
         _actionMessage.value = null
@@ -107,14 +110,14 @@ class TokenUsageStatisticsViewModel(
         val snapshot = _state.value
         val currentRange = snapshot.currentRange ?: defaultDateRange(nowMs(), zone)
         val anchorDate = activityRangeAnchorDate(currentRange, zone)
-        val providerModels = providerModelsFor(snapshot)
+        val providerModels = filterKeysFor(snapshot)
         modeRangeJob?.cancel()
         modeRangeJob = viewModelScope.launch(dispatcher) {
             try {
                 val historyStartDate = if (mode == TokenActivityViewMode.CUMULATIVE) {
                     TokenStatsQueryService.earliestOccurredDate(
                         appContext,
-                        TokenStatsQueryParams(providerModels = providerModels),
+                        TokenStatsQueryParams(providerModels = providerModels, grouping = snapshot.modelGrouping),
                         zone,
                     )
                 } else {
@@ -162,10 +165,16 @@ class TokenUsageStatisticsViewModel(
                 val rateInfo = settings.loadRateWithEstimate()
                 val currency = settings.loadTargetCurrency()
                 val tokenDisplayUnit = settings.loadTokenDisplayUnit()
+                val modelGrouping = settings.loadModelGrouping()
                 val entryViewMode = if (loadViewMode) settings.loadActivityViewMode() else null
                 val range = settings.loadTimeRange() ?: defaultDateRange(nowMs(), zone)
 
                 if (generation != loadGeneration) return@launch
+                if (filterSnapshot.modelGrouping != modelGrouping) {
+                    knownModelNames.clear()
+                    knownModelFilterKeys.clear()
+                    _state.update { applyGroupingChange(it, modelGrouping) }
+                }
                 _state.update {
                     it.copy(
                         loading = true,
@@ -178,22 +187,20 @@ class TokenUsageStatisticsViewModel(
                 }
 
                 val result = coroutineScope {
+                    val configurationNamesDeferred = async(Dispatchers.IO) {
+                        modelConfigManager.getAllConfigSummaries().associate { it.id to it.name }
+                    }
                     val pricesDeferred = async(Dispatchers.IO) { manager.allPriceSettings() }
-                    val selectedProviderModels = providerModelsFor(filterSnapshot)
+                    val selectedProviderModels = filterKeysFor(_state.value)
                     val rangeParams = TokenStatsQueryParams(
                         targetCurrency = currency,
                         manualRate = rateInfo.first,
                         providerModels = selectedProviderModels,
+                        grouping = modelGrouping,
                     )
                     val availableParams = rangeParams.copy(providerModels = null)
                     val lifetimeDeferred = async(Dispatchers.IO) {
-                        TokenStatsQueryService.lifetimeOverview(
-                            appContext,
-                            TokenStatsQueryParams(
-                                targetCurrency = currency,
-                                manualRate = rateInfo.first,
-                            ),
-                        )
+                        TokenStatsQueryService.lifetimeOverview(appContext, availableParams)
                     }
                     val rangeDeferred = async(Dispatchers.IO) {
                         TokenStatsQueryService.rangeData(appContext, range, rangeParams, zone)
@@ -214,28 +221,21 @@ class TokenUsageStatisticsViewModel(
                         TokenStatsQueryService.activitySnapshot(appContext, range, rangeParams, zone)
                     }
                     val rangeData = rangeDeferred.await()
-                    val configurationIds =
-                        rangeData
-                            ?.displayModels
-                            .orEmpty()
-                            .flatMap { it.identities }
-                            .mapNotNull { it.configId }
-                            .distinct()
-                    val configurationNamesDeferred = async(Dispatchers.IO) {
-                        buildMap {
-                            configurationIds.forEach { configId ->
-                                modelConfigManager.getModelConfig(configId)?.let { config ->
-                                    put(configId, config.name)
-                                }
-                            }
-                        }
-                    }
+                    val lifetimeData = lifetimeDeferred.await()
+                    val availableData = availableDeferred.await() ?: rangeData
+                    val configurationNames = configurationNamesDeferred.await()
                     QueryLoadResult(
-                        lifetime = lifetimeDeferred.await(),
-                        range = rangeData,
-                        available = availableDeferred.await() ?: rangeData,
+                        lifetime = lifetimeData.copy(
+                            displayModels = resolveDisplayNames(lifetimeData.displayModels, configurationNames),
+                        ),
+                        range = rangeData.copy(
+                            displayModels = resolveDisplayNames(rangeData.displayModels, configurationNames),
+                        ),
+                        available = availableData.copy(
+                            displayModels = resolveDisplayNames(availableData.displayModels, configurationNames),
+                        ),
                         prices = pricesDeferred.await(),
-                        configurationNames = configurationNamesDeferred.await(),
+                        configurationNames = configurationNames,
                         activity = TokenActivityAggregator.rangeData(activityDeferred.await(), range),
                     )
                 }
@@ -283,21 +283,31 @@ class TokenUsageStatisticsViewModel(
     private fun rememberModelNames(models: List<TokenStatsDisplayModelBreakdown>) {
         models.forEach {
             knownModelNames[it.displayModelId] = it.displayName
-            knownModelProviderModels[it.displayModelId] =
-                knownModelProviderModels[it.displayModelId].orEmpty() + it.providerModels
+            knownModelFilterKeys[it.displayModelId] =
+                knownModelFilterKeys[it.displayModelId].orEmpty() + it.filterKeys
         }
     }
 
-    private fun providerModelsFor(state: TokenStatsUiState): Set<String>? {
-        val providerModelsByDisplayId = knownModelProviderModels.toMutableMap().apply {
+    private fun resolveDisplayNames(
+        models: List<TokenStatsDisplayModelBreakdown>,
+        configurationNames: Map<String, String>,
+    ): List<TokenStatsDisplayModelBreakdown> =
+        TokenStatsDisplayNames.resolve(
+            models,
+            configurationNames,
+            stringResolver(R.string.token_stats_config_deleted),
+        )
+
+    private fun filterKeysFor(state: TokenStatsUiState): Set<String>? {
+        val filterKeysByDisplayId = knownModelFilterKeys.toMutableMap().apply {
             state.availableDisplayModels.forEach { model ->
-                this[model.displayModelId] = this[model.displayModelId].orEmpty() + model.providerModels
+                this[model.displayModelId] = this[model.displayModelId].orEmpty() + model.filterKeys
             }
         }
         if (state.selectedModels.isEmpty()) return null
         return state.selectedModels
             .asSequence()
-            .flatMap { providerModelsByDisplayId[it].orEmpty().asSequence() }
+            .flatMap { filterKeysByDisplayId[it].orEmpty().asSequence() }
             .toSet()
     }
 
@@ -347,6 +357,21 @@ class TokenUsageStatisticsViewModel(
         load()
     }
 
+    fun setModelGrouping(grouping: TokenStatsGrouping) {
+        modeRangeJob?.cancel()
+        viewModelScope.launch(dispatcher) {
+            try {
+                settings.saveModelGrouping(grouping)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.e(tag, "Failed to save token stats model grouping", e)
+                return@launch
+            }
+            load()
+        }
+    }
+
     fun selectAllModels() {
         modeRangeJob?.cancel()
         _state.update { it.copy(selectedModels = emptySet()) }
@@ -375,7 +400,7 @@ class TokenUsageStatisticsViewModel(
         TokenUsageRepository.getInstance(appContext).resetUsage()
         modeRangeJob?.cancel()
         knownModelNames.clear()
-        knownModelProviderModels.clear()
+        knownModelFilterKeys.clear()
         _state.update {
             it.copy(
                 loading = true,
@@ -452,6 +477,17 @@ class TokenUsageStatisticsViewModel(
 
     companion object {
         const val MAX_CUSTOM_RANGE_DAYS = 3 * 366L
+
+        // Display IDs and filter keys belong to one grouping only.
+        internal fun applyGroupingChange(
+            state: TokenStatsUiState,
+            grouping: TokenStatsGrouping,
+        ): TokenStatsUiState = state.copy(
+            modelGrouping = grouping,
+            selectedModels = emptySet(),
+            availableDisplayModels = emptyList(),
+            knownModelNames = emptyMap(),
+        )
     }
 }
 

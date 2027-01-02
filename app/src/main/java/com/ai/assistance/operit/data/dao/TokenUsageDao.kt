@@ -32,6 +32,12 @@ data class TokenUsageActivityDayRow(
     val tokens: Long,
 )
 
+// Keep the exact provider:model identity and optionally scope it to the selected configuration.
+private const val MODEL_FILTER = """
+    (:allModels OR (provider || ':' || model ||
+        CASE WHEN :byConfig THEN char(31) || configId ELSE '' END) IN (:providerModels))
+"""
+
 @Dao
 abstract class TokenUsageDao {
 
@@ -109,7 +115,7 @@ abstract class TokenUsageDao {
             COALESCE(SUM(outputTokens), 0) AS outputTokens,
             COALESCE(SUM(CASE WHEN outputTokens IS NOT NULL THEN requestCount ELSE 0 END), 0) AS outputKnown
         FROM token_usage_records
-        WHERE (:allModels OR (provider || ':' || model) IN (:providerModels))
+        WHERE $MODEL_FILTER
         GROUP BY provider, model, configId
         ORDER BY provider, model, configId
         """
@@ -117,6 +123,7 @@ abstract class TokenUsageDao {
     abstract suspend fun aggregateModelsForLifetime(
         providerModels: List<String>,
         allModels: Boolean,
+        byConfig: Boolean,
     ): List<TokenUsageModelAggregateRow>
 
     @Query(
@@ -124,12 +131,13 @@ abstract class TokenUsageDao {
         SELECT MIN(occurredAtMs)
         FROM token_usage_records
         WHERE occurredAtMs IS NOT NULL
-            AND (:allModels OR (provider || ':' || model) IN (:providerModels))
+            AND $MODEL_FILTER
         """
     )
     abstract suspend fun getEarliestOccurredAtMs(
         providerModels: List<String>,
         allModels: Boolean,
+        byConfig: Boolean,
     ): Long?
 
     @Query(
@@ -151,7 +159,7 @@ abstract class TokenUsageDao {
             COALESCE(SUM(CASE WHEN outputTokens IS NOT NULL THEN requestCount ELSE 0 END), 0) AS outputKnown
         FROM token_usage_records
         WHERE occurredAtMs >= :startMs AND occurredAtMs < :endMs
-            AND (:allModels OR (provider || ':' || model) IN (:providerModels))
+            AND $MODEL_FILTER
         GROUP BY provider, model, configId
         ORDER BY provider, model, configId
         """
@@ -161,6 +169,7 @@ abstract class TokenUsageDao {
         endMs: Long,
         providerModels: List<String>,
         allModels: Boolean,
+        byConfig: Boolean,
     ): List<TokenUsageModelAggregateRow>
 
     @Query(
@@ -181,7 +190,7 @@ abstract class TokenUsageDao {
             ), 0) AS tokens
         FROM token_usage_records
         WHERE occurredAtMs >= :startMs AND occurredAtMs < :endMs
-            AND (:allModels OR (provider || ':' || model) IN (:providerModels))
+            AND $MODEL_FILTER
         GROUP BY localDate, configId, provider, model
         ORDER BY localDate, provider, model, configId
         """
@@ -191,5 +200,6 @@ abstract class TokenUsageDao {
         endMs: Long,
         providerModels: List<String>,
         allModels: Boolean,
+        byConfig: Boolean,
     ): List<TokenUsageActivityDayRow>
 }

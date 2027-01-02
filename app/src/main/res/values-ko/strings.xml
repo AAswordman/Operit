@@ -7592,4 +7592,5 @@
     <string name="token_activity_total_tokens">누적 토큰</string>
     <string name="token_activity_peak_tokens">최대 토큰</string>
     <string name="settings_token_stats_reset_failed">통계를 재설정하지 못했습니다. 다시 시도하세요.</string>
+    <string name="token_stats_merge_same_models">동일 모델 병합</string>
 </resources>

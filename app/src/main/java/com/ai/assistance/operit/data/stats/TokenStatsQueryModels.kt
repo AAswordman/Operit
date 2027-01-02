@@ -2,11 +2,20 @@ package com.ai.assistance.operit.data.stats
 
 import com.ai.assistance.operit.data.collects.PricingCurrency
 
+enum class TokenStatsGrouping {
+    MERGED_MODEL,
+    CONFIG_MODEL,
+}
+
 data class TokenStatsQueryParams(
     val targetCurrency: PricingCurrency = PricingCurrency.CNY,
     val manualRate: Double = TokenCostCurrency.DEFAULT_USD_TO_CNY_RATE,
+    /** Exact provider:model keys, scoped to a configuration in the split view. */
     val providerModels: Set<String>? = null,
-)
+    val grouping: TokenStatsGrouping = TokenStatsGrouping.MERGED_MODEL,
+) {
+    internal val byConfig: Boolean get() = grouping == TokenStatsGrouping.CONFIG_MODEL
+}
 
 data class TokenStatsCostSummary(
     val currency: PricingCurrency,
@@ -73,7 +82,13 @@ data class TokenStatsDisplayModelBreakdown(
     val totals: TokenStatsTotals,
     val identities: List<TokenStatsIdentityBreakdown>,
     val providerModels: List<String>,
-)
+    // A merged group spans configurations. Imported usage has the empty configuration ID.
+    val configId: String? = null,
+) {
+    // Match the Room filter without changing the provider:model keys used for pricing.
+    val filterKeys: List<String>
+        get() = if (configId == null) providerModels else providerModels.map { "$it\u001f$configId" }
+}
 
 data class TokenStatsAnnualMonth(
     val totals: TokenStatsTotals,

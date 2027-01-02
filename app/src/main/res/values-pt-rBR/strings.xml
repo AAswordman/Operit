@@ -7583,4 +7583,5 @@ Agora é possível usar o modo AutoGLM na interface de diálogo.</string>
     <string name="token_activity_total_tokens">Tokens acumulados</string>
     <string name="token_activity_peak_tokens">Pico de tokens</string>
     <string name="settings_token_stats_reset_failed">Falha ao redefinir as estatísticas. Tente novamente.</string>
+    <string name="token_stats_merge_same_models">Mesclar modelos idênticos</string>
 </resources>

@@ -8636,4 +8636,5 @@
     <string name="thinking_config_placeholder_high_zh">例如：高</string>
     <string name="thinking_config_write_path">写入路径</string>
     <string name="thinking_config_placeholder_high">例如：high</string>
+    <string name="token_stats_merge_same_models">合并相同模型</string>
 </resources>

@@ -21,6 +21,7 @@ object TokenStatsQueryService {
             val requestRows = dao.aggregateModelsForLifetime(
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )
             val prices = dao.getAllStatsModels().toPriceSnapshot()
             TokenStatsLifetimeOverview(
@@ -44,6 +45,7 @@ object TokenStatsQueryService {
                 endMs = range.endMs,
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )
             val displayModels = buildDisplayModels(modelRows, prices, params)
             val summary = combineTotals(displayModels.map(TokenStatsDisplayModelBreakdown::totals), params)
@@ -59,6 +61,7 @@ object TokenStatsQueryService {
                     endMs = bucketEnd,
                     providerModels = params.providerModels.queryValues(),
                     allModels = params.providerModels == null,
+                    byConfig = params.byConfig,
                 )
                 val models = buildDisplayModels(bucketRows, prices, params)
                 TokenStatsTrendBucket(
@@ -98,6 +101,7 @@ object TokenStatsQueryService {
                 endMs = range.endMs,
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )
             val displayModels = buildDisplayModels(rows, prices, params)
             val year = Instant.ofEpochMilli(range.startMs).atZone(zone).year
@@ -114,6 +118,7 @@ object TokenStatsQueryService {
                         endMs = end,
                         providerModels = params.providerModels.queryValues(),
                         allModels = params.providerModels == null,
+                        byConfig = params.byConfig,
                     )
                     val models = buildDisplayModels(monthRows, prices, params)
                     TokenStatsAnnualMonth(
@@ -127,6 +132,7 @@ object TokenStatsQueryService {
                 endMs = range.endMs,
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )
             TokenStatsAnnualSummary(
                 totals = combineTotals(displayModels.map(TokenStatsDisplayModelBreakdown::totals), params),
@@ -150,6 +156,7 @@ object TokenStatsQueryService {
             dao.getEarliestOccurredAtMs(
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
         }
     }
@@ -167,6 +174,7 @@ object TokenStatsQueryService {
                 endMs = range.endMs,
                 providerModels = params.providerModels.queryValues(),
                 allModels = params.providerModels == null,
+                byConfig = params.byConfig,
             )
             TokenActivitySnapshot(
                 zone = zone,
@@ -178,12 +186,12 @@ object TokenStatsQueryService {
         }
     }
 
-    private fun buildDisplayModels(
+    internal fun buildDisplayModels(
         rows: List<TokenUsageModelAggregateRow>,
         prices: TokenPriceSettingsSnapshot,
         params: TokenStatsQueryParams,
     ): List<TokenStatsDisplayModelBreakdown> =
-        rows.groupBy { row -> displayModelIdFor(row.model) }
+        rows.groupBy { row -> displayGroupIdFor(params.grouping, row.configId, row.model) }
             .map { (displayModelId, groupRows) ->
                 val identities = groupRows.map { row ->
                     TokenStatsIdentityBreakdown(
@@ -196,6 +204,7 @@ object TokenStatsQueryService {
                 TokenStatsDisplayModelBreakdown(
                     displayModelId = displayModelId,
                     displayName = groupRows.first().model,
+                    configId = if (params.byConfig) groupRows.first().configId else null,
                     normalizedModel = groupRows.first().model.trim().lowercase(),
                     totals = combineTotals(identities.map(TokenStatsIdentityBreakdown::totals), params),
                     identities = identities,
@@ -335,7 +344,15 @@ object TokenStatsQueryService {
     private fun Set<String>?.queryValues(): List<String> =
         if (this == null || isEmpty()) listOf("__none__") else toList()
 
-    private fun displayModelIdFor(model: String): String = "model:${model.trim().lowercase()}"
+    private fun displayGroupIdFor(
+        grouping: TokenStatsGrouping,
+        configId: String,
+        model: String,
+    ): String =
+        when (grouping) {
+            TokenStatsGrouping.CONFIG_MODEL -> "config:${configId}|model:${model.trim().lowercase()}"
+            TokenStatsGrouping.MERGED_MODEL -> "model:${model.trim().lowercase()}"
+        }
 
     private fun List<TokenStatsModelEntity>.toPriceSnapshot(): TokenPriceSettingsSnapshot {
         val priceRows = filter(TokenStatsModelEntity::hasPriceSetting)

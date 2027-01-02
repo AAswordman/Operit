@@ -3,6 +3,7 @@ package com.ai.assistance.operit.data.stats
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -23,6 +24,7 @@ internal class TokenStatsPreferences(context: Context) {
         private val TIME_RANGE_START = longPreferencesKey("time_range_start")
         private val TIME_RANGE_END = longPreferencesKey("time_range_end")
         private val ACTIVITY_VIEW_MODE = stringPreferencesKey("activity_view_mode")
+        private val MERGE_SAME_MODELS = booleanPreferencesKey("merge_same_models")
         private val IMPORTED_AT = longPreferencesKey("imported_at_ms")
     }
 
@@ -82,6 +84,20 @@ internal class TokenStatsPreferences(context: Context) {
 
     suspend fun saveActivityViewMode(mode: TokenActivityViewMode) {
         dataStore.edit { preferences -> preferences[ACTIVITY_VIEW_MODE] = mode.name }
+    }
+
+    suspend fun loadModelGrouping(): TokenStatsGrouping {
+        return if (dataStore.data.first()[MERGE_SAME_MODELS] == false) {
+            TokenStatsGrouping.CONFIG_MODEL
+        } else {
+            TokenStatsGrouping.MERGED_MODEL
+        }
+    }
+
+    suspend fun saveModelGrouping(grouping: TokenStatsGrouping) {
+        dataStore.edit { preferences ->
+            preferences[MERGE_SAME_MODELS] = grouping == TokenStatsGrouping.MERGED_MODEL
+        }
     }
 
     suspend fun loadTimeRange(): TokenStatsTimeRange? {

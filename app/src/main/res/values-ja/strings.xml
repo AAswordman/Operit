@@ -348,4 +348,6 @@
     <string name="market_installed_version_id">インストール済みのバージョン ID：%1$s</string>
     <string name="market_update_available">新しいバージョンがあります。最新版は %1$s です</string>
     <string name="market_version_unavailable">マーケットのバージョン情報を取得できません</string>
+    <string name="token_stats_merge_same_models">同じモデルをまとめる</string>
+    <string name="token_stats_config_deleted">削除された設定</string>
 </resources>

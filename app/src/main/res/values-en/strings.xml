@@ -8656,4 +8656,5 @@
     <string name="thinking_config_placeholder_high_zh">e.g. high</string>
     <string name="thinking_config_write_path">Write path</string>
     <string name="thinking_config_placeholder_high">e.g. high</string>
+    <string name="token_stats_merge_same_models">Merge identical models</string>
 </resources>
