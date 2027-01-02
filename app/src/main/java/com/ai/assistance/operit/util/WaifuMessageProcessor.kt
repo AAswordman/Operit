@@ -22,12 +22,22 @@ object WaifuMessageProcessor {
     private const val ENTITY_PLACEHOLDER_PREFIX = "{WAIFUENTITY:"
     private const val ENTITY_PLACEHOLDER_SUFFIX = "}"
     private const val MAX_TYPING_DELAY_MS = 3000L
-    private val FENCED_CODE_BLOCK_REGEX = Regex("```[^\\r\\n`]*[\\r\\n]?[\\s\\S]*?```")
-    private val UNCLOSED_FENCED_CODE_BLOCK_REGEX = Regex("```[^\\r\\n`]*[\\r\\n]?[\\s\\S]*$")
+    private val FENCED_CODE_BLOCK_REGEX =
+        Regex(
+            "^ {0,3}(`{3,})[^\\r\\n`]*\\r?\\n[\\s\\S]*?^ {0,3}\\1`*[ \\t]*(?=\\r?$)",
+            RegexOption.MULTILINE,
+        )
+    private val UNCLOSED_FENCED_CODE_BLOCK_REGEX =
+        Regex(
+            "^ {0,3}`{3,}[^\\r\\n`]*(?:\\r?\\n[\\s\\S]*)?\\z",
+            RegexOption.MULTILINE,
+        )
+    private val emotionRegex = Regex("<emotion>([^<]+)</emotion>", RegexOption.IGNORE_CASE)
     private val SENTENCE_SPLIT_REGEX =
         Regex("(?<=[。！？~～])(?![\"'”’」』])|(?<=[!?])(?![\"'”’」』])|(?<=\\.)(?![.\\d\"'”’」』])|(?<=\\.)$|(?<=\\.{3})|(?<=[…](?![…]))")
     private val SENTENCE_END_REGEX =
         Regex("(?:[。！？~～.!?…]|\\.{3})\\s*$")
+    private val LIST_MARKER = Regex("""(?:\d+\.|[-*+])(?:\s+.*)?""")
     private val HORIZONTAL_RULE_REGEX = Regex("^[-_*]{3,}$")
     private val MARKDOWN_ENTITY_REGEX = Regex("""!?\[[^\]]*?\]\([^)]*?\)""")
     private val BARE_URL_REGEX = Regex("""https?://$URL_CHARS+""")
@@ -65,15 +75,26 @@ object WaifuMessageProcessor {
     private var customEmojiRepository: CustomEmojiRepository? = null
     private var activePromptManager: ActivePromptManager? = null
 
+    // Re-evaluating a snapshot must not pick a different sticker for an already displayed emotion.
+    private fun replyEmojiResolver(): (String) -> String? {
+        val paths = mutableMapOf<String, String?>()
+        return { emotion ->
+            if (emotion !in paths) paths[emotion] = getRandomEmojiPath(emotion)
+            paths[emotion]
+        }
+    }
+
     class StreamingSession(
         private val removePunctuation: Boolean = false
     ) {
         private val emittedSegments = mutableListOf<String>()
+        private val resolveEmoji = replyEmojiResolver()
 
         fun collectStableSegments(content: String): List<String> {
             return collectSegments(
                 splitMessageBySentencesInternal(
                     content = buildRenderableContentForWaifu(content),
+                    resolveEmoji = resolveEmoji,
                     removePunctuation = removePunctuation,
                     includeTrailingIncomplete = false,
                 )
@@ -84,6 +105,7 @@ object WaifuMessageProcessor {
             return collectSegments(
                 splitMessageBySentencesInternal(
                     content = buildRenderableContentForWaifu(content),
+                    resolveEmoji = resolveEmoji,
                     removePunctuation = removePunctuation,
                     includeTrailingIncomplete = true,
                 )
@@ -192,28 +214,32 @@ object WaifuMessageProcessor {
         sourceStream: Stream<String>,
         removePunctuation: Boolean = false,
         charDelayMs: Int,
-    ): Stream<WaifuSegmentUpdate> = streamWaifuUpdates(
-        sourceStream = sourceStream,
-        splitSnapshot = { content, final ->
-            val session = NativeMarkdownSplitter.createBlockSession()
-            val renderable = try {
-                buildRenderableSnapshot(content, final, session.push(content))
-            } finally {
-                session.destroy()
-            }
-            val segments = if (final) {
-                splitMessageBySentences(renderable)
-            } else {
-                splitStableMessageSegments(renderable)
-            }
-            if (removePunctuation) {
-                segments.map(::removeSentenceEndPunctuation).filter { it.isNotBlank() }
-            } else {
-                segments
-            }
-        },
-        typingDelayMs = { length, first -> calculateTypingDelayMs(length, charDelayMs, first) },
-    )
+    ): Stream<WaifuSegmentUpdate> {
+        val resolveEmoji = replyEmojiResolver()
+        return streamWaifuUpdates(
+            sourceStream = sourceStream,
+            splitSnapshot = { content, final ->
+                val session = NativeMarkdownSplitter.createBlockSession()
+                val renderable = try {
+                    buildRenderableSnapshot(content, final, session.push(content))
+                } finally {
+                    session.destroy()
+                }
+                val segments = splitMessageBySentencesInternal(
+                    content = buildRenderableContentForWaifu(renderable),
+                    removePunctuation = false,
+                    includeTrailingIncomplete = final,
+                    resolveEmoji = resolveEmoji,
+                )
+                if (removePunctuation) {
+                    segments.map(::removeSentenceEndPunctuation).filter { it.isNotBlank() }
+                } else {
+                    segments
+                }
+            },
+            typingDelayMs = { length, first -> calculateTypingDelayMs(length, charDelayMs, first) },
+        )
+    }
 
     /** Replays native block events without treating the current live snapshot as an EOF. */
     internal fun buildRenderableSnapshot(
@@ -229,7 +255,7 @@ object WaifuMessageProcessor {
             when (activeType) {
                 MarkdownProcessorType.XML_BLOCK -> {
                     val xml = block.toString()
-                    if (isRenderablePluginXmlContent(xml)) renderable.append(xml)
+                    if (isRenderableWaifuXmlBlock(xml) || isRenderablePluginXmlContent(xml)) renderable.append(xml)
                 }
                 MarkdownProcessorType.BLOCK_LATEX ->
                     renderable.append(ensureBlockLatexDelimiters(block.toString()))
@@ -351,6 +377,7 @@ object WaifuMessageProcessor {
         content: String,
         removePunctuation: Boolean,
         includeTrailingIncomplete: Boolean,
+        resolveEmoji: (String) -> String? = ::getRandomEmojiPath,
     ): List<String> {
         if (content.isBlank()) return emptyList()
 
@@ -389,7 +416,7 @@ object WaifuMessageProcessor {
                 for (index in segments.indices.reversed()) {
                     flags[index] = seenStableBoundarySegment
                     if (
-                        segmentProducesOutput(segments[index]) &&
+                        segmentProducesOutput(segments[index], resolveEmoji) &&
                         segments[index].blockType.canCloseStableTextAtBlockBoundary()
                     ) {
                         seenStableBoundarySegment = true
@@ -411,7 +438,7 @@ object WaifuMessageProcessor {
             val contentWithoutThinking = ChatUtils.removeThinkingContent(segment.content)
             if (contentWithoutThinking.isBlank()) continue
 
-            val separatedContent = separateEmotionAndText(contentWithoutThinking)
+            val separatedContent = separateEmotionAndText(contentWithoutThinking, resolveEmoji)
 
             for (item in separatedContent) {
                 // 如果这个item是表情包（包含![开头的），直接添加
@@ -698,8 +725,17 @@ object WaifuMessageProcessor {
         segment: Segment,
         hasFollowingStableBoundarySegment: Boolean,
     ): Boolean {
+        val lastLine = getLastVisibleLine(rawContent)
+        // A trailing "1." can still become a list marker when the next chunk starts with a space.
+        if (!hasFollowingStableBoundarySegment) {
+            val isList = segment.blockType == MarkdownProcessorType.ORDERED_LIST ||
+                segment.blockType == MarkdownProcessorType.UNORDERED_LIST
+            val startsWithMarker = LIST_MARKER.matches(lastLine)
+            if (startsWithMarker && lastLine.none { it.isWhitespace() }) return true
+            if (isList || startsWithMarker) return !hasStableSentenceEnding(cleanedContent)
+        }
         return !hasStableSentenceEnding(cleanedContent) &&
-            !lineAllowsStableWithoutSentenceEnding(getLastVisibleLine(rawContent)) &&
+            !lineAllowsStableWithoutSentenceEnding(lastLine) &&
             !segment.canUseBlockBoundaryAsStableEnding(
                 hasFollowingStableBoundarySegment = hasFollowingStableBoundarySegment
             )
@@ -749,7 +785,7 @@ object WaifuMessageProcessor {
         return slashCount % 2 == 1
     }
 
-    private fun segmentProducesOutput(segment: Segment): Boolean {
+    private fun segmentProducesOutput(segment: Segment, resolveEmoji: (String) -> String?): Boolean {
         if (segment.isProtected) {
             return segment.content.trim('\n', '\r').isNotBlank()
         }
@@ -759,7 +795,7 @@ object WaifuMessageProcessor {
             return false
         }
 
-        return separateEmotionAndText(contentWithoutThinking).any { item ->
+        return separateEmotionAndText(contentWithoutThinking, resolveEmoji).any { item ->
             item.startsWith("![") || cleanContentForWaifu(item).isNotBlank()
         }
     }
@@ -811,6 +847,9 @@ object WaifuMessageProcessor {
         return block.closed && isRenderablePluginTagName(rawTagName)
     }
 
+    internal fun isRenderableWaifuXmlBlock(rawContent: String): Boolean =
+        emotionRegex.matches(rawContent.trim())
+
     fun buildRenderableContentForWaifu(content: String): String {
         if (content.isBlank()) {
             return ""
@@ -831,7 +870,7 @@ object WaifuMessageProcessor {
                 // 只丢弃控制 XML；已注册插件渲染器（如 voice）的标签必须留在消息里，
                 // 否则渲染器注册信息形同虚设，语音气泡等内容永远无法出现。
                 StructuredAssistantContentParser.BlockKind.XML -> {
-                    if (isRenderablePluginXmlBlock(block)) {
+                    if (isRenderablePluginXmlBlock(block) || (block.closed && isRenderableWaifuXmlBlock(block.rawContent))) {
                         builder.append(block.rawContent)
                     }
                 }
@@ -841,6 +880,12 @@ object WaifuMessageProcessor {
         return builder.toString()
     }
     
+    // 只过滤从行首合法开启的代码块，避免讲解反引号时丢失后续正文。
+    internal fun removeFencedCodeBlocks(content: String): String =
+        content
+            .replace(FENCED_CODE_BLOCK_REGEX, " ")
+            .replace(UNCLOSED_FENCED_CODE_BLOCK_REGEX, " ")
+
     /**
      * 清理内容中的状态标签和XML标签，只保留纯文本
      */
@@ -852,9 +897,7 @@ object WaifuMessageProcessor {
                 )
             )
 
-        return sanitizedContent
-            .replace(FENCED_CODE_BLOCK_REGEX, " ")
-            .replace(UNCLOSED_FENCED_CODE_BLOCK_REGEX, " ")
+        return removeFencedCodeBlocks(sanitizedContent)
             // 移除状态标签
             .replace(ChatMarkupRegex.statusTag, "")
             .replace(ChatMarkupRegex.statusSelfClosingTag, "")
@@ -877,16 +920,14 @@ object WaifuMessageProcessor {
             // 4. 移除列表标记
             .replace(Regex("^[\\*\\-\\+]\\s+", RegexOption.MULTILINE), "")
             .replace(Regex("^\\d+\\.\\s+", RegexOption.MULTILINE), "")
-            // 5. 移除代码块标记
-            .replace(Regex("```[a-zA-Z]*\\n?|\\n?```"), "")
-            // 6. 移除加粗、斜体、删除线 (注意顺序和互斥)
+            // 5. 移除加粗、斜体、删除线 (注意顺序和互斥)
             .replace(Regex("(\\*\\*\\*|___)(.+?)\\1"), "$2") // 加粗斜体
             .replace(Regex("(\\*\\*|__(?!MD_ENTITY__))(.+?)\\1"), "$2") // 加粗 (避免匹配占位符)
             .replace(Regex("(\\*|_)(.+?)\\1"), "$2")        // 斜体
             .replace(Regex("~~(.+?)~~"), "$1")              // 删除线
-            // 7. 移除行内代码
+            // 6. 移除行内代码
             .replace(Regex("`(.+?)`"), "$1")
-            // 8. 移除水平线
+            // 7. 移除水平线
             .replace(Regex("^[-_*]{3,}\\s*$", RegexOption.MULTILINE), "")
             // --- Markdown移除结束 ---
             
@@ -918,11 +959,9 @@ object WaifuMessageProcessor {
             MarkdownProcessorType.UNORDERED_LIST,
             MarkdownProcessorType.BLOCK_LATEX,
             MarkdownProcessorType.TABLE,
-            MarkdownProcessorType.IMAGE -> true
+            MarkdownProcessorType.IMAGE,
+            MarkdownProcessorType.XML_BLOCK -> true
 
-            // buildRenderableContentForWaifu 已先把控制 XML 过滤掉，能进入句子分割的
-            // XML_BLOCK 只可能是已注册渲染标签（如 voice），它是稳定的可见原子段落。
-            MarkdownProcessorType.XML_BLOCK,
             MarkdownProcessorType.HORIZONTAL_RULE,
             MarkdownProcessorType.BOLD,
             MarkdownProcessorType.ITALIC,
@@ -1004,7 +1043,6 @@ object WaifuMessageProcessor {
         if (content.isBlank()) return content
         
         // 匹配<emotion>标签的正则表达式
-        val emotionRegex = Regex("<emotion>([^<]+)</emotion>")
         
         return emotionRegex.replace(content) { matchResult ->
             val emotion = matchResult.groupValues[1].trim()
@@ -1034,11 +1072,13 @@ object WaifuMessageProcessor {
      * @param content 包含emotion标签的内容
      * @return 包含文本内容和表情包内容的列表，表情包会单独作为一个元素
      */
-    fun separateEmotionAndText(content: String): List<String> {
+    fun separateEmotionAndText(content: String): List<String> =
+        separateEmotionAndText(content, ::getRandomEmojiPath)
+
+    private fun separateEmotionAndText(content: String, resolveEmoji: (String) -> String?): List<String> {
         if (content.isBlank()) return listOf(content)
         
         val result = mutableListOf<String>()
-        val emotionRegex = Regex("<emotion>([^<]+)</emotion>")
         
         // 找到所有emotion标签的位置
         val matches = emotionRegex.findAll(content)
@@ -1053,7 +1093,7 @@ object WaifuMessageProcessor {
             
             // 处理emotion标签
             val emotion = match.groupValues[1].trim()
-            val emojiPath = getRandomEmojiPath(emotion)
+            val emojiPath = resolveEmoji(emotion)
             
             if (emojiPath != null) {
                 // 判断是自定义表情（绝对路径）还是assets表情（相对路径）

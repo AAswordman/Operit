@@ -37,6 +37,7 @@ import com.ai.assistance.operit.data.repository.AvatarRepository
 import com.ai.assistance.operit.util.ChatMarkupRegex
 import com.ai.assistance.operit.util.ChatUtils
 import com.ai.assistance.operit.core.tools.ToolProgressBus
+import com.ai.assistance.operit.util.stream.applyCollectedRevisions
 import com.ai.assistance.operit.util.streamnative.NativeXmlSplitter
 import com.github.difflib.DiffUtils
 import com.github.difflib.UnifiedDiffUtils
@@ -205,9 +206,6 @@ class ConversationService(
                     )
                 }
 
-            // 使用summaryService发送请求，收集完整响应
-            val contentBuilder = StringBuilder()
-
             ToolProgressBus.update(
                 ToolProgressBus.SUMMARY_PROGRESS_TOOL_NAME,
                 0.05f,
@@ -253,10 +251,11 @@ class ConversationService(
                 )
             )
 
+            val content = StringBuilder()
             var lastStageIndex = -1
             fun updateStageIfNeeded() {
                 if (lastStageIndex + 1 >= stages.size) return
-                val snapshot = contentBuilder.toString()
+                val snapshot = content.toString()
                 while (lastStageIndex + 1 < stages.size) {
                     val next = stages[lastStageIndex + 1]
                     val matched = next.matchers.any { it(snapshot) }
@@ -279,11 +278,12 @@ class ConversationService(
                             recordTokenUsage = recordTokenUsage,
                     )
 
-            // 收集流中的所有内容
-            stream.collect { content ->
-                contentBuilder.append(content)
+            // 进度跟随实时输出，保存的摘要只保留回滚后仍有效的内容。
+            stream.collect { chunk ->
+                content.append(chunk)
                 updateStageIfNeeded()
             }
+            val summary = stream.applyCollectedRevisions(content.toString())
 
             ToolProgressBus.update(
                 ToolProgressBus.SUMMARY_PROGRESS_TOOL_NAME,
@@ -292,7 +292,7 @@ class ConversationService(
             )
 
             // 获取完整的总结内容
-            var summaryContent = ChatUtils.removeThinkingContent(contentBuilder.toString().trim())
+            var summaryContent = ChatUtils.removeThinkingContent(summary.trim())
 
             // 获取本次总结生成的token统计
             val inputTokens = summaryService.inputTokenCount

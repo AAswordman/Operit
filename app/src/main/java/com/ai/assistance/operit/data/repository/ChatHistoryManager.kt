@@ -708,27 +708,19 @@ class ChatHistoryManager private constructor(private val context: Context) {
         }
     }
 
-    private suspend fun persistMessageLocked(chatId: String, messageToPersist: ChatMessage): ChatMessage {
+    private suspend fun persistMessageLocked(chatId: String, messageToPersist: ChatMessage): ChatMessage? {
+        // Deletion uses the same chat mutex. A late stream write no longer has a parent row.
+        val chat = chatDao.getChatById(chatId) ?: return null
         val nextOrderIndex = (messageDao.getMaxOrderIndex(chatId) ?: -1) + 1
-        val messageEntity =
-            MessageEntity.fromChatMessage(
-                chatId = chatId,
-                message = messageToPersist,
-                orderIndex = nextOrderIndex,
-            )
-        messageDao.insertMessage(messageEntity)
-
-        chatDao.getChatById(chatId)?.let { chat ->
-            chatDao.updateChatMetadata(
-                chatId = chatId,
-                title = chat.title,
-                timestamp = System.currentTimeMillis(),
-                inputTokens = chat.inputTokens,
-                outputTokens = chat.outputTokens,
-                currentWindowSize = chat.currentWindowSize
-            )
-        }
-
+        messageDao.insertMessage(MessageEntity.fromChatMessage(chatId, messageToPersist, nextOrderIndex))
+        chatDao.updateChatMetadata(
+            chatId = chatId,
+            title = chat.title,
+            timestamp = System.currentTimeMillis(),
+            inputTokens = chat.inputTokens,
+            outputTokens = chat.outputTokens,
+            currentWindowSize = chat.currentWindowSize
+        )
         return messageToPersist
     }
 
@@ -890,7 +882,7 @@ class ChatHistoryManager private constructor(private val context: Context) {
     }
 
     // 添加单条消息，并返回最终持久化的消息
-    suspend fun addMessage(chatId: String, message: ChatMessage): ChatMessage {
+    suspend fun addMessage(chatId: String, message: ChatMessage): ChatMessage? {
         chatMutex(chatId).withLock {
             try {
                 return persistMessageLocked(chatId, message)
@@ -1134,103 +1126,74 @@ class ChatHistoryManager private constructor(private val context: Context) {
     }
 
     // 更新现有消息
-    suspend fun updateMessage(chatId: String, message: ChatMessage) {
+    suspend fun updateMessage(chatId: String, message: ChatMessage): Boolean =
         chatMutex(chatId).withLock {
-            try {
-                // 找到相应的消息实体
-                val existingMessage = chatContentDao.getMessageByTimestamp(chatId, message.timestamp)
-
-                if (existingMessage != null) {
-                    if (message.selectedVariantIndex > 0) {
-                        val existingVariant =
-                            chatContentDao.getVariantForMessage(
-                                chatId,
-                                message.timestamp,
-                                message.selectedVariantIndex,
-                            ) ?: throw IllegalStateException(
-                                "Missing variant ${message.selectedVariantIndex} for message ${message.timestamp}",
-                            )
-                        messageVariantDao.updateVariant(
-                            MessageVariantEntity.fromChatMessage(
-                                chatId = chatId,
-                                messageTimestamp = message.timestamp,
-                                variantIndex = message.selectedVariantIndex,
-                                message = message,
-                                variantId = existingVariant.variantId,
-                            )
-                        )
-                        messageDao.updateSelectedVariantIndex(
-                            chatId,
-                            message.timestamp,
-                            message.selectedVariantIndex,
-                        )
-                        chatDao.getChatById(chatId)?.let { chat ->
-                            chatDao.updateChatMetadata(
-                                chatId = chatId,
-                                title = chat.title,
-                                timestamp = System.currentTimeMillis(),
-                                inputTokens = chat.inputTokens,
-                                outputTokens = chat.outputTokens,
-                                currentWindowSize = chat.currentWindowSize
-                            )
-                        }
-                        return@withLock
-                    }
-
-                    val shouldUpdateChatMetadata =
-                        message.contentStream == null ||
-                            (existingMessage.content.isEmpty() && message.content.isNotEmpty())
-                    val updatedMessageEntity =
-                        MessageEntity.fromChatMessage(
-                            chatId = chatId,
-                            message = message,
-                            orderIndex = existingMessage.orderIndex,
-                            messageId = existingMessage.messageId
-                        )
-                    messageDao.updateMessage(updatedMessageEntity)
-
-                    if (shouldUpdateChatMetadata) {
-                        // 更新聊天元数据时间戳
-                        val chat = chatDao.getChatById(chatId)
-                        if (chat != null) {
-                            chatDao.updateChatMetadata(
-                                chatId = chatId,
-                                title = chat.title,
-                                timestamp = System.currentTimeMillis(),
-                                inputTokens = chat.inputTokens,
-                                outputTokens = chat.outputTokens,
-                                currentWindowSize = chat.currentWindowSize
-                            )
-                        }
-                    }
-                } else {
-                    // 如果找不到现有消息，则插入新消息（避免在同一互斥锁下递归调用 addMessage）
-                    val nextOrderIndex = (messageDao.getMaxOrderIndex(chatId) ?: -1) + 1
-                    val messageEntity = MessageEntity.fromChatMessage(
-                        chatId = chatId,
-                        message = message,
-                        orderIndex = nextOrderIndex,
+            val existingMessage = chatContentDao.getMessageByTimestamp(chatId, message.timestamp)
+                ?: return@withLock (persistMessageLocked(chatId, message) != null)
+            if (message.selectedVariantIndex > 0) {
+                val existingVariant =
+                    chatContentDao.getVariantForMessage(
+                        chatId,
+                        message.timestamp,
+                        message.selectedVariantIndex,
+                    ) ?: throw IllegalStateException(
+                        "Missing variant ${message.selectedVariantIndex} for message ${message.timestamp}",
                     )
-                    messageDao.insertMessage(messageEntity)
-
-                    // 更新聊天元数据
-                    val chat = chatDao.getChatById(chatId)
-                    if (chat != null) {
-                        chatDao.updateChatMetadata(
-                            chatId = chatId,
-                            title = chat.title,
-                            timestamp = System.currentTimeMillis(),
-                            inputTokens = chat.inputTokens,
-                            outputTokens = chat.outputTokens,
-                            currentWindowSize = chat.currentWindowSize
-                        )
-                    }
+                messageVariantDao.updateVariant(
+                    MessageVariantEntity.fromChatMessage(
+                        chatId = chatId,
+                        messageTimestamp = message.timestamp,
+                        variantIndex = message.selectedVariantIndex,
+                        message = message,
+                        variantId = existingVariant.variantId,
+                    )
+                )
+                messageDao.updateSelectedVariantIndex(
+                    chatId,
+                    message.timestamp,
+                    message.selectedVariantIndex,
+                )
+                chatDao.getChatById(chatId)?.let { chat ->
+                    chatDao.updateChatMetadata(
+                        chatId = chatId,
+                        title = chat.title,
+                        timestamp = System.currentTimeMillis(),
+                        inputTokens = chat.inputTokens,
+                        outputTokens = chat.outputTokens,
+                        currentWindowSize = chat.currentWindowSize
+                    )
                 }
-            } catch (e: Exception) {
-                throw e
+                return@withLock true
             }
+
+            val shouldUpdateChatMetadata =
+                message.contentStream == null ||
+                    (existingMessage.content.isEmpty() && message.content.isNotEmpty())
+            val updatedMessageEntity =
+                MessageEntity.fromChatMessage(
+                    chatId = chatId,
+                    message = message,
+                    orderIndex = existingMessage.orderIndex,
+                    messageId = existingMessage.messageId
+                )
+            messageDao.updateMessage(updatedMessageEntity)
+
+            if (shouldUpdateChatMetadata) {
+                // 更新聊天元数据时间戳
+                val chat = chatDao.getChatById(chatId)
+                if (chat != null) {
+                    chatDao.updateChatMetadata(
+                        chatId = chatId,
+                        title = chat.title,
+                        timestamp = System.currentTimeMillis(),
+                        inputTokens = chat.inputTokens,
+                        outputTokens = chat.outputTokens,
+                        currentWindowSize = chat.currentWindowSize
+                    )
+                }
+            }
+            true
         }
-    }
 
     suspend fun setMessageFavorite(chatId: String, timestamp: Long, isFavorite: Boolean) {
         chatMutex(chatId).withLock {

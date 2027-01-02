@@ -397,8 +397,8 @@ android {
         applicationId = "com.ai.assistance.operit"
         minSdk = 26
         targetSdk = 34
-        versionCode = 53
-        versionName = "1.12.2+2"
+        versionCode = 54
+        versionName = "1.12.2+3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -799,6 +799,7 @@ dependencies {
 
     // 下载链路测试：本地伪造 403/404/超时/206 响应，覆盖换源与完整性校验
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.ktor.client.mock)
     
     // 模拟测试框架 - 保留现有的 mockito 并新增 mockk
     testImplementation(libs.mockito.core)

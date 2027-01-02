@@ -1,5 +1,6 @@
 package com.ai.assistance.operit.util
 
+import com.ai.assistance.operit.util.markdown.MarkdownProcessorType
 import android.content.Context
 import androidx.compose.ui.graphics.Color
 import com.ai.assistance.operit.ui.common.markdown.XmlRenderPlugin
@@ -15,6 +16,66 @@ import org.junit.Assume.assumeNoException
 import org.junit.Test
 
 class WaifuMessageProcessorTest {
+    @Test
+    fun isRenderableWaifuXmlBlock_keepsOnlyCompleteEmotionTags() {
+        assertTrue(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<emotion>happy</emotion>"))
+        assertTrue(WaifuMessageProcessor.isRenderableWaifuXmlBlock("  <EMOTION>sad</EMOTION>\n"))
+
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<status>busy</status>"))
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<tool name=\"x\">y</tool>"))
+        assertFalse(WaifuMessageProcessor.isRenderableWaifuXmlBlock("<emotion>happy"))
+    }
+
+    @Test
+    fun buildRenderableContentForWaifu_preservesEmotionXmlAndDropsControlXml() {
+        requireNativeStreamSplitter()
+        val content = "开头<status>busy</status><emotion>happy</emotion><tool name=\"x\">hidden</tool>结尾"
+        assertEquals(
+            "开头<emotion>happy</emotion>结尾",
+            WaifuMessageProcessor.buildRenderableContentForWaifu(content)
+        )
+    }
+
+    @Test
+    fun snapshotPreservesClosedEmotionAndFiltersControlXml() {
+        val xml = "<emotion>happy</emotion>"
+        val content = xml + "<status>busy</status>"
+        val type = MarkdownProcessorType.XML_BLOCK.ordinal
+        val blocks = intArrayOf(type, 0, xml.length, -1, 0, 0, type, xml.length, content.length)
+        assertEquals(xml, WaifuMessageProcessor.buildRenderableSnapshot(content, true, blocks))
+    }
+
+    @Test
+    fun removeFencedCodeBlocks_preservesInlineBackticksAndFollowingText() {
+        val content = "停止条件比如 ``` 收尾，后面还有 ``` 标记。\n后续正文。"
+        assertEquals(content, WaifuMessageProcessor.removeFencedCodeBlocks(content))
+    }
+
+    @Test
+    fun removeFencedCodeBlocks_keepsTextAfterIndentedClosedFence() {
+        val content = "前文。\n   ```text\n代码内容\n   ``` \t\n后文。"
+        assertEquals("前文。\n \n后文。", WaifuMessageProcessor.removeFencedCodeBlocks(content))
+    }
+
+    @Test
+    fun removeFencedCodeBlocks_filtersLegitimateUnclosedFence() {
+        val content = "前文。\n```text\n代码内容\n正文中的 ``` 不会闭合。"
+        assertEquals("前文。\n ", WaifuMessageProcessor.removeFencedCodeBlocks(content))
+    }
+
+    @Test
+    fun removeFencedCodeBlocks_requiresClosingFenceAtLeastAsLongAsOpening() {
+        val content = "前文。\n````text\n代码内容\n```\n仍在代码块内\n`````\n后文。"
+        assertEquals("前文。\n \n后文。", WaifuMessageProcessor.removeFencedCodeBlocks(content))
+    }
+
+    @Test
+    fun removeFencedCodeBlocks_preservesInvalidOpeningFences() {
+        listOf("    ```text\n正文。", "```text `说明`\n正文。").forEach { content ->
+            assertEquals(content, WaifuMessageProcessor.removeFencedCodeBlocks(content))
+        }
+    }
+
     @Test
     fun calculateTypingDelayMs_firstSegmentIsImmediate() {
         assertEquals(
@@ -114,6 +175,21 @@ class WaifuMessageProcessorTest {
             System.loadLibrary("streamnative")
         } catch (e: UnsatisfiedLinkError) {
             assumeNoException(e)
+        }
+    }
+
+    @Test
+    fun streamedListMarkersDoNotCommitAnUnstablePrefix() {
+        requireNativeStreamSplitter()
+        for (marker in listOf("1.", "-")) {
+            val session = WaifuMessageProcessor.StreamingSession()
+            val prefix = "建议：\n$marker"
+            val complete = "$prefix 先喝水。\n最后休息。"
+            val emitted = session.collectStableSegments(prefix) +
+                session.collectStableSegments("$prefix 先喝") +
+                session.collectFinalSegments(complete)
+            assertEquals(WaifuMessageProcessor.splitMessageBySentences(complete), emitted)
+            assertTrue(emitted.joinToString("").contains("最后休息"))
         }
     }
 

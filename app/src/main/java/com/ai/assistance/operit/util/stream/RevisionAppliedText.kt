@@ -27,8 +27,12 @@ suspend fun Stream<String>.collectRevisionAppliedText(
         onChunk(chunk)
     }
 
-    val carrier = this as? TextStreamEventCarrier ?: return content.toString()
-    return applyRevisionEvents(content.toString(), carrier.eventChannel.replayCache)
+    return applyCollectedRevisions(content.toString())
+}
+
+internal fun Stream<String>.applyCollectedRevisions(rawContent: String): String {
+    val carrier = this as? TextStreamEventCarrier ?: return rawContent
+    return applyRevisionEvents(rawContent, carrier.eventChannel.replayCache)
 }
 
 /** Removes every discarded attempt from [rawContent]. */

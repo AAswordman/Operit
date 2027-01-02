@@ -5,16 +5,39 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import com.ai.assistance.operit.data.api.GitHubApiService
 import com.ai.assistance.operit.data.api.MarketV2Comment
+import com.ai.assistance.operit.data.api.MarketV2CommentsPageResponse
 import com.ai.assistance.operit.data.api.MarketV2Reaction
 import com.ai.assistance.operit.data.api.GitHubRepository
 import com.ai.assistance.operit.data.api.MarketStatsApiService
 import com.ai.assistance.operit.data.preferences.GitHubUser
 import com.ai.assistance.operit.util.AppLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+
+/** Number of pages holding [total] comments at [pageSize] comments per page. */
+internal fun commentPageCount(total: Int, pageSize: Int): Int =
+    (total + pageSize - 1) / pageSize
+
+// Publish each completed page so a later request failure cannot hide earlier comments.
+internal suspend fun loadCommentPages(
+    fetch: suspend (Int) -> Result<MarketV2CommentsPageResponse>,
+    publish: (List<MarketV2Comment>) -> Unit
+) {
+    val first = fetch(1).getOrThrow()
+    val comments = linkedMapOf<String, MarketV2Comment>()
+    fun append(page: MarketV2CommentsPageResponse) {
+        page.items.forEach { comments.putIfAbsent(it.id, it) }
+        publish(comments.values.toList())
+    }
+    append(first)
+    for (page in 2..commentPageCount(first.total, first.pageSize)) {
+        append(fetch(page).getOrThrow())
+    }
+}
 
 enum class CommentPostSuccessBehavior {
     APPEND_TO_CACHE,
@@ -77,30 +100,20 @@ class MarketInteractionController(
         _entryReactions.value = emptyMap()
     }
 
-    fun loadEntryComments(entryId: String, perPage: Int = 50) {
+    fun loadEntryComments(entryId: String) {
         val id = entryId.trim()
         if (id.isBlank()) return
         scope.launch {
             try {
                 _isLoadingComments.value = _isLoadingComments.value + id
-                val result = marketApiService.getComments(id).map { comments -> comments.take(perPage) }
-                result.fold(
-                    onSuccess = { comments ->
-                        _entryComments.value = _entryComments.value.toMutableMap().also { it[id] = comments }
-                        AppLogger.d(logTag, "Loaded ${comments.size} comments for entry $id")
-                    },
-                    onFailure = { error ->
-                        if (error.message?.contains("404") == true) {
-                            _entryComments.value = _entryComments.value.toMutableMap().also { it[id] = emptyList() }
-                        } else {
-                            onError(messages.commentLoadFailed(error.message.orEmpty()))
-                            AppLogger.e(logTag, "Failed to load comments for entry $id", error)
-                        }
-                    }
-                )
+                loadCommentPages({ page -> marketApiService.getComments(id, page) }) { comments ->
+                    _entryComments.value = _entryComments.value + (id to comments)
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                onError(messages.commentLoadError(e.message.orEmpty()))
-                AppLogger.e(logTag, "Exception while loading comments for entry $id", e)
+                onError(messages.commentLoadFailed(e.message.orEmpty()))
+                AppLogger.e(logTag, "Failed to load comments for entry $id", e)
             } finally {
                 _isLoadingComments.value = _isLoadingComments.value - id
             }
@@ -111,8 +124,7 @@ class MarketInteractionController(
         entryId: String,
         body: String,
         parentId: String? = null,
-        successBehavior: CommentPostSuccessBehavior = CommentPostSuccessBehavior.APPEND_TO_CACHE,
-        perPage: Int = 50
+        successBehavior: CommentPostSuccessBehavior = CommentPostSuccessBehavior.APPEND_TO_CACHE
     ) {
         val id = entryId.trim()
         if (id.isBlank()) return
@@ -129,7 +141,7 @@ class MarketInteractionController(
                                     it[id] = existing + newComment
                                 }
                             }
-                            CommentPostSuccessBehavior.RELOAD_FROM_SERVER -> loadEntryComments(id, perPage)
+                            CommentPostSuccessBehavior.RELOAD_FROM_SERVER -> loadEntryComments(id)
                         }
                         messages.commentPostSuccess?.let { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                         AppLogger.d(logTag, "Posted comment to entry $id")

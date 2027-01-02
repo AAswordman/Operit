@@ -68,12 +68,18 @@ class ExternalChatRequestExecutor(context: Context) {
         }
     }
 
-    suspend fun startStreaming(request: ExternalChatRequest): ExternalChatStreamingStartResult {
+    suspend fun startStreaming(
+        request: ExternalChatRequest,
+        cancelOnStartTimeout: Boolean = false
+    ): ExternalChatStreamingStartResult {
         return try {
             when (val preparation = prepareRequest(request)) {
                 is PreparationResult.Failed -> ExternalChatStreamingStartResult.Failed(preparation.result)
                 is PreparationResult.Ready -> {
-                    when (val startResult = preparation.chatTool.startMessageToAIStream(preparation.sendTool)) {
+                    val startResult = preparation.chatTool.startMessageToAIStream(
+                        preparation.sendTool, cancelOnStartTimeout = cancelOnStartTimeout
+                    )
+                    when (startResult) {
                         is MessageSendStreamStartResult.Failed -> {
                             preparation.cleanup()
                             ExternalChatStreamingStartResult.Failed(

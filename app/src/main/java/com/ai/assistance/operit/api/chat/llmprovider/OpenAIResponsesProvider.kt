@@ -73,18 +73,6 @@ open class OpenAIResponsesProvider(
 
         applyResponsesReasoningEffort(context, jsonObject, enableThinking)
 
-        val logJson = JSONObject(jsonObject.toString())
-        if (logJson.has("tools")) {
-            val toolsArray = logJson.getJSONArray("tools")
-            logJson.put("tools", "[${toolsArray.length()} tools omitted for brevity]")
-        }
-        val sanitizedLogJson = sanitizeImageDataForLogging(logJson)
-        logLargeString(
-            "OpenAIResponsesProvider",
-            sanitizedLogJson.toString(4),
-            "Final Responses request body: "
-        )
-
         return createJsonRequestBody(jsonObject.toString())
     }
 
@@ -124,7 +112,8 @@ open class OpenAIResponsesProvider(
     }
 
     private fun shouldAttachPromptCacheKey(): Boolean {
-        return responsesProviderType == ApiProviderType.OPENAI_RESPONSES
+        return responsesProviderType == ApiProviderType.OPENAI_RESPONSES ||
+            responsesProviderType == ApiProviderType.OPENAI_CODEX
     }
 
     private fun buildPromptCacheKey(

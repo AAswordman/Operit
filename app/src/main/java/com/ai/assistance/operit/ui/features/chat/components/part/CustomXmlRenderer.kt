@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.stringResource
@@ -928,28 +929,20 @@ class CustomXmlRenderer(
                 ) {
                     if (shouldComposeThinkBody && (thinkText.isNotBlank() || thinkMarkdownStream != null)) {
                             val hierarchyLineColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
+                            // matchParentSize needs a height that fits even the 13-bit Compose constraint field.
+                            val maxBodyHeight = if (renderExpandedThinkWithFullHeight) {
+                                with(LocalDensity.current) { 8190.toDp() }
+                            } else {
+                                300.dp
+                            }
                             val thinkContainerModifier =
                                 Modifier.fillMaxWidth()
                                     .padding(top = 2.dp, bottom = 4.dp)
-                                    .animateContentSize(
-                                        animationSpec = tween(durationMillis = 240)
-                                    )
-                                    .then(
-                                        if (renderExpandedThinkWithFullHeight) {
-                                            Modifier
-                                        } else {
-                                            Modifier.heightIn(max = 300.dp)
-                                        }
-                                    )
+                                    .animateContentSize(animationSpec = tween(durationMillis = 240))
+                                    .heightIn(max = maxBodyHeight)
                             val thinkContentModifier =
                                 Modifier.fillMaxWidth()
-                                    .then(
-                                        if (renderExpandedThinkWithFullHeight) {
-                                            Modifier
-                                        } else {
-                                            Modifier.verticalScroll(scrollState)
-                                        }
-                                    )
+                                    .verticalScroll(scrollState)
                                     .clickable(
                                         enabled = expanded,
                                         interactionSource = thinkBodyToggleInteractionSource,

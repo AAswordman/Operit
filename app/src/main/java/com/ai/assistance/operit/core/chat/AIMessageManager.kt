@@ -80,6 +80,10 @@ internal fun formatDialogueReviewHeader(defaultHeader: String, customTitle: Stri
 @SuppressLint("StaticFieldLeak")
 object AIMessageManager {
     private const val TAG = "AIMessageManager"
+
+    /** 用户主动取消操作时的取消原因；系统触发的取消路径必须传入各自的真实原因。 */
+    const val CANCELLATION_REASON_USER = "User cancelled"
+
     // 聊天总结的消息数量阈值 - 移除硬编码，改用动态设置
     // private const val SUMMARY_CHUNK_SIZE = 4
 
@@ -642,13 +646,23 @@ object AIMessageManager {
      * 取消当前正在进行的AI操作。
      * 这会同时尝试取消插件接管执行（如果正在进行）和底层的AI流。
      */
-    fun cancelCurrentOperation() {
-        cancelOperation(lastActiveChatKey)
+    fun cancelCurrentOperation(reason: String = CANCELLATION_REASON_USER) {
+        cancelOperation(lastActiveChatKey, reason)
     }
 
-    fun cancelOperation(chatId: String) {
+    fun cancelOperation(chatId: String, reason: String = CANCELLATION_REASON_USER) {
+        cancelOperation(chatId, reason) { key, cause ->
+            packageManager.cancelToolPkgExecutionsForChat(key, cause)
+        }
+    }
+
+    internal fun cancelOperation(
+        chatId: String,
+        reason: String = CANCELLATION_REASON_USER,
+        cancelTools: (String, String) -> Unit
+    ) {
         val chatKey = chatId.ifBlank { DEFAULT_CHAT_KEY }
-        AppLogger.d(TAG, "请求取消AI操作: chatId=$chatKey")
+        AppLogger.d(TAG, "请求取消AI操作: chatId=$chatKey, reason=$reason")
 
         activeMessageProcessingControllerByChatId.remove(chatKey)?.let {
             AppLogger.d(TAG, "正在取消消息处理插件执行: chatId=$chatKey")
@@ -661,20 +675,18 @@ object AIMessageManager {
         }
 
         if (chatId.isNotBlank()) {
-            runCatching {
-                packageManager.cancelToolPkgExecutionsForChat(chatKey, "User cancelled")
-            }.onFailure { error ->
-                AppLogger.e(TAG, "取消ToolPkg JS执行失败: chatId=$chatKey", error)
+            runCatching { cancelTools(chatKey, reason) }.onFailure { error ->
+                AppLogger.e(TAG, "取消ToolPkg JS执行失败: chatId=$chatKey, reason=$reason", error)
             }
         }
 
         AppLogger.d(TAG, "AI操作取消请求已发送: chatId=$chatKey")
     }
 
-    fun cancelAllOperations() {
-        AppLogger.d(TAG, "请求取消所有AI操作...")
+    fun cancelAllOperations(reason: String = CANCELLATION_REASON_USER) {
+        AppLogger.d(TAG, "请求取消所有AI操作: reason=$reason")
         val keys = (activeEnhancedAiServiceByChatId.keys + activeMessageProcessingControllerByChatId.keys).toSet()
-        keys.forEach { cancelOperation(it) }
+        keys.forEach { cancelOperation(it, reason) }
         AppLogger.d(TAG, "所有AI操作取消请求已发送。")
     }
 

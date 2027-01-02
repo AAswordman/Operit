@@ -2016,19 +2016,6 @@ internal fun renderWebViewNode(
 
             webChromeClient =
                 object : WebChromeClient() {
-                    override fun onCreateWindow(
-                        view: WebView?,
-                        isDialog: Boolean,
-                        isUserGesture: Boolean,
-                        resultMsg: android.os.Message?
-                    ): Boolean {
-                        val message = resultMsg ?: return false
-                        val transport = message.obj as? WebView.WebViewTransport ?: return false
-                        transport.webView = view
-                        message.sendToTarget()
-                        return true
-                    }
-
                     override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
                         if (!disposedRef.get() && consoleMessage != null) {
                             emitAction(
@@ -2255,7 +2242,8 @@ internal fun renderWebViewNode(
             databaseEnabled = props.bool("databaseEnabled", true)
             javaScriptCanOpenWindowsAutomatically =
                 props.bool("javaScriptCanOpenWindowsAutomatically", true)
-            setSupportMultipleWindows(props.bool("supportMultipleWindows", true))
+            // Use WebChromeClient's default popup rejection. The parent cannot host its own popup.
+            setSupportMultipleWindows(props.bool("supportMultipleWindows", false))
             allowFileAccess = props.bool("allowFileAccess", true)
             allowContentAccess = props.bool("allowContentAccess", true)
             allowFileAccessFromFileURLs = props.bool("allowFileAccessFromFileURLs", true)

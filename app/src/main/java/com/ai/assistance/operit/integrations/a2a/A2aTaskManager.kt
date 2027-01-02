@@ -131,7 +131,7 @@ class A2aTaskManager(
                 createIfNone = false,
                 returnToolStatus = false
             )
-            when (val startResult = executor.startStreaming(request)) {
+            when (val startResult = executor.startStreaming(request, cancelOnStartTimeout = true)) {
                 is ExternalChatStreamingStartResult.Failed -> {
                     record.fail(startResult.result.error ?: "A2A task could not start")
                 }
@@ -140,7 +140,7 @@ class A2aTaskManager(
                     val session = startResult.session
                     streamingSession = session
                     if (!record.start(session)) {
-                        session.responseStreamSession.cancel()
+                        session.responseStreamSession.cancel("A2A task already cancelled")
                         return
                     }
                     contextChats[record.contextId] = session.chatId
@@ -269,14 +269,14 @@ class A2aTaskManager(
 
         fun cancel(): A2aTaskSnapshot {
             val cancellation = transitionToCancelled() ?: throw A2aTaskNotCancelableException(id)
-            cancellation.session?.responseStreamSession?.cancel()
+            cancellation.session?.responseStreamSession?.cancel("A2A task cancelled")
             cancellation.job?.cancel()
             return cancellation.snapshot
         }
 
         fun cancelForShutdown() {
             val cancellation = transitionToCancelled() ?: return
-            cancellation.session?.responseStreamSession?.cancel()
+            cancellation.session?.responseStreamSession?.cancel("A2A server shutdown")
             cancellation.job?.cancel()
         }
 
